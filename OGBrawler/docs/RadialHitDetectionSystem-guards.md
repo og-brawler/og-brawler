@@ -1,0 +1,189 @@
+<!-- SPDX-License-Identifier: BUSL-1.1 -->
+# `RadialHitDetectionSystem.h` — guards
+
+Every prohibition for `brawlerRadial::HitDetectionSystem`, the og-simulation system that runs the melee detection
+pass over every registered brawler. Each entry has an **opaque, stable id**; in the header a single line `// ⛔G-nn`
+sits exactly where the wrong edit would be typed.
+
+**If this file and `RadialHitDetectionSystem.h` disagree, the header is authoritative and this file is stale.** Fix
+this file; do not soften the header to match it.
+
+⛔ **An id is never reused.** A guard that is deleted, or that becomes a compile-time or run-time check, moves to
+[§R, Retired ids](#r-retired-ids) and its number is spent forever.
+
+⛔ **Nothing in this file is a rationale.** What the system is, and how it differs from the system it was copied
+from, is in `RadialHitDetectionSystem-rationale.md`. The detector it calls has its own pair,
+`RadialHitDetection-guards.md` and `RadialHitDetection-rationale.md`.
+
+**Provenance.** og-brawler-feature-separation task A10a (2026-12-09) wrote this header as a copy of the melee half of
+`brawlerHitDetection::System` (`BrawlerHitDetectionSystem.h`), which stays, unchanged, until task A10b deletes it.
+Each copied guarded line carries its old entry here under a new id, verbatim after an R0 check (the note at the end
+of each entry), and the old entry stays with the old line: G-01 is `BrawlerHitDetectionSystem-guards.md` G-09, G-02
+is G-10, G-03 is G-11, G-04 is G-12, G-05 is G-18. G-06 and G-07 are new: the order and the requirement this system
+declares to og-simulation. An entry's bare id names an entry of this file; an id after a file name is that file's.
+
+A **Score (§9.1)** line, and §9.1 elsewhere in an entry, cite §9.1 of the comment rule (tools/lint, "What earns a `yes`"), not a section of this file.
+
+---
+
+## G-01 — `kRoleAffinity` stays `AllRoles`
+
+**Tag site:** `RadialHitDetectionSystem.h`, on `static constexpr SystemRoleAffinity kRoleAffinity`.
+
+**The prohibition.** ⛔ Never `AuthorityOnly`. Clients PREDICT: the machine's recoil into
+`GuardFlinch` and a target's `HitFlinch` are predicted from this detector's output on every role,
+and a resim replay re-detects through it.
+
+**What breaks if the edit is made.** Clients detect nothing: `SimulationSystemsExecutor` skips an
+`AuthorityOnly` system on every non-authority role, silently. Every predicted swing whiffs until a
+correction arrives, and a client's replay re-detects nothing either.
+
+**Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This entry is `BrawlerHitDetectionSystem-guards.md` G-09, which stays with the old system's line until og-brawler-feature-separation task A10b deletes it. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The system is `AllRoles`, and `SimulationSystemsExecutor` still skips an `AuthorityOnly` system on every non-authority role. Corrections: the tag site names this header.
+
+---
+
+## G-02 — Constructed from the SAME adapters the integration layer uses
+
+**Tag site:** `RadialHitDetectionSystem.h`, on the `HitDetectionSystem` constructor.
+
+**The prohibition.** The system stores pointers to the body adapter and the query adapter it is
+constructed with, and both must be the objects the per-character integrate uses: the body adapter
+that holds the guard transform the target's integrate wrote, and the query adapter whose shapes the
+guard sub-simulation toggled. ⛔ Never a game-thread reader. The UE composition root's version of this
+guard is `UESimulationSession-guards.md` G-01 (OGSimulationUnreal's; `OGBrawlerSimulationManager-guards.md` G-75 until
+og-ue-simulationcomponentandmanagersplit task 24a), which names the concrete wrong adapter.
+
+**What breaks if the edit is made.** The detector reads a DIFFERENT view of the target's guard
+than the one the target's integrate wrote, which is task 9's read (b) reintroduced.
+`HitDetection.ExecutorFiresDetectionWithTheAdaptersItWasConstructedWith` pins the identity on the
+LLT side.
+
+**Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This entry is `BrawlerHitDetectionSystem-guards.md` G-10, which stays with the old system's line until og-brawler-feature-separation task A10b deletes it. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The constructor stores the two pointers as the old one does. A10a's scratch executor builds this system with og-simulation's `systemsFromServices` from the same two adapters the old system's piecewise argument gets; `HitDetection.ExecutorFiresDetectionWithTheAdaptersItWasConstructedWith` pins the old system, and `HitDetectionSystems.TheNewSystemsHoldTheAdaptersTheExecutorWasGiven` pins this one. Corrections: the tag site names this header and its `HitDetectionSystem` constructor.
+
+---
+
+## G-03 — Walk the attackers sorted by id, never in `StorageView` order
+
+**Tag site:** `RadialHitDetectionSystem.h`, on `const auto ordered = view.sortedById<SimulatableBrawler>();`.
+
+**The prohibition.** ⛔ Do not iterate the view directly. Its order is unordered-map order,
+unspecified and machine-varying (the `SimulationSystemsExecutor` library contract).
+
+**Read 2026-09-23, and why the sort is still required.** Today each attacker writes only its OWN
+radial `DerivedState` and the parent transforms of its OWN query volumes. It reads other
+characters' guard transforms and shape toggles, which nothing in this walk writes. Its overlap
+asks for `bodyAndGuard` hits, and query volumes carry `queryRouting`, so one attacker's volume
+placement should not change another's report. On that reading the walk is commutative and the
+sort changes no outcome YET. The adapter's filtering is not re-measured here. It
+is here because the first cross-attacker effect makes it load-bearing without anyone noticing:
+Backlog task 17 moves projectile detection into this walk, including the
+projectile-versus-projectile cancel, in which two characters' slots decide each other's fate.
+
+**Re-read 2026-09-24, task 17 landed.** The projectile pass walks the shooters in this sorted
+order, but it was built so the order cannot matter: it queries every slot in flight first,
+writing nothing another query reads, then cancels a pair if EITHER query saw the other (a union),
+then classifies (`BrawlerProjectileHitDetection-rationale.md` ∴D-02). So the sort still decides
+no outcome. It stays, because the next cross-attacker effect may not be built that way.
+
+**Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This entry is `BrawlerHitDetectionSystem-guards.md` G-11, which stays with the old system's line until og-brawler-feature-separation task A10b deletes it. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The view's order is still unspecified. This system has no projectile pass: the 2026-09-24 paragraph's "this walk" is now `brawlerProjectile::HitDetectionSystem`'s (`ProjectileHitDetectionSystem-guards.md` G-03); the melee walk alone is still commutative on the 2026-09-23 reading. Corrections: the tag site names this header and its walk, which takes og-simulation's `StorageView::sortedById` (ascending id, the order the old `std::sort` produced) instead of building and sorting `ordered` itself.
+
+---
+
+## G-04 — Nothing in the walk logs without printing `id=` itself
+
+**Tag site:** `RadialHitDetectionSystem.h`, on `const auto resolveTargetId`, the first statement of the walk over `ordered`.
+
+**The prohibition.** The `id=` / `tick=` prefix on `OGBLOG_G` lines comes from
+`simulationLog::IntegrateScope`, which `SimulationIntegrationExecutor::integrateAll` sets around
+each character's `integrate` and around nothing else. This walk runs in `firePreIntegrate` (since
+task 20; `firePostIntegrate` before it), outside that scope. ⛔ A log line added here must print the character id (and the tick, from
+`step`) itself, as the routing system's lines are expected to.
+
+**What breaks if the edit is made.** The line is emitted with no id prefix, and the per-character
+greps every PIE capture in this initiative relies on silently lose it.
+
+**Verified 2026-09-23.** The old `collisionCheck` had zero log sites, so the move lost nothing. The
+detector has none either, and task 17's projectile pass (`BrawlerProjectileHitDetection.h`) added
+none: its `[Projectile.*]` lines stay in the projectile sub-simulation's `integrate`, which prints
+them when it ends the slot, inside the scope. ⚠ A line added here should print `step.getTick()` and
+say which half it belongs to: the melee pass reads the end state the previous `integrate` left, and
+the projectile pass tests each shot at its closed-form position on `step.getTick()` itself.
+
+⚠ **Retired from this entry, 2026-09-24 (task 17; task 20 review N1).** Task 20 Rework (1) put a
+per-step-kind table here: how far back routing branches 3 and 4 had to look for a projectile slot's
+`endTick` (a per-step-kind offset function in `BrawlerHitRoutingSystem.h`: Normal, Stall and a replay 1, a graduated Skip
+2, and a HardResync it could not see). The table was never this guard's subject; the task-20
+review found it under the wrong heading. Task 17 removed the lookup itself at the user's ruling
+("a system must not need to know which tick ran last"): branches 3 and 4 read the projectile
+outcome this detector produces in the same pass, so the table has no subject left and was deleted,
+not moved. Its pins were retired or re-homed with it (the routing table case retired, the Skip
+cases re-homed onto the detector, a HardResync case added); see `BrawlerHitRoutingTest.cpp` and
+`BrawlerProjectileHitDetection-rationale.md` §3. This entry keeps only its own rule, above.
+
+**Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This entry is `BrawlerHitDetectionSystem-guards.md` G-12, which stays with the old system's line until og-brawler-feature-separation task A10b deletes it. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The tag sits on the `resolveTargetId` lambda, the walk's first statement, here as in the old header; the old entry's "on the `for` loop" is a site description that was already off by one statement, left for A10b. Neither header, the detector nor the projectile pass has a log site. This system's walk is the melee half only. Corrections: the tag site names this header and the line the tag is on (R0 below).
+
+---
+
+## G-05 — The target-id map is keyed by the capsule `BodyId`, and its value is the STORAGE KEY
+
+**Tag site:** `RadialHitDetectionSystem.h`, on `m_targetIdByRootBodyId[rootBodyId] = static_cast<SimCharacterId>(id);`
+in `onCharacterRegistered`.
+
+**The prohibition.** The value is the character's storage key, which is its peer-stable
+`SimCharacterId` since task 25. ⛔ Do not store a registration counter, a storage index, a pointer,
+or any other number that depends on the order this process registered characters in. Two peers
+register in different orders (task 26's two-rig pin reverses it), so such a value would differ
+between them and reach the wire through the ledger. The key is the capsule `BodyId`, which is what
+the query adapter reports as `rootBodyId` for every shape of the character. Routing's
+`m_byRootBodyId` uses the same key.
+
+**What breaks if the edit is made.** `HitDedup.SyncedBytesMatchAcrossPeersWhoseEngineHandlesDiffer`
+would go RED, because its peer B registers the target first (derived, not run). The `OG_CHECK` above the tag enforces only
+that the key fits in the 1-byte id.
+
+**Score (§9.1):** substitution on the tagged token → `yes`.
+
+**Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This entry is `BrawlerHitDetectionSystem-guards.md` G-18, which stays with the old system's line until og-brawler-feature-separation task A10b deletes it. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The `OG_CHECK` above the tag is the old one with its message naming this class, and the key and value are as written. Corrections: the tag site names this header.
+
+---
+
+## G-06 — Routing fires AFTER this system, and the order stays declared
+
+**Tag site:** `RadialHitDetectionSystem.h`, on `using FiresBefore = SystemList<brawlerHitRouting::System>;`.
+
+**The prohibition.** ⛔ Do not delete this declaration, do not drop `brawlerHitRouting::System` from it, and do not
+move routing to a `FiresAfter`. Routing's `preIntegrate` reads what this system's pass wrote in the SAME pass:
+`brawlerRadial::routeMeleeHits` (routing branch 2) reads each attacker's `hitsThisTick`, and
+`brawlerRadial::flagGuardBlockedAttackers` (branch 5) reads its `guardBlockedThisTick`. Both systems fire in
+`preIntegrate`, and `SimulationSystemsExecutor` fires its list left to right. This declaration is what makes
+og-simulation refuse a list that names routing first: the executor asserts every declared order, `SYSTEM ORDER:`
+(og-brawler-feature-separation task S3).
+
+**What breaks if the edit is made.** A list that fires routing first then compiles. Routing reads each attacker's
+slices before this pass writes them, and the radial's `integrate` clears both at its top
+(`DAttackRadialSimulation-guards.md` G-04, G-05), so for every character the step integrated they read empty: NO
+melee hit and NO guard block is ever routed. That is the failure the old system's order `static_assert` in
+`BrawlerComposition.h` names (og-netcode-v2-field-defects tasks 9 and 20) [derived; not run].
+
+---
+
+## G-07 — Routing is required, and fires wherever this system fires
+
+**Tag site:** `RadialHitDetectionSystem.h`, on `using Requires = SystemList<brawlerHitRouting::System>;`.
+
+**The prohibition.** ⛔ Do not delete this declaration or drop routing from it. This system writes only each
+attacker's own `dAttackRadialSimulation::DerivedState`; routing is what turns those signals into the inbound-hit
+slices a target and the attacker read on their next `integrate`. The declaration makes og-simulation refuse a list
+without routing (`SYSTEM REQUIRED:`), and refuse one where routing does not fire on every role this system fires on
+(og-simulation checks the role, og-brawler-feature-separation task S3). This system is `AllRoles` (G-01) and so is
+routing (`brawlerHitRouting::System::kRoleAffinity`). ⛔ Do not narrow routing's roles below this system's.
+
+**What breaks if the edit is made.** A list that leaves routing out compiles and runs: every pass detects and
+nothing is routed, so no swing ever hits or is blocked on that list's peers [derived; not run]. Routing narrowed
+to `AuthorityOnly` drops every predicted hit on clients: G-01's failure, one system later [derived; not run].
+
+---
+
+## §R — Retired ids
+
+⛔ **Spent forever.** No id has retired from this file yet.

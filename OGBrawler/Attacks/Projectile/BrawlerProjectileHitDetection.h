@@ -21,7 +21,7 @@
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF
 
-namespace brawlerHitDetection
+namespace brawlerProjectile
 {
 
 struct ProjectileShooter
@@ -33,7 +33,7 @@ struct ProjectileShooter
 };
 
 static_assert(brawlerProjectileSimulation::kMaxProjectilePoolSize == 3,
-	"brawlerHitDetection::projectileShooterOf names PhysicsDeclaration<0..2> one by one; a pool "
+	"brawlerProjectile::projectileShooterOf names PhysicsDeclaration<0..2> one by one; a pool "
 	"of a different capacity must bind every slot there.");
 
 inline ProjectileShooter projectileShooterOf(SimulatableBrawler& shooter)
@@ -199,6 +199,13 @@ void detectProjectileHits(float deltaSeconds, std::uint32_t tick,
 		physics, queryAdapter);
 }
 
+} // namespace brawlerProjectile
+
+namespace brawlerHitDetection
+{
+using brawlerProjectile::ProjectileShooter;
+using brawlerProjectile::projectileShooterOf;
+using brawlerProjectile::detectProjectileHits;
 } // namespace brawlerHitDetection
 
 OGSIM_OPTIMIZE_ON

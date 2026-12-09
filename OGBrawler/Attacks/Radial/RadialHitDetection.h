@@ -1,5 +1,6 @@
 #pragma once
 // SPDX-License-Identifier: BUSL-1.1
+// docs/RadialHitDetection-rationale.md · docs/RadialHitDetection-guards.md
 
 #include <algorithm>
 #include <cmath>
@@ -51,7 +52,7 @@ static_assert(capsuleBandSampleFraction(kCapsuleBandSamples / 2) == 0.f
 	"first and last exactly on the segment's endpoints. Replaces a guard entry for the centre-sample rule "
 	"(og-ground-aligned-attacks task 20).");
 
-// ∴D-07  docs/BrawlerHitDetectionSystem-rationale.md
+// ∴D-05  docs/RadialHitDetection-rationale.md
 inline bool capsuleOverlapsAttackBand(const glm::vec3& pivot, const glm::vec3& axis, const DAttackCircle& circle,
 	const glm::vec3& centre, const TargetCapsule& capsule)
 {
@@ -68,11 +69,11 @@ inline bool capsuleOverlapsAttackBand(const glm::vec3& pivot, const glm::vec3& a
 		const float s = h * capsuleBandSampleFraction(k);
 		const glm::vec3 q = simFrame::withHeight(centre, simFrame::height(centre) + s);
 		const glm::vec3 d = q - pivot;
-		// ⛔G-02  docs/BrawlerHitDetectionSystem-guards.md
+		// ⛔G-02  docs/RadialHitDetection-guards.md
 		const float z = glm::dot(d, axis);
 		const float rho = glm::length(d - z * axis);
 		const float dRho = glm::max(glm::max(innerRadius - rho, rho - outerRadius), 0.f);
-		// ⛔G-03  docs/BrawlerHitDetectionSystem-guards.md
+		// ⛔G-03  docs/RadialHitDetection-guards.md
 		const float dZ = glm::max(glm::abs(z) - halfThickness, 0.f);
 		if (dRho * dRho + dZ * dZ < radiusSquared)
 			return true;
@@ -80,7 +81,7 @@ inline bool capsuleOverlapsAttackBand(const glm::vec3& pivot, const glm::vec3& a
 	return false;
 }
 
-// ∴D-01  docs/BrawlerHitDetectionSystem-rationale.md
+// ∴D-01  docs/RadialHitDetection-rationale.md
 template <typename PhysicsReaderType, typename SpatialQueryAdapterType, typename TargetIdResolverType>
 void detectRadialHits(float deltaSeconds,
 	const dAttackRadialSimulation::StaticData& staticData,
@@ -95,12 +96,12 @@ void detectRadialHits(float deltaSeconds,
 {
 	using namespace dAttackRadialSimulation;
 
-	// ⛔G-13  docs/BrawlerHitDetectionSystem-guards.md
+	// ⛔G-08  docs/RadialHitDetection-guards.md
 	derivedState.editHitsThisTick().clear();
 	derivedState.editGuardBlockedThisTick() = false;
 	derivedState.editGuardHits().clear();
 
-	// ⛔G-01  docs/BrawlerHitDetectionSystem-guards.md
+	// ⛔G-01  docs/RadialHitDetection-guards.md
 	if (state.currenSequenceId == InvalidAttackSequenceId
 		|| initialConditions.activeAttackSequence == InvalidAttackSequenceId
 		|| state.currenSequenceId != initialConditions.activeAttackSequence
@@ -117,7 +118,7 @@ void detectRadialHits(float deltaSeconds,
 	const std::size_t recordedTargets = static_cast<std::size_t>(std::count_if(
 		state.hitTargets.begin(), state.hitTargets.end(),
 		[](SimCharacterId id) { return id != SimCharacterId::None; }));
-	// ⛔G-15  docs/BrawlerHitDetectionSystem-guards.md
+	// ⛔G-09  docs/RadialHitDetection-guards.md
 	if (recordedTargets >= kMaxHitTargetsPerSwing)
 		return;
 
@@ -158,13 +159,13 @@ void detectRadialHits(float deltaSeconds,
 		const auto& hit = queryReport[i];
 
 		const SimCharacterId targetId = resolveTargetId(hit.rootBodyId);
-		// ⛔G-16  docs/BrawlerHitDetectionSystem-guards.md
+		// ⛔G-10  docs/RadialHitDetection-guards.md
 		if (targetId == SimCharacterId::None || isRecorded(targetId))
 			continue;
 
 		const glm::vec3 hitDirection = hit.objectPosition - rootTranslation;
 
-		// ⛔G-19  docs/BrawlerHitDetectionSystem-guards.md
+		// ⛔G-12  docs/RadialHitDetection-guards.md
 		const float signedDistanceAlongRotationAxis = glm::dot(hitDirection, worldSequenceRotationAxis);
 		const glm::vec3 hitDirectionOnRotationPlane = hitDirection - signedDistanceAlongRotationAxis * worldSequenceRotationAxis;
 
@@ -172,7 +173,7 @@ void detectRadialHits(float deltaSeconds,
 				hit.objectPosition, targetCapsule))
 			continue;
 
-		// ⛔G-20  docs/BrawlerHitDetectionSystem-guards.md
+		// ⛔G-13  docs/RadialHitDetection-guards.md
 		if (glm::dot(hitDirectionOnRotationPlane, hitDirectionOnRotationPlane) <= 0.f)
 			continue;
 
@@ -188,7 +189,7 @@ void detectRadialHits(float deltaSeconds,
 				});
 			if (findIt == actorHits.end())
 			{
-				// ∴D-02  docs/BrawlerHitDetectionSystem-rationale.md
+				// ∴D-02  docs/RadialHitDetection-rationale.md
 				actorHits.push_back({ hit.rootBodyId, targetId, 1337, 1337 });
 				findIt = actorHits.end() - 1;
 			}
@@ -200,9 +201,9 @@ void detectRadialHits(float deltaSeconds,
 		}
 	}
 
-	// ⛔G-04  docs/BrawlerHitDetectionSystem-guards.md
+	// ⛔G-04  docs/RadialHitDetection-guards.md
 	const float swingTimer = state.attackTimer - deltaSeconds;
-	// ⛔G-05  docs/BrawlerHitDetectionSystem-guards.md
+	// ⛔G-05  docs/RadialHitDetection-guards.md
 	const float authoredAngularVelocity =
 		activeAttackSequence.getAngularVelocity(swingTimer);
 	auto swingTangentAt = [&](const glm::vec3& objectPosition) -> glm::vec3
@@ -210,14 +211,14 @@ void detectRadialHits(float deltaSeconds,
 		const glm::vec3 direction = objectPosition - rootTranslation;
 		const glm::vec3 onPlane = direction
 			- glm::dot(direction, worldSequenceRotationAxis) * worldSequenceRotationAxis;
-		// ⛔G-06  docs/BrawlerHitDetectionSystem-guards.md
+		// ⛔G-06  docs/RadialHitDetection-guards.md
 		if (glm::dot(onPlane, onPlane) <= 0.f)
 			return glm::vec3(0.f);
 		const glm::vec3 tangent = glm::cross(worldSequenceRotationAxis, glm::normalize(onPlane));
 		return authoredAngularVelocity < 0.f ? -tangent : tangent;
 	};
 
-	// ⛔G-17  docs/BrawlerHitDetectionSystem-guards.md
+	// ⛔G-11  docs/RadialHitDetection-guards.md
 	auto registerAttackHit = [&derivedState](const DAttackHit& registered)
 	{
 		derivedState.editHitsThisTick().push_back(registered);
@@ -242,7 +243,7 @@ void detectRadialHits(float deltaSeconds,
 			const auto& hit = queryReport[actorHit.guardHitIndex];
 			const brawlerGuard::GuardPose guardPose = brawlerGuard::poseOf(hit.bodyId, physics);
 
-			// ∴D-03  docs/BrawlerHitDetectionSystem-rationale.md
+			// ∴D-03  docs/RadialHitDetection-rationale.md
 			auto weaponHitIndicatorPositionIn = [&](const glm::vec3& weaponDirection, const glm::vec3& attacker, const glm::vec3& opponent) -> glm::vec3 {
 				const glm::vec2 weaponDirXY = glm::normalize(simFrame::planar(weaponDirection));
 				const glm::vec2 attackerXY = simFrame::planar(attacker);
@@ -272,13 +273,13 @@ void detectRadialHits(float deltaSeconds,
 				return surfaceFrame::tiltToSurface(swingUp, local);
 			};
 
-			// ∴D-04  docs/BrawlerHitDetectionSystem-rationale.md
+			// ∴D-04  docs/RadialHitDetection-rationale.md
 			if (brawlerGuard::respond(guardPose, brawlerGuard::Swing{ rootTranslation, hit.objectPosition,
 					swingLaneOf(initialConditions.activeAttackSequence) }) == brawlerGuard::GuardOutcome::Blocked)
 			{
 				derivedState.editGuardBlockedThisTick() = true;
 				derivedState.editGuardHits().push_back({ weaponHitIndicatorPosition(), hit.rootBodyId });
-				// ⛔G-08  docs/BrawlerHitDetectionSystem-guards.md
+				// ⛔G-07  docs/RadialHitDetection-guards.md
 				break;
 			}
 
@@ -288,7 +289,6 @@ void detectRadialHits(float deltaSeconds,
 	}
 }
 
-// One character's melee detection for the previous tick, read off the state its integrate left.
 template <typename PhysicsReaderType, typename SpatialQueryAdapterType, typename TargetIdResolverType>
 void detectRadialHits(float deltaSeconds,
 	SimulatableBrawler& attacker,

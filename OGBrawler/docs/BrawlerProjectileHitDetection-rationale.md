@@ -285,3 +285,20 @@ predicate that read either body instead of the struck character's guard would ch
 **The wire.** Together with §1's plane rule this changes which shots are blocked without moving a byte,
 so the correction version went 13 → 14 (`CorrectionStateBufferCodec.h`).
 <!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->
+
+---
+
+## 7. The namespace: `brawlerProjectile` (og-brawler-feature-separation task A10a)
+
+Since og-brawler-feature-separation task A10a (2026-12-09) `ProjectileShooter`, `projectileShooterOf` and
+`detectProjectileHits` are in namespace `brawlerProjectile`, the projectile feature's: its machine hooks and routing's
+`brawlerProjectile::routeProjectileHits` are there too. Until A10a they were in `brawlerHitDetection`, the hit-detection
+system's namespace, because the pass began (og-netcode-v2-field-defects task 17) as that system's second half. The
+system that calls it now is `brawlerProjectile::HitDetectionSystem` (`ProjectileHitDetectionSystem.h`), in the same
+namespace, so it calls the pass unqualified.
+
+The header ends with three using-declarations in `brawlerHitDetection`, one per name. They keep every caller that
+names the old namespace building unedited: `brawlerHitDetection::System`, which calls the three unqualified from inside
+that namespace, and the og-brawler-tests files that name `brawlerHitDetection::detectProjectileHits`. A
+using-declaration names the same entity, so the old and the new name reach one function. They go when task A10b
+deletes the old system and moves those callers.
