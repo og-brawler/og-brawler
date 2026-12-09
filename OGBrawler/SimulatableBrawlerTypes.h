@@ -345,7 +345,7 @@ public:
     // m_radial and m_projectile so every reader still compiles; writes go through the sets.
     const DAttackCircle& m_attackCircle;
     const std::vector<DAttackRadialSequence>& m_attackSequences;
-    const std::vector<HitReactionSpec>& m_hitReactions;
+    const std::vector<brawlerRadial::MeleeHitReactionSpec>& m_hitReactions;
     const HitReactionSpec& m_projectileHitReaction;
     // [movement-sim task 88] The projectile's reaction when the target is already in HitFlinch.
     const HitReactionSpec& m_projectileHitOnFlinchReaction;

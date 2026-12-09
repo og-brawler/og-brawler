@@ -1,8 +1,10 @@
 #pragma once
 // SPDX-License-Identifier: BUSL-1.1
 
+#include <cstdint>
 #include <type_traits>
 #include <vector>
+#include "glm/vec3.hpp"
 #include "OGSimulation/OGTypes.h"
 #include "OGSimulation/SimulationFrame.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
@@ -16,6 +18,31 @@ OGSIM_OPTIMIZE_OFF
 
 namespace brawlerRadial
 {
+
+// [og-ground-aligned-attacks task 9, OQ15] Where a melee row's 3-D knockback direction comes from.
+// StaticData only: never on the wire, so the underlying type is free to change.
+// [og-brawler-feature-separation A12a, OQ6] Moved here from the core HitReaction.h.
+enum class HitDirectionSource : uint8_t
+{
+    SwingTangent = 0,         // the hit's swing tangent (the default, and every shipped row)
+    AuthoredInSwingFrame = 1, // MeleeHitReactionSpec::authoredDirection, rotated by the attacker's radial IC
+};
+
+// [og-brawler-feature-separation A12a, OQ6] A melee row: the core reaction, and where the hit's
+// knockback direction comes from. The two direction members were the core HitReactionSpec's
+// until A12a; only melee rows read them.
+struct MeleeHitReactionSpec
+{
+    HitReactionSpec reaction;
+    // [og-ground-aligned-attacks task 9, OQ15] APPENDED with defaults, so every row that authors
+    // only { kind, speed, lockout } (authoredReactions below, the tests) keeps the swing tangent.
+    // authoredDirection is in SWING-FRAME coordinates: simFrame::kForward is the attacker's aim and
+    // simFrame::kUp its ground normal (the frame the radial IC rotates into). It is read only when
+    // directionSource is AuthoredInSwingFrame, and must then be non-zero (routing normalises it).
+    // Neither member is serialized.
+    HitDirectionSource directionSource = HitDirectionSource::SwingTangent;
+    glm::vec3 authoredDirection{0.f};
+};
 
 inline DAttackCircle authoredCircle()
 {
@@ -83,15 +110,15 @@ inline std::vector<DAttackRadialSequence> authoredSequences()
         );
 }
 
-inline std::vector<HitReactionSpec> authoredReactions()
+inline std::vector<MeleeHitReactionSpec> authoredReactions()
 {
-    return std::vector<HitReactionSpec>(
+    return std::vector<MeleeHitReactionSpec>(
             {
-                /*0 right           */ { HitReactionKind::Knockback, 20.f, 0.f  },
-                /*1 left            */ { HitReactionKind::Knockback, 20.f, 0.f  },
-                /*2 left -> left    */ { HitReactionKind::Knockback, 20.f, 0.f  },
-                /*3 right -> right  */ { HitReactionKind::Knockback, 20.f, 0.f  },
-                /*4 forward/overhead*/ { HitReactionKind::Stun,         0.f,  0.72f }
+                /*0 right           */ { { HitReactionKind::Knockback, 20.f, 0.f  } },
+                /*1 left            */ { { HitReactionKind::Knockback, 20.f, 0.f  } },
+                /*2 left -> left    */ { { HitReactionKind::Knockback, 20.f, 0.f  } },
+                /*3 right -> right  */ { { HitReactionKind::Knockback, 20.f, 0.f  } },
+                /*4 forward/overhead*/ { { HitReactionKind::Stun,         0.f,  0.72f } }
             }
         );
 }
@@ -128,7 +155,7 @@ public:
 
     DAttackCircle m_attackCircle;
     std::vector<DAttackRadialSequence> m_attackSequences;
-    std::vector<HitReactionSpec> m_hitReactions;
+    std::vector<MeleeHitReactionSpec> m_hitReactions;
     dAttackRadialSimulation::StaticData m_attackSimulationStaticData;
 };
 

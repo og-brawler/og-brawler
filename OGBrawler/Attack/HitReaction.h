@@ -22,12 +22,13 @@ static_assert(sizeof(HitReactionKind) == 1u
 	"RoundVsPacketBudgetTest.cpp; a THIRD kind (Launch, Crumple, Stagger) is neither - it is one "
 	"more enumerator here and one more row in simulatableBrawler::StaticData::m_hitReactions.");
 
-// [og-ground-aligned-attacks task 9, OQ15] Where a melee row's 3-D knockback direction comes from.
-// StaticData only: never on the wire, so the underlying type is free to change.
-enum class HitDirectionSource : uint8_t
+// [og-brawler-feature-separation A12a, Q22] Which reaction a target takes when more than one lands on
+// it in one tick. StaticData only: never on the wire. brawlerAttack's order of application
+// (HitEvent.h) sorts on the underlying value, lowest first, so the last one applied is taken.
+enum class SameTickPrecedence : std::uint8_t
 {
-	SwingTangent = 0,         // the hit's swing tangent (the default, and every shipped row)
-	AuthoredInSwingFrame = 1, // HitReactionSpec::authoredDirection, rotated by the attacker's radial IC
+	Normal = 0,     // among Normal reactions on one target on one tick, the later attacker id's is taken
+	Overriding = 1, // replaces every Normal reaction that lands on the same target on the same tick
 };
 
 struct HitReactionSpec
@@ -35,13 +36,10 @@ struct HitReactionSpec
 	HitReactionKind kind = HitReactionKind::Stun;
 	float knockbackSpeed = 0.f;
 	float lockoutDuration = 0.f;
-	// [og-ground-aligned-attacks task 9, OQ15] APPENDED with defaults, so every positional
-	// { kind, speed, lockout } row (simulatableBrawler::StaticData, the tests) keeps the swing tangent.
-	// authoredDirection is in SWING-FRAME coordinates: simFrame::kForward is the attacker's aim and
-	// simFrame::kUp its ground normal (the frame the radial IC rotates into). It is read only when
-	// directionSource is AuthoredInSwingFrame, must then be non-zero (routing normalises it), and is
-	// ignored on a projectile row (m_projectileHitReaction, m_projectileHitOnFlinchReaction), whose
-	// direction is always the shot's spawnDir. Neither member is serialized.
-	HitDirectionSource directionSource = HitDirectionSource::SwingTangent;
-	glm::vec3 authoredDirection{0.f};
+	// [og-brawler-feature-separation A12a, OQ6] directionSource and authoredDirection, appended here
+	// by og-ground-aligned-attacks task 9, moved to the radial's brawlerRadial::MeleeHitReactionSpec
+	// (RadialStaticData.h), which holds this row; a projectile row cannot carry them.
+	// [og-brawler-feature-separation A12a] APPENDED with its default, so every positional
+	// { kind, speed, lockout } row keeps Normal. Not serialized.
+	SameTickPrecedence sameTickPrecedence = SameTickPrecedence::Normal;
 };

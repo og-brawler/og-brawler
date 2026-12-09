@@ -14,6 +14,7 @@
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attack/HitReaction.h"
+#include "OGBrawler/Attacks/Radial/RadialStaticData.h"
 #include "OGBrawler/Attack/HitDirection.h"
 #include "OGBrawler/Movement/MovementQueries.h"
 #include "glm/vec2.hpp"
@@ -61,7 +62,7 @@ inline glm::vec2 directionAwayFromAttacker(const SimulatableBrawler& attacker,
     return normalisedXY(targetPosition - attackerPosition, attackerAimXY(attacker));
 }
 
-inline glm::vec3 meleeDirectionWorld(const HitReactionSpec& spec,
+inline glm::vec3 meleeDirectionWorld(const MeleeHitReactionSpec& spec,
                                      const glm::vec3& swingTangent,
                                      const SimulatableBrawler& attacker,
                                      const SimulatableBrawler& target)
@@ -114,7 +115,7 @@ inline void routeMeleeHits(const std::vector<std::pair<unsigned int, Simulatable
         if (!isRealAttackSequence(sequenceId)
             || sequenceId >= staticData.m_hitReactions.size())
             continue;
-        const HitReactionSpec& spec = staticData.m_hitReactions[sequenceId];
+        const MeleeHitReactionSpec& spec = staticData.m_hitReactions[sequenceId];
 
         // ⛔G-04  docs/BrawlerHitRoutingSystem-guards.md
         for (const auto& hit : radialDerived.getHitsThisTick())
@@ -127,7 +128,7 @@ inline void routeMeleeHits(const std::vector<std::pair<unsigned int, Simulatable
                 continue;
             // ⛔G-05  docs/BrawlerHitRoutingSystem-guards.md
             resolveHitReaction(
-                staticData, spec,
+                staticData, spec.reaction,
                 normalisedXY(hit.swingTangent,
                              directionAwayFromAttacker(*attackerPtr, *target)),
                 meleeDirectionWorld(spec, hit.swingTangent, *attackerPtr, *target),

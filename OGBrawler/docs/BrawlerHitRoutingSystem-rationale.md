@@ -160,8 +160,8 @@ detected and routed again on each skipped pass, the accepted residual of
 `m_projectileHitReaction` (a Stun), or `m_projectileHitOnFlinchReaction` (a Knockback) when the target
 is in `HitFlinch`, whatever its reaction kind (user ruling 2026-09-21); the machine's cross-kind
 rules do the rest. The direction is the shot's `spawnDir` projected to the ground plane, falling back to forward (`(1, 0)`); a Stun
-discards it. The 3-D `hitDirectionWorld` is the normalised `spawnDir` (§4.4); a projectile row's
-`directionSource` is ignored (design OQ15). The target's machine state is read in THIS pass, before any `integrate`, so a melee hit
+discards it. The 3-D `hitDirectionWorld` is the normalised `spawnDir` (§4.4); a projectile row has no direction
+source (design OQ15; since og-brawler-feature-separation task A12a, OQ6, the source is a member of the melee row only). The target's machine state is read in THIS pass, before any `integrate`, so a melee hit
 routed in the same pass has not reached the target's machine yet and a same-pass projectile sees the
 pre-hit state and stays a Stun (pinned by `HitRouting.ProjectileOnFlinchSameTickStaysAStun`). Both
 inputs are on the wire, so a resim reproduces the choice. See §6 for what that pass does to the
@@ -283,10 +283,10 @@ retired the knob.
   fallback, Stuns, projectiles incl. a vertical and a zero `spawnDir`) printed `hitDirectionXY`, speed and
   dwell bits before and after the change, identical; `GroundAlignedHitRouting.DirectionXYIsTodaysOnEveryFallbackPath`
   compares them with a copy of the pre-task-9 formula.
-* **`HitReactionSpec`'s two members are appended with defaults** (`HitReaction.h`), so every positional
-  `{ kind, speed, lockout }` initialiser keeps compiling and keeps the tangent. They live in StaticData
-  and are never serialized.
-* **Pinned** by `GroundAlignedHitRoutingTest.cpp`: the authored `{ Knockback, 20, 0, AuthoredInSwingFrame,
+* **The melee row's two direction members have defaults**, so a row that authors only its core reaction keeps
+  the tangent. Task 9 appended them to the core reaction row; og-brawler-feature-separation task A12a (OQ6) moved them
+  to the radial's melee row, which holds the core row. They live in StaticData and are never serialized.
+* **Pinned** by `GroundAlignedHitRoutingTest.cpp`: the authored `{ { Knockback, 20, 0 }, AuthoredInSwingFrame,
   normalize(kForward + kUp) }` row on a 30° attacker writes `R_ic · dir`, 45° forward-up in the attacker's
   ground frame, within 1e-6. Measured by poison (task 9, `directionSource` ignored): that case goes RED with
   12 failed assertions, `|world - R_ic dir| = 0.965926` at heading 0.
