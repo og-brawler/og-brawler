@@ -21,8 +21,8 @@ header's comments. W3 moved the declaration to the brawler and copied that histo
   on the wire.
 - **Where.** At global namespace scope, right after `using State = SimulationStateComposite<...>;`, closing and
   reopening the `simulatableBrawler` namespace around it. This is og-simulation's rule
-  (`SimulationStateVersion-rationale.md` §3): before any use of the state's shape, because a specialisation after
-  that use is not diagnosed and the shape keeps the version it saw first. Every file that can name the brawler's
+  (`SimulationStateVersion-rationale.md` §3): before any use of the state's shape, because a `ShapeFor` met before
+  it finds a state that declares nothing and stops the build with its assertion. Every file that can name the brawler's
   state includes this header, so every one of them sees the declaration.
 - **What reads it.** `simEnvelope::ShapeFor` gives the brawler's envelope shape a `kStateVersion` equal to it; og-sim-net's
   server writes that byte into every correction, and its client compares a received correction's byte with it (since
