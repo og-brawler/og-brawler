@@ -203,10 +203,11 @@ void SimulatableBrawler::integrate(
     {
         auto deps = makeDependencies<brawlerRingout::Dependencies>(state);
         const brawlerRingout::PlayerInputView ringoutInput = brawlerRingout::PlayerInputView::from(input);
+        const brawlerRingout::IntegrationUtils ringoutUtils(currentTick);
         brawlerRingout::integrate(
             brawlerRingout::AllInput(
                 ringoutInput,
-                brawlerRingout::IntegrationUtils(currentTick)),
+                ringoutUtils),
             staticData.m_ringoutStaticData, deps,
             derivedState.edit<brawlerRingout::DerivedState>());
     }
