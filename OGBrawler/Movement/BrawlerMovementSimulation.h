@@ -963,7 +963,8 @@ static_assert(std::is_same_v<
     "brawlerMovementSimulation::State - APPEND ONLY. The wire layout is POSITIONAL: reordering, "
     "inserting or removing an entry is a WIRE FORMAT CHANGE even when the byte count does not "
     "move, and every peer that has not shipped the same edit desynchronises. If you appended a "
-    "field, append it here too and bump correctionStateBuffer::kWireFormatVersion if anything "
+    "field, append it here too and bump the brawler's state version "
+    "(SimulationStateVersion<simulatableBrawler::State> in SimulatableBrawlerTypes.h) if anything "
     "before it moved. Was fences T3-3 and T3-26.");
 
 static_assert(std::is_same_v<

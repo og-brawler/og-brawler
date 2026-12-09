@@ -216,8 +216,9 @@ public:
 static_assert(sizeof(State::hitTargets) == kMaxHitTargetsPerSwing * sizeof(SimCharacterId),
 	"dAttackRadialSimulation::State::hitTargets is the per-swing hit ledger on the correction wire: "
 	"exactly kMaxHitTargetsPerSwing peer-stable SimCharacterIds, 1 B each. A wider element or a "
-	"different count is a kWireFormatVersion bump and a gameplay ruling (og-netcode-v2-field-defects "
-	"task 27, R2/R3).");
+	"different count is a bump of the brawler's state version "
+	"(SimulationStateVersion<simulatableBrawler::State> in SimulatableBrawlerTypes.h) and a gameplay "
+	"ruling (og-netcode-v2-field-defects task 27, R2/R3).");
 
 
 struct PhysicsDeclaration

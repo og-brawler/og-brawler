@@ -56,6 +56,7 @@
 #include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SimulationStateVersion.h"
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF
@@ -64,7 +65,7 @@ namespace simulatableBrawler
 {
 // Serialization wire order. Sizes are the ones the fence PINS
 // (`SimulatableBrawlerTest.cpp`, `DAttack.SimulatableBrawler.WireFootprint`); the composite
-// total is 321 B. Slices with no figure are not individually pinned there — do not invent one.
+// total is 325 B. Slices with no figure are not individually pinned there — do not invent one.
 //   radialIC -> radialState -> guardState (0 B) -> guardIC (0 B)
 //   -> machineState -> projectileIC -> projectileState
 //   -> movementIC (16 B) -> movementState (61 B)
@@ -82,6 +83,9 @@ namespace simulatableBrawler
 // 326 -> 335 is this task's two ring-out slices. The fence in `SimulatableBrawlerTest.cpp` is
 // the authority for the total — this comment is a map of the ORDER, and that is what it
 // should be read for.
+// ⚠ [og-brawler-feature-separation W3, 2026-12-09] The total above now reads the fence's figure,
+// 325 B (the correction payload is 333 B with its 8 B header); 321, 326 and 335 in this note are
+// the figures of their dates.
 //
 // ⛔⛔ [ringout task 2] THE RING-OUT SLICES ARE APPENDED **LAST**, AND THAT IS A WIRE DECISION,
 // NOT A TIDINESS ONE. Serialization order is this declaration order, and it is INDEPENDENT of
@@ -99,8 +103,9 @@ namespace simulatableBrawler
 // on the wire says so: the reverse pairing (new client, old server) reads 335 bytes out of a
 // 326-byte payload and restores the dead bit and the respawn tick from buffer residue. Mixed
 // archives are routine here (three independently-cooked targets), so the version byte is what
-// makes that a loud refusal. The full statement is at the constant in
-// `CorrectionStateBufferCodec.h` — read it before declining the bump at the next append.
+// makes that a loud refusal. The full statement is copied to §3 of
+// `docs/SimulatableBrawlerStateVersion-rationale.md` — read it before declining the bump at the
+// next append.
 using State = SimulationStateComposite<
     dAttackRadialSimulation::InitialConditions,
     dAttackRadialSimulation::State,
@@ -121,6 +126,18 @@ using State = SimulationStateComposite<
     brawlerRingout::InitialConditions,
     brawlerRingout::State
 >;
+
+} // namespace simulatableBrawler
+
+// docs/SimulatableBrawlerStateVersion-rationale.md
+template <>
+struct SimulationStateVersion<simulatableBrawler::State>
+{
+    static constexpr std::uint8_t value = 15;
+};
+
+namespace simulatableBrawler
+{
 
 // OFF-WIRE per-tick scratch, accessed by TYPE: derivedState.get<T>() / .edit<T>(), exactly
 // as State is.

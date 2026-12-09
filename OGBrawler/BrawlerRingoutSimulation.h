@@ -435,7 +435,8 @@ static_assert(std::is_same_v<
             MemberFieldDesc<&brawlerRingout::State::flags>,
             MemberFieldDesc<&brawlerRingout::State::respawnAtTick>>>,
     "brawlerRingout::State - APPEND ONLY. If you appended a field, append it here too, and "
-    "bump correctionStateBuffer::kWireFormatVersion if anything before it moved.");
+    "bump the brawler's state version (SimulationStateVersion<simulatableBrawler::State> in "
+    "SimulatableBrawlerTypes.h) if anything before it moved.");
 
 static_assert(std::is_same_v<
         decltype(SerializableFields<brawlerRingout::InitialConditions>::get()),
