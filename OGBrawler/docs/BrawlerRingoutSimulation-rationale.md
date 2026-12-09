@@ -462,6 +462,10 @@ afterwards. This is the EDGE the authority-side score system consumes (ruling 5:
 the authority tick that detects the death, because the authority never rewinds). The prohibition
 half of this is now an assertion — §1b and retired id **G-03**.
 
+**The slice is listed in `Dependencies`** (og-brawler-feature-separation task A28): `OwnedDerived` holds
+`brawlerRingout::DerivedState` and `ExternalDerived` is empty, so `integrate` takes the slice from `deps.ownedDerived`
+instead of a fourth parameter.
+
 **`PlayerInputView` is empty — it reads no input field and is not on the wire.** Until
 og-syncedInput-rework task 3 this was an empty `PlayerInput` slice with zero serialized fields,
 mirroring `dAttackGuardSimulation::InitialConditions`'s empty specialization; task 4 deleted that

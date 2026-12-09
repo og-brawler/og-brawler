@@ -817,10 +817,10 @@ with its value before and after the edit and the two lists diffed byte-identical
 > ⛔ `OGBrawlerUECharacter.cpp:69` does not contain `InitCapsuleSize`; `:69` is a `// ====`
 > separator. The call is at **`:96`**, `InitCapsuleSize(42.f, 96.0f)`, re-verified
 > 2026-09-11. ⚠ The identical wrong number is duplicated verbatim at
-> `SimulatableBrawlerTypes.h:277` — **routed, not fixed.**
+> `SimulatableBrawlerTypes.h:279` — **routed, not fixed.**
 >
 > ⭐ The `42 / 96` contract is stated at **four** sites and the values agree at all four:
-> this header, `SimulatableBrawlerTypes.h:277`, and `OGBrawlerUECharacter.{h:62,cpp:82}` —
+> this header, `SimulatableBrawlerTypes.h:279`, and `OGBrawlerUECharacter.{h:62,cpp:82}` —
 > the last two opening *"⛔⛔ 42 / 96 IS A CONTRACT"*. Two carry the stale line number and
 > two do not.
 
@@ -1430,6 +1430,10 @@ of the ordinary-join margin — a quarter of everything that was left. ~2.5 byte
 > `machineLaunchesMovement(machineState)`. Task 31’s `Dashing` is the half still outstanding.
 > the machine sub-sim is declared FIRST in simulatableBrawler::ExecutionOrder and this
 > one LAST, so `findFirstViolation` is satisfied without moving anything.
+
+**`Dependencies` lists movement's own `DerivedState`** (og-brawler-feature-separation task A28): `OwnedDerived` holds
+it and `ExternalDerived` is empty, so `integrate` takes the slice from `deps.ownedDerived`. The inbound-hit slice stays
+a parameter: hit routing writes it, and no listed sub-simulation owns it.
 
 ---
 

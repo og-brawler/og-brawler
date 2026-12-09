@@ -357,6 +357,9 @@ two rigs whose engine handles differ byte for byte. Planting the per-process roo
   §4.4): 60 -> 63 B. The composite went 326 -> 325 B (−4 + 3), which was measured by the pins in
   `SimulatableBrawlerTest.cpp`.
 * **`Dependencies`** uses the `OwnedDeps`/`ExternalDeps` layout (task 62).
+* **`Dependencies` lists the radial's own `DerivedState`** (og-brawler-feature-separation task A28): `OwnedDerived`
+  holds it and `ExternalDerived` is empty, so `integrate` takes the slice from `deps.ownedDerived` instead of a
+  parameter, and `SimulatableBrawler::integrate` builds the dependencies from the state and the derived composite.
 * **`network()`** has no callers (grep, task 19). `State` is a plain aggregate, so no getter/setter
   registration is needed (task 44).
 * The `SerializableFields` specializations (task 39) define the wire layout of the three types.

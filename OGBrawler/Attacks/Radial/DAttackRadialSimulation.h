@@ -69,7 +69,7 @@ private:
 static_assert(!std::is_copy_constructible_v<StaticData> && !std::is_move_constructible_v<StaticData>
 	&& !std::is_copy_assignable_v<StaticData> && !std::is_move_assignable_v<StaticData>,
 	"dAttackRadialSimulation::StaticData holds references into sibling members of the owning "
-	"simulatableBrawler::StaticData. A copy or a move rebinds them to the SOURCE object's members, "
+	"brawlerRadial::StaticDataSet. A copy or a move rebinds them to the SOURCE object's members, "
 	"which dangle once it is destroyed: keep all four special members deleted. Was the "
 	"non-copyable comment on these declarations (og-netcode-v2-field-defects task 19).");
 
@@ -259,9 +259,13 @@ struct Dependencies {
 		dAttackRadialSimulation::InitialConditions,
 		dAttackRadialSimulation::State>;
 	using External = ExternalDeps<>;
+	using OwnedDerived = OwnedDeps<dAttackRadialSimulation::DerivedState>;
+	using ExternalDerived = ExternalDeps<>;
 	using InputType = dAttackRadialSimulation::PlayerInputView;
 	Owned owned;
 	External external;
+	OwnedDerived ownedDerived;
+	ExternalDerived externalDerived;
 };
 
 
@@ -421,9 +425,9 @@ void integrate(float deltaSeconds,
 	const AllInput<PhysicsBodyAdapterType>& input,
 	const StaticData& staticData,
 	Dependencies deps,
-	const RuntimeBindings& bindings,
-	DerivedState& derivedState)
+	const RuntimeBindings& bindings)
 {
+	DerivedState& derivedState = deps.ownedDerived.edit<DerivedState>();
 	const InitialConditions& initialConditions = deps.owned.get<InitialConditions>();
 	State& state = deps.owned.edit<State>();
 

@@ -393,9 +393,14 @@ struct Dependencies
         brawlerProjectileSimulation::InitialConditions,
         brawlerProjectileSimulation::State>;
     using External = ExternalDeps<>;
+    // [og-brawler-feature-separation A28] Its own derived slice, off the wire: integrate takes it from deps.ownedDerived.
+    using OwnedDerived = OwnedDeps<brawlerProjectileSimulation::DerivedState>;
+    using ExternalDerived = ExternalDeps<>;
     using InputType = brawlerProjectileSimulation::PlayerInputView;
     Owned owned;
     External external;
+    OwnedDerived ownedDerived;
+    ExternalDerived externalDerived;
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -421,9 +426,9 @@ void integrate(float dt,
                const AllInput<PhysicsBodyAdapterType>& input,
                const StaticData& sd,
                Dependencies deps,
-               const std::array<RuntimeBindings, kMaxProjectilePoolSize>& bindings,
-               DerivedState& derived)
+               const std::array<RuntimeBindings, kMaxProjectilePoolSize>& bindings)
 {
+    DerivedState& derived = deps.ownedDerived.edit<DerivedState>();
     InitialConditions& ic = deps.owned.edit<InitialConditions>();
     State& state = deps.owned.edit<State>();
     auto& physics = input.getIntegrationUtils().getPhysicsAdapter();

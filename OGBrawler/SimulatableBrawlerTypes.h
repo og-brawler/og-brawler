@@ -145,14 +145,16 @@ using DerivedState = SimulationDerivedComposite<
     dAttackRadialSimulation::DerivedState,
     dAttackGuardSimulation::DerivedState,
     brawlerProjectileSimulation::DerivedState,
-    // [movement-sim T1] Empty at the skeleton; the slot exists so the integrate
-    // block in SimulatableBrawler.h can pass it, exactly as the other sub-sims do.
+    // [movement-sim T1] Empty at the skeleton. Movement's Dependencies lists this slot in
+    // OwnedDerived, as the guard, the projectile, the radial and ring-out list theirs.
     brawlerMovementSimulation::DerivedState,
     // [hit-resolution T2] Per-tick inbound-hit signal, and the one element below that is
     // NOT a sub-simulation's own scratch. Reset + populated by brawlerHitRouting::System::
     // preIntegrate; read in the SAME tick by the machine sim's integrate3 (and the movement
     // sub-sim) to drive the HitFlinch transition [og-netcode-v2-field-defects task 20]. That system-owned lifecycle is why it is passed to integrate3
     // as a plain by-ref parameter and not as an ExternalDep — see D7, and follow-on F3.
+    // [og-brawler-feature-separation A28] The sub-simulations' own slices are now listed in their
+    // Dependencies (OwnedDerived); this one stays a parameter, as no listed sub-simulation owns it.
     // Off-wire (see D1) — no SerializableFields entry, and the alias above now enforces it.
     brawlerInboundHit::DerivedState,
     // [ringout task 2, 2026-09-13] `diedThisTick` — the single-tick death EDGE the

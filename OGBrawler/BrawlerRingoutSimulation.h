@@ -229,16 +229,20 @@ struct Dependencies
     using External = ExternalDeps<
         const brawlerMovementSimulation::State&,
         brawlerMovementSimulation::InitialConditions&>;
+    using OwnedDerived = OwnedDeps<brawlerRingout::DerivedState>;
+    using ExternalDerived = ExternalDeps<>;
     using InputType = brawlerRingout::PlayerInputView;
     Owned owned;
     External external;
+    OwnedDerived ownedDerived;
+    ExternalDerived externalDerived;
 };
 
 inline void integrate(const AllInput& input,
                       const StaticData& sd,
-                      Dependencies deps,
-                      DerivedState& derived)
+                      Dependencies deps)
 {
+    DerivedState& derived = deps.ownedDerived.edit<DerivedState>();
     const InitialConditions& ic = deps.owned.get<InitialConditions>();
     State& state = deps.owned.edit<State>();
     const brawlerMovementSimulation::State& movementState =

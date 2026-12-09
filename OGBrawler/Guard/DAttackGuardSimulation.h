@@ -211,9 +211,14 @@ struct Dependencies {
 		dAttackGuardSimulation::State>;
 	using External = ExternalDeps<
 		const dAttackMachineSimulation::State&>;
+	// [og-brawler-feature-separation A28] Its own derived slice, off the wire: integrate takes it from deps.ownedDerived.
+	using OwnedDerived = OwnedDeps<dAttackGuardSimulation::DerivedState>;
+	using ExternalDerived = ExternalDeps<>;
 	using InputType = dAttackGuardSimulation::PlayerInputView;
 	Owned owned;
 	External external;
+	OwnedDerived ownedDerived;
+	ExternalDerived externalDerived;
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -229,9 +234,9 @@ void integrate(float deltaSeconds,
 	const StaticData& staticData,
 	Dependencies deps,
 	const RuntimeBindings& bindings,
-	DerivedState& derivedState,
 	const brawlerGround::GroundSample& ground)
 {
+	DerivedState& derivedState = deps.ownedDerived.edit<DerivedState>();
 	// [og-ground-aligned-attacks task 6] The pose is built in the ground frame of this tick's
 	// sample: the aim is read as a local heading (the world aim taken into the frame, then
 	// flattened), the band/acos/cross below run on that heading exactly as before, and the

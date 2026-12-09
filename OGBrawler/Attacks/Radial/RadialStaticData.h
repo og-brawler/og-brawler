@@ -113,8 +113,9 @@ public:
     {
         OG_CHECK(m_hitReactions.size() == m_attackSequences.size(),
             "simulatableBrawler::StaticData - m_hitReactions is INDEXED BY ATTACK SEQUENCE ID and "
-            "must carry exactly one row per entry of m_attackSequences. A sequence with no row is "
-            "an out-of-range read in brawlerHitRouting::System::preIntegrate; a row with no "
+            "must carry exactly one row per entry of m_attackSequences. A hit raised under a sequence "
+            "with no row fails the routing's own index check in brawlerRadial::routeMeleeHits (from "
+            "brawlerHitRouting::System::preIntegrate), and with checks off it is dropped; a row with no "
             "sequence is a reaction nothing can ever deliver. The two lists are authored ADJACENT, "
             "in brawlerRadial::authoredSequences and authoredReactions (RadialStaticData.h), for "
             "this reason - add the swing and its reaction in the same edit.");

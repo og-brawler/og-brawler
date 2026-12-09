@@ -395,9 +395,13 @@ struct Dependencies {
         brawlerMovementSimulation::InitialConditions,
         brawlerMovementSimulation::State>;
     using External = ExternalDeps<const dAttackMachineSimulation::State&>;
+    using OwnedDerived = OwnedDeps<brawlerMovementSimulation::DerivedState>;
+    using ExternalDerived = ExternalDeps<>;
     using InputType = brawlerMovementSimulation::PlayerInputView;
     Owned owned;
     External external;
+    OwnedDerived ownedDerived;
+    ExternalDerived externalDerived;
 };
 
 inline glm::vec2 moveTowards(glm::vec2 current, glm::vec2 target, float maxDelta)
@@ -729,10 +733,10 @@ void integrate(float deltaSeconds,
     const StaticData& sd,
     Dependencies deps,
     const RuntimeBindings& bindings,
-    DerivedState& derivedState,
     const brawlerInboundHit::DerivedState& inboundHit,
     bool rooted)
 {
+    DerivedState& derivedState = deps.ownedDerived.edit<DerivedState>();
     auto& utils   = input.getIntegrationUtils();
     auto& physics = utils.getPhysicsAdapter();
     auto& query   = utils.getQueryAdapter();

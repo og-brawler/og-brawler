@@ -136,17 +136,17 @@ void SimulatableBrawler::integrate(
     }
 
     {
-        auto deps = makeDependencies<dAttackGuardSimulation::Dependencies>(state);
+        auto deps = makeDependencies<dAttackGuardSimulation::Dependencies>(state, derivedState);
         const dAttackGuardSimulation::PlayerInputView guardInput = dAttackGuardSimulation::PlayerInputView::from(input);
         dAttackGuardSimulation::integrate(dt,
             dAttackGuardSimulation::AllInput<PhysAdapterT, QueryAdapterT>(
                 guardInput, guardUtils),
             staticData.m_guardSimulationStaticData, deps,
-            guardBindings, derivedState.edit<dAttackGuardSimulation::DerivedState>(), ground);
+            guardBindings, ground);
     }
     
     {
-        auto deps = makeDependencies<brawlerProjectileSimulation::Dependencies>(state);
+        auto deps = makeDependencies<brawlerProjectileSimulation::Dependencies>(state, derivedState);
         const brawlerProjectileSimulation::PlayerInputView projectileInput = brawlerProjectileSimulation::PlayerInputView::from(input);
         const std::array<brawlerProjectileSimulation::RuntimeBindings, brawlerProjectileSimulation::kMaxProjectilePoolSize> projectileBindings = {
             m_physics.get<brawlerProjectileSimulation::PhysicsDeclaration<0>>().bindings,
@@ -157,17 +157,17 @@ void SimulatableBrawler::integrate(
             brawlerProjectileSimulation::AllInput<PhysAdapterT>(
                 projectileInput, projectileUtils),
             staticData.m_projectileStaticData, deps,
-            projectileBindings, derivedState.edit<brawlerProjectileSimulation::DerivedState>());
+            projectileBindings);
     }
 
     {
-        auto deps = makeDependencies<dAttackRadialSimulation::Dependencies>(state);
+        auto deps = makeDependencies<dAttackRadialSimulation::Dependencies>(state, derivedState);
         const dAttackRadialSimulation::PlayerInputView radialInput = dAttackRadialSimulation::PlayerInputView::from(input);
         dAttackRadialSimulation::integrate(dt,
             dAttackRadialSimulation::AllInput<PhysAdapterT>(
                 radialInput, radialUtils),
             staticData.m_attackSimulationStaticData, deps,
-            attackBindings, derivedState.edit<dAttackRadialSimulation::DerivedState>());
+            attackBindings);
     }
 
     // ⛔⛔ [ringout task 2, 2026-09-13] THE RING-OUT SUB-SIM, AND IT RUNS **IMMEDIATELY BEFORE
@@ -201,15 +201,14 @@ void SimulatableBrawler::integrate(
     // State and writes position through the movement sub-sim's teleport seed — never through
     // the adapter.
     {
-        auto deps = makeDependencies<brawlerRingout::Dependencies>(state);
+        auto deps = makeDependencies<brawlerRingout::Dependencies>(state, derivedState);
         const brawlerRingout::PlayerInputView ringoutInput = brawlerRingout::PlayerInputView::from(input);
         const brawlerRingout::IntegrationUtils ringoutUtils(currentTick);
         brawlerRingout::integrate(
             brawlerRingout::AllInput(
                 ringoutInput,
                 ringoutUtils),
-            staticData.m_ringoutStaticData, deps,
-            derivedState.edit<brawlerRingout::DerivedState>());
+            staticData.m_ringoutStaticData, deps);
     }
 
     // [movement-sim task 11] THE MOVEMENT SUB-SIM. Runs LAST, matching ExecutionOrder — and
@@ -218,13 +217,13 @@ void SimulatableBrawler::integrate(
     // states), so the machine sub-sim MUST integrate first. That edge is declared, so
     // `findFirstViolation` above enforces it rather than this comment.
     {
-        auto deps = makeDependencies<brawlerMovementSimulation::Dependencies>(state);
+        auto deps = makeDependencies<brawlerMovementSimulation::Dependencies>(state, derivedState);
         const brawlerMovementSimulation::PlayerInputView movementInput = brawlerMovementSimulation::PlayerInputView::from(input);
         brawlerMovementSimulation::integrate(dt,
             brawlerMovementSimulation::AllInput<PhysAdapterT, QueryAdapterT>(
                 movementInput, movementUtils),
             staticData.m_movementStaticData, deps,
-            movementBindings, derivedState.edit<brawlerMovementSimulation::DerivedState>(),
+            movementBindings,
             derivedState.get<brawlerInboundHit::DerivedState>(),
             rooted);
     }
