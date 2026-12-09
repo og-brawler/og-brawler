@@ -26,7 +26,7 @@ blocks other characters' actions caused it this tick, and the reaction resolved 
 element of the off-wire `simulatableBrawler::DerivedState` composite.
 
 `brawlerHitRouting::System::preIntegrate` resets and fills it once per tick (hit-resolution T3 and
-T15, og-netcode-v2-field-defects task 9), from what `brawlerHitDetection::System` found earlier in the
+T15, og-netcode-v2-field-defects task 9), from what the two detection systems found earlier in the
 same pass: for melee, in the end state the previous tick's `integrate` left; for a projectile, at its
 closed-form position on this tick (og-netcode-v2-field-defects task 17). It is consumed in the SAME
 tick by that character's `integrate`. So it is produced and consumed inside one tick

@@ -64,7 +64,8 @@ ticks that leave `integrate` early.
   detector adds both, so it returns early in five places, not three.
 * *"a clear there would leave …"* is true only for a clear placed after the detector's first
   return. A clear at the very top of `detectRadialHits` would run every tick in production, because
-  `brawlerHitDetection::System::postIntegrate` calls it for every character. It would still be
+  the hit detection system calls it for every character in each pass (then in its `postIntegrate`; since
+  og-brawler-feature-separation task A10b, `brawlerRadial::HitDetectionSystem::preIntegrate`). It would still be
   wrong for three reasons. Each single-character rig calls `integrate` and then the detector
   directly, so they would still pass. Nothing else guarantees the call. And it would move the clear
   into a file that owns no part of this slice's lifetime.
@@ -76,7 +77,7 @@ every remaining tick of the swing: the 13 m throw of movement-sim task 83.
 
 **R0, og-netcode-v2-field-defects task 20 (2026-09-24).** Detection and routing now run in
 `preIntegrate` of T+1, and the detector ALSO clears `hitsThisTick` and `guardBlockedThisTick`, at
-its very top, before any return (`BrawlerHitDetectionSystem-guards.md` G-13). That is an addition,
+its very top, before any return (`RadialHitDetection-guards.md` G-08). That is an addition,
 not the move this guard forbids, and it answers the "nothing else guarantees the call" objection:
 the pass now runs for every character in storage on every tick, including characters `integrate`
 skips. Consequences for this entry, stated plainly:
@@ -84,7 +85,8 @@ skips. Consequences for this entry, stated plainly:
   `preIntegrate(T+1)`, this clear at the top of `integrate(T+1)`). Deleting it would no longer
   re-fire a hit in production, because the detector's own clear runs first on every pass. What it
   still protects: every single-character rig that calls `integrate` and the detector directly, and
-  the reversed-order outcome the `OGBrawlerSimulationManager.h` `firesBefore` message names (routing
+  the reversed-order outcome the order assert's message named (`RadialHitDetectionSystem-guards.md` G-06 names it since
+  og-brawler-feature-separation task A10b, which replaced that assert with the system's declared order) (routing
   before detection reads an EMPTY list because this clear ran; without it, routing would read the
   previous pass's list and route every hit one tick late instead of never).
 

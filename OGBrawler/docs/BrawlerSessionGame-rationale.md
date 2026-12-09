@@ -19,7 +19,7 @@ of the game (og-session-runtime design §3.5, question Q13: "move only the stati
 | `neutralInput()` | the input the resolution uses for a tick with none: `simulatableBrawler::getZeroPlayerInput()`, whose aim is `(0,0,1)` (⛔G-01) |
 | `AuthorityPresentationSlice` | the authority-only state the frame presents for one character: its ring-out score and whether the score system has an entry for it (default: 0, none) |
 | `rootBodyId(simulatable)` | the character's own body, the movement composite's `PhysicsDeclaration::bindings.ownBodyId` |
-| `emplaceSystems<CompositionT>(systemsExec, bodyAdapter, queryAdapter)` | emplaces the composition's systems executor: `CompositionT::HitDetectionSystem` over the two adapters it is handed, then the hit routing, ring-out score and ring-out respawn-slot systems, value-initialised (og-brawler-bevy task 1) |
+| `emplaceSystems<CompositionT>(systemsExec, bodyAdapter, queryAdapter)` | emplaces the composition's systems executor with og-simulation's `systemsFromServices` and the two adapters it is handed: each listed system that can be built from them is, the rest are default-constructed (og-brawler-bevy task 1; since og-brawler-feature-separation task A10b, naming no system) |
 
 All three are defined `inline` inside the header's `OGSIM_OPTIMIZE_OFF` pair. `neutralInput()` and `rootBodyId(…)` are plain
 functions, so they compile with optimisation off, as their bodies did in the Unreal class's header and `.cpp`.
@@ -28,9 +28,12 @@ the instantiating translation unit, which is on in every engine `.cpp`; so in Un
 optimised, where it compiled unoptimised in `BrawlerSessionGameUImpl.cpp`. It holds no floating-point arithmetic.
 
 `emplaceSystems` takes the composition as an explicit template argument (`CompositionT`: Unreal's `BrawlerCompositionUImpl`, or
-any `BrawlerComposition<EngineTraitsT>`) and deduces the two adapter types from its arguments; the hit detector's constructor
-takes them as `CompositionT`'s adapter types, so an adapter that does not convert to them fails to compile there. Its local alias
-`BrawlerHitDetectionSystem` keeps the three moved statements byte for byte as they were in the Unreal hook.
+any `BrawlerComposition<EngineTraitsT>`) and deduces the two adapter types from its arguments. Its body is one statement,
+`systemsExec.emplace(systemsFromServices, bodyAdapter, queryAdapter)` (og-brawler-feature-separation task A10b): og-simulation builds each listed
+system from the two adapters when it can and default-constructs it otherwise, and a system that fits neither stops the build
+(`SYSTEM CONSTRUCTION:`, the header comment of `OGSimulation/SystemsExecutor.h`). The two detection systems have no default
+constructor, so an adapter that does not convert to `CompositionT`'s adapter types fails to compile there. Until A10b the body
+named the hit detector through a local alias and kept the three statements moved from the Unreal hook byte for byte.
 
 ## §2 What moved, and what did not
 
@@ -41,7 +44,7 @@ alias for standalone builds, so both compiled). The design's list named more; th
 
 | static | why it stays |
 |---|---|
-| `authorityPresentationSlice_Step(systems, id)` | it names the Unreal composition's `SystemsExec`, whose hit-detection system is built over the Jolt adapters; its body reads only the score system, so a version templated on the executor could move (left for later) |
+| `authorityPresentationSlice_Step(systems, id)` | it names the Unreal composition's `SystemsExec`, whose hit-detection systems are built over the Jolt adapters; its body reads only the score system, so a version templated on the executor could move (left for later) |
 | `backendFingerprint()` | it is `OGBuildIdentityUImpl.h`'s (the engine's CoreMinimal.h, FString), which resolves the Jolt determinism fingerprint |
 | `installGameLoggers(isAuthority)` | it installs an Unreal log sink (`FString`, `UE_LOG`, `LogOGBrawler`) |
 | `gravity` | it is not a static of either class: the session hooks' `BrawlerSessionHooksUImpl::gravity(staticData)` |
@@ -54,10 +57,12 @@ composition of §1. `BrawlerSessionGameUImpl::emplaceSystems` keeps its declarat
 `BrawlerSessionGame::emplaceSystems<BrawlerCompositionUImpl>(systemsExec, bodyAdapter, queryAdapter)`.
 
 og-brawler includes no og-tickdriver, og-simulation-jolt, og-sim-net or og-net header (its row in the module tier table); this
-header includes `<cstdint>`, `<optional>` and `<utility>` (`std::piecewise_construct`), og-simulation's `BodyId.h` and
-`CompilerControl.h`, and og-brawler's `SimulatableBrawler.h` and the three system headers `emplaceSystems` constructs
-(`BrawlerHitRoutingSystem.h`, `BrawlerRingoutRespawnSystem.h`, `BrawlerRingoutScoreSystem.h`). It does not include
-`BrawlerComposition.h`: the composition is the template's argument, and the hit detector's type comes from it.
+header includes `<cstdint>`, `<optional>` and `<utility>`, og-simulation's `BodyId.h`, `CompilerControl.h` and
+`SystemsExecutor.h` (for `systemsFromServices`), and og-brawler's `SimulatableBrawler.h`. `<utility>` was for
+`std::piecewise_construct`, which the body no longer names since og-brawler-feature-separation task A10b; A10b left the include. Until A10b it
+also included the three system headers the body constructed by name (`BrawlerHitRoutingSystem.h`,
+`BrawlerRingoutRespawnSystem.h`, `BrawlerRingoutScoreSystem.h`); the composition includes every system header now. It does
+not include `BrawlerComposition.h`: the composition is the template's argument, and the systems' types come from it.
 
 ## §3 Tests
 
@@ -66,5 +71,5 @@ input field by field and differs from a value-initialised input in its aim; the 
 score as `uint32_t`. The test includes this header first.
 
 `emplaceSystems` is exercised by og-brawler-tests' `BrawlerCompositionTest.cpp` (`[SimulatableBrawler]`): over a non-Unreal
-composition (`BrawlerComposition` over the Jolt adapters) it emplaces the executor and checks that the hit detector holds the two
+composition (`BrawlerComposition` over the Jolt adapters) it emplaces the executor and checks that both hit detection systems hold the two
 adapters it was handed (`BrawlerComposition-rationale.md` §6). On Unreal the session calls it through the hook on both roles.

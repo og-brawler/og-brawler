@@ -369,7 +369,8 @@ produces no recoil at all.
 `endReason == 4` (blocked by guard). ⚠ **Since og-netcode-v2-field-defects task 20** it is set by
 `preIntegrate` of the consuming tick, for slots whose `endTick` is the tick integrated last
 (task 20 Rework (1)). ⚠ **Since og-netcode-v2-field-defects task 17** no slot `endTick` is matched
-at all: `brawlerHitDetection::System`'s projectile pass finds the slot `BlockedByGuard` at its
+at all: the projectile's detection pass (`brawlerProjectile::HitDetectionSystem` since og-brawler-feature-separation task A10b)
+finds the slot `BlockedByGuard` at its
 closed-form position on the step's own tick, routing branch 4 copies that onto this slice in the
 same `preIntegrate`, and the machine reads it in that same step's `integrate`, the tick the shot
 reaches the guard, while the projectile sub-simulation ends the slot with `endReason` 4. That is

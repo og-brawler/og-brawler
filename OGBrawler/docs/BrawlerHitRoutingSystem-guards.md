@@ -51,9 +51,10 @@ whose first parameter is unnamed.
 **The prohibition.** ⛔ Do not name the `step` parameter to compute a tick: not the tick integrated
 last, not a per-step-kind offset, not a projectile slot's `endTick` compared against anything. User
 ruling, og-netcode-v2-field-defects task 17 (2026-09-24): a system must not need to know which tick
-ran last. Branches 3 and 4 route the projectile outcome `brawlerHitDetection::System` wrote in this
-same pass, and branch 5 the guard block it wrote. The detector's half of the same ruling is
-`BrawlerHitDetectionSystem-guards.md` G-14.
+ran last. Branches 3 and 4 route the projectile outcome `brawlerProjectile::HitDetectionSystem` wrote in this
+same pass, and branch 5 the guard block `brawlerRadial::HitDetectionSystem` wrote (one hit detection system wrote
+both until og-brawler-feature-separation task A10b). The detector's half of the same ruling is
+`ProjectileHitDetectionSystem-guards.md` G-04.
 
 **What breaks if the edit is made.** The shape the ruling removed needed a different offset for
 each step kind and had no answer at all for a HardResync, whose jump the step cannot see
@@ -167,7 +168,8 @@ compiling (rationale §2): the literal substitution does not compile, because a 
 would compile, which is why this entry stands.
 
 **Moved here by task 29.** The same edit ("do not route from the ledger") was a clause of
-`BrawlerHitDetectionSystem-guards.md` G-17, tagged on the detector's `registerAttackHit`. That is a
+the old hit detection system's guard G-17 (`RadialHitDetection-guards.md` G-11 since og-brawler-feature-separation
+task A10a), tagged on the detector's `registerAttackHit`. That is a
 line in another file from where the edit is typed (§9.1 `no (elsewhere)`), so the clause moved to
 this site and G-17 keeps its own edit.
 
@@ -199,7 +201,7 @@ third argument is `normalisedXY(hit.swingTangent, directionAwayFromAttacker(*att
 
 **The prohibition.** ⛔ Keep `directionAwayFromAttacker` as `normalisedXY`'s fallback. Do not
 normalise the tangent directly, and do not drop the fallback because the detector already returns
-a zero tangent for a degenerate hit (`BrawlerHitDetectionSystem-guards.md` G-06): a zero ground-plane
+a zero tangent for a degenerate hit (`RadialHitDetection-guards.md` G-06): a zero ground-plane
 projection is exactly the case the fallback exists for.
 
 **What breaks if the edit is made.** A tangent whose ground-plane projection is zero (or NaN) normalises to
@@ -209,7 +211,7 @@ knockback velocity until og-ground-aligned-attacks task 37 deleted that law; tod
 ground-plane projection is degenerate only for a swing whose world axis is not vertical. Sequences 0-3, the
 Knockback rows, rotate about the turn axis, and the machine's aim rotation axis is ±`simFrame::kTurnAxis`, so their
 tangent is a horizontal unit vector (the detector skips a hit whose centre has no in-plane direction,
-`BrawlerHitDetectionSystem-guards.md` G-20). The only horizontal-axis sequence, 4
+`RadialHitDetection-guards.md` G-13). The only horizontal-axis sequence, 4
 (forward/overhead), is a Stun, and `resolveHitReaction` discards a Stun's direction. The fence
 becomes load-bearing the day row 4 is re-tuned to a Knockback, which is a one-line data edit
 (rationale §4.2). `HitRouting.KnockbackDirectionIsTheSwingTangentWithFallback` drives the fallback
@@ -263,7 +265,8 @@ inside branch 5.
             //    so a bit the detector set on the slice would be wiped before anyone read it.
 ```
 
-**The prohibition.** ⛔ Do not move this write into `brawlerHitDetection::System`, and do not
+**The prohibition.** ⛔ Do not move this write into `brawlerRadial::HitDetectionSystem` (the old hit detection
+system until og-brawler-feature-separation task A10b), and do not
 delete it. Detection fires before routing (compile-held, rationale §2), and branch 1 resets the
 whole slice after that (G-03), so a bit the detector set on the slice would be wiped before the
 machine read it. The detector's output is the radial `DerivedState`'s `guardBlockedThisTick`; this

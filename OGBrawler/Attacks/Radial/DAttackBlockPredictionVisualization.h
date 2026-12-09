@@ -330,7 +330,7 @@ void visualize(const Input<PhysicsBodyReaderAdapterType, SpatialQueryAdapterType
 		return;
 
 	// (7) Group hits per defender by rootBodyId — mirrors brawlerHitDetection::detectRadialHits
-	// (BrawlerHitDetectionSystem.h; it lived in dAttackRadialSimulation until
+	// (RadialHitDetection.h; it lived in dAttackRadialSimulation until
 	// og-netcode-v2-field-defects task 9 moved hit detection into a system). Both the hurtbox (body) and guard shapes on a character report the SAME
 	// rootBodyId (the capsule), so they merge into one record with both indices set. The 1337
 	// sentinels distinguish body-only / guard-only cases below. Hit ordering within the report is

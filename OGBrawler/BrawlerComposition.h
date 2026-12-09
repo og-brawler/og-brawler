@@ -14,7 +14,8 @@
 #include "OGSimulation/SimulationManager.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGBrawler/SimulatableBrawler.h"
-#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/BrawlerRingoutRespawnSystem.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
@@ -36,11 +37,11 @@ struct BrawlerComposition
 		SimulatableTs...>;
 	using IntegrationExec = apply_t<IntegrationExecFor, Simulatables>;
 
-	using HitDetectionSystem =
-		brawlerHitDetection::System<typename EngineTraitsT::BodyAdapter, typename EngineTraitsT::QueryAdapter>;
-
 	using Systems = SystemList<
-		HitDetectionSystem,
+		brawlerRadial::HitDetectionSystem<typename EngineTraitsT::BodyAdapter, typename EngineTraitsT::QueryAdapter>,
+
+		brawlerProjectile::HitDetectionSystem<typename EngineTraitsT::BodyAdapter, typename EngineTraitsT::QueryAdapter>,
+
 		brawlerHitRouting::System,
 		brawlerRingout::ScoreSystem,
 		brawlerRingout::RespawnSlotSystem>;
@@ -48,14 +49,6 @@ struct BrawlerComposition
 	template <typename... SystemTs>
 	using SystemsExecFor = SimulationSystemsExecutor<Simulatables, simulatableBrawler::StaticData, SystemTs...>;
 	using SystemsExec = apply_t<SystemsExecFor, Systems>;
-	static_assert(brawlerHitDetection::firesBefore<SystemsExec,
-					  HitDetectionSystem, brawlerHitRouting::System>,
-		"BrawlerSystemsExec must fire brawlerHitDetection::System BEFORE brawlerHitRouting::System "
-		"(firing order is template order): both run in preIntegrate, and routing branch 2 reads "
-		"the hitsThisTick the detector writes earlier in the SAME pass, branch 5 the guard block. "
-		"Reversed, routing reads them after the radial's integrate cleared them and before the "
-		"detector refilled them, so NO melee hit and NO guard block is ever routed - "
-		"og-netcode-v2-field-defects tasks 9 and 20.");
 
 	using Manager = SimulationManager<
 		IntegrationExec, NetSync, InputResolution, Reconciliation,

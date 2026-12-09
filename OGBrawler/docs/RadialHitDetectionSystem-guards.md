@@ -1,4 +1,7 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: BrawlerHitDetectionSystem.h -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's header, deleted when the two detection systems were listed; named in provenance and history. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerHitDetectionSystem-guards.md -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's guards doc, deleted with it after every entry was re-homed; named where an entry says where it came from. It must NOT resolve -->
+<!-- lint-external-ref: brawlerHitDetection::System -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system, split into brawlerRadial::HitDetectionSystem and brawlerProjectile::HitDetectionSystem; named in history. It must NOT resolve -->
 # `RadialHitDetectionSystem.h` — guards
 
 Every prohibition for `brawlerRadial::HitDetectionSystem`, the og-simulation system that runs the melee detection
@@ -16,10 +19,10 @@ from, is in `RadialHitDetectionSystem-rationale.md`. The detector it calls has i
 `RadialHitDetection-guards.md` and `RadialHitDetection-rationale.md`.
 
 **Provenance.** og-brawler-feature-separation task A10a (2026-12-09) wrote this header as a copy of the melee half of
-`brawlerHitDetection::System` (`BrawlerHitDetectionSystem.h`), which stays, unchanged, until task A10b deletes it.
-Each copied guarded line carries its old entry here under a new id, verbatim after an R0 check (the note at the end
-of each entry), and the old entry stays with the old line: G-01 is `BrawlerHitDetectionSystem-guards.md` G-09, G-02
-is G-10, G-03 is G-11, G-04 is G-12, G-05 is G-18. G-06 and G-07 are new: the order and the requirement this system
+`brawlerHitDetection::System` (`BrawlerHitDetectionSystem.h`). Each copied guarded line carried its old entry here
+under a new id, verbatim after an R0 check (the note at the end of each entry), and the old entry stayed with the
+old line until task A10b (2026-12-09) listed this system, deleted the old one with its docs and retired every old
+id: G-01 was `BrawlerHitDetectionSystem-guards.md` G-09, G-02 was G-10, G-03 was G-11, G-04 was G-12, G-05 was G-18. G-06 and G-07 are new: the order and the requirement this system
 declares to og-simulation. An entry's bare id names an entry of this file; an id after a file name is that file's.
 
 A **Score (§9.1)** line, and §9.1 elsewhere in an entry, cite §9.1 of the comment rule (tools/lint, "What earns a `yes`"), not a section of this file.
@@ -38,7 +41,7 @@ and a resim replay re-detects through it.
 `AuthorityOnly` system on every non-authority role, silently. Every predicted swing whiffs until a
 correction arrives, and a client's replay re-detects nothing either.
 
-**Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This entry is `BrawlerHitDetectionSystem-guards.md` G-09, which stays with the old system's line until og-brawler-feature-separation task A10b deletes it. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The system is `AllRoles`, and `SimulationSystemsExecutor` still skips an `AuthorityOnly` system on every non-authority role. Corrections: the tag site names this header.
+**Copied (og-brawler-feature-separation task A10a, 2026-12-09); the old entry retired (og-brawler-feature-separation task A10b, 2026-12-09).** This entry was `BrawlerHitDetectionSystem-guards.md` G-09, which stayed with the old system's line until og-brawler-feature-separation task A10b deleted that line, its header and its docs, and retired the old id. This entry is its home now. Its other home is `ProjectileHitDetectionSystem-guards.md` G-01, the projectile system's copy of the same line. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The system is `AllRoles`, and `SimulationSystemsExecutor` still skips an `AuthorityOnly` system on every non-authority role. Corrections: the tag site names this header.
 
 ---
 
@@ -58,7 +61,7 @@ than the one the target's integrate wrote, which is task 9's read (b) reintroduc
 `HitDetection.ExecutorFiresDetectionWithTheAdaptersItWasConstructedWith` pins the identity on the
 LLT side.
 
-**Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This entry is `BrawlerHitDetectionSystem-guards.md` G-10, which stays with the old system's line until og-brawler-feature-separation task A10b deletes it. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The constructor stores the two pointers as the old one does. A10a's scratch executor builds this system with og-simulation's `systemsFromServices` from the same two adapters the old system's piecewise argument gets; `HitDetection.ExecutorFiresDetectionWithTheAdaptersItWasConstructedWith` pins the old system, and `HitDetectionSystems.TheNewSystemsHoldTheAdaptersTheExecutorWasGiven` pins this one. Corrections: the tag site names this header and its `HitDetectionSystem` constructor.
+**Copied (og-brawler-feature-separation task A10a, 2026-12-09); the old entry retired (og-brawler-feature-separation task A10b, 2026-12-09).** This entry was `BrawlerHitDetectionSystem-guards.md` G-10, which stayed with the old system's line until og-brawler-feature-separation task A10b deleted that line, its header and its docs, and retired the old id. This entry is its home now. Its other home is `ProjectileHitDetectionSystem-guards.md` G-02, the projectile system's copy of the same line. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The constructor stores the two pointers as the old one does. A10a's scratch executor builds this system with og-simulation's `systemsFromServices` from the same two adapters the old system's piecewise argument gets; `HitDetectionSystems.TheNewSystemsHoldTheAdaptersTheExecutorWasGiven` pins this one; since A10b the brawler's own executor is built the same way (`BrawlerSessionGame::emplaceSystems`), and `HitDetection.ExecutorFiresDetectionWithTheAdaptersItWasConstructedWith` pins this system (its `Detection`). Corrections: the tag site names this header and its `HitDetectionSystem` constructor.
 
 ---
 
@@ -85,7 +88,7 @@ writing nothing another query reads, then cancels a pair if EITHER query saw the
 then classifies (`BrawlerProjectileHitDetection-rationale.md` ∴D-02). So the sort still decides
 no outcome. It stays, because the next cross-attacker effect may not be built that way.
 
-**Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This entry is `BrawlerHitDetectionSystem-guards.md` G-11, which stays with the old system's line until og-brawler-feature-separation task A10b deletes it. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The view's order is still unspecified. This system has no projectile pass: the 2026-09-24 paragraph's "this walk" is now `brawlerProjectile::HitDetectionSystem`'s (`ProjectileHitDetectionSystem-guards.md` G-03); the melee walk alone is still commutative on the 2026-09-23 reading. Corrections: the tag site names this header and its walk, which takes og-simulation's `StorageView::sortedById` (ascending id, the order the old `std::sort` produced) instead of building and sorting `ordered` itself.
+**Copied (og-brawler-feature-separation task A10a, 2026-12-09); the old entry retired (og-brawler-feature-separation task A10b, 2026-12-09).** This entry was `BrawlerHitDetectionSystem-guards.md` G-11, which stayed with the old system's line until og-brawler-feature-separation task A10b deleted that line, its header and its docs, and retired the old id. This entry is its home now. Its other home is `ProjectileHitDetectionSystem-guards.md` G-03, the projectile system's copy of the same line. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The view's order is still unspecified. This system has no projectile pass: the 2026-09-24 paragraph's "this walk" is now `brawlerProjectile::HitDetectionSystem`'s (`ProjectileHitDetectionSystem-guards.md` G-03); the melee walk alone is still commutative on the 2026-09-23 reading. Corrections: the tag site names this header and its walk, which takes og-simulation's `StorageView::sortedById` (ascending id, the order the old `std::sort` produced) instead of building and sorting `ordered` itself.
 
 ---
 
@@ -120,7 +123,7 @@ not moved. Its pins were retired or re-homed with it (the routing table case ret
 cases re-homed onto the detector, a HardResync case added); see `BrawlerHitRoutingTest.cpp` and
 `BrawlerProjectileHitDetection-rationale.md` §3. This entry keeps only its own rule, above.
 
-**Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This entry is `BrawlerHitDetectionSystem-guards.md` G-12, which stays with the old system's line until og-brawler-feature-separation task A10b deletes it. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The tag sits on the `resolveTargetId` lambda, the walk's first statement, here as in the old header; the old entry's "on the `for` loop" is a site description that was already off by one statement, left for A10b. Neither header, the detector nor the projectile pass has a log site. This system's walk is the melee half only. Corrections: the tag site names this header and the line the tag is on (R0 below).
+**Copied (og-brawler-feature-separation task A10a, 2026-12-09); the old entry retired (og-brawler-feature-separation task A10b, 2026-12-09).** This entry was `BrawlerHitDetectionSystem-guards.md` G-12, which stayed with the old system's line until og-brawler-feature-separation task A10b deleted that line, its header and its docs, and retired the old id. This entry is its home now. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The tag sits on the `resolveTargetId` lambda, the walk's first statement, here as in the old header; the old entry's "on the `for` loop" was a site description already off by one statement (A10a's R0 finding (a)); A10b retired it with the old entry, and this entry's tag site, the `resolveTargetId` lambda, is the one to read. Neither header, the detector nor the projectile pass has a log site. This system's walk is the melee half only. Corrections: the tag site names this header and the line the tag is on (R0 below).
 
 ---
 
@@ -143,7 +146,7 @@ that the key fits in the 1-byte id.
 
 **Score (§9.1):** substitution on the tagged token → `yes`.
 
-**Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This entry is `BrawlerHitDetectionSystem-guards.md` G-18, which stays with the old system's line until og-brawler-feature-separation task A10b deletes it. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The `OG_CHECK` above the tag is the old one with its message naming this class, and the key and value are as written. Corrections: the tag site names this header.
+**Copied (og-brawler-feature-separation task A10a, 2026-12-09); the old entry retired (og-brawler-feature-separation task A10b, 2026-12-09).** This entry was `BrawlerHitDetectionSystem-guards.md` G-18, which stayed with the old system's line until og-brawler-feature-separation task A10b deleted that line, its header and its docs, and retired the old id. This entry is its home now. A10a copied the line into this header and the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The `OG_CHECK` above the tag is the old one with its message naming this class, and the key and value are as written. Corrections: the tag site names this header.
 
 ---
 
@@ -163,7 +166,9 @@ og-simulation refuse a list that names routing first: the executor asserts every
 slices before this pass writes them, and the radial's `integrate` clears both at its top
 (`DAttackRadialSimulation-guards.md` G-04, G-05), so for every character the step integrated they read empty: NO
 melee hit and NO guard block is ever routed. That is the failure the old system's order `static_assert` in
-`BrawlerComposition.h` names (og-netcode-v2-field-defects tasks 9 and 20) [derived; not run].
+`BrawlerComposition.h` named until og-brawler-feature-separation task A10b deleted it (og-netcode-v2-field-defects tasks 9 and 20) [derived; not run].
+
+**No order against the other attack's detection system, and that is measured (A10b).** This system declares no order against `brawlerProjectile::HitDetectionSystem`, and the brawler's list fires the radial's system first only because it is written in that order. With the two swapped in a scratch `BrawlerComposition::Systems` (og-brawler-feature-separation task A10b, 2026-12-09), the flat and slope goldens, A0's four scenarios (core, radial, projectile, interaction), all 34 golden-trace cases, the Jolt fingerprint and the drift rig's hashes for both anchors were unchanged, so nothing either pass reads is written by the other. Only the call journal differed: the two passes' query calls, interleaved in the other order within a pass, with every call and its result the same. That is the order the journal records, not an outcome. A difference in that set would be an undeclared dependency between the two attacks and would need a ruling and a declared edge, never one declared by a feature on the other.
 
 ---
 

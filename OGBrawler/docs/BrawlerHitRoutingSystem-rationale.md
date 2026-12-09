@@ -29,7 +29,8 @@ projectile hit on one target in one pass (§6). Its answer would edit branches 2
 ## 1. What the system is
 
 `brawlerHitRouting::System` is the cross-character half of combat: it turns what
-`brawlerHitDetection::System` detected into each character's inbound-hit slice
+`brawlerRadial::HitDetectionSystem` and `brawlerProjectile::HitDetectionSystem` detected (one hit detection system until og-brawler-feature-separation task A10b)
+into each character's inbound-hit slice
 (`brawlerInboundHit::DerivedState`, on the off-wire `DerivedState` composite). The struck character's
 machine reads that slice to enter `HitFlinch`, its movement sub-simulation reads it for the
 knockback, and an attacker's machine reads it to recoil into `GuardFlinch` from a blocked swing or a
@@ -42,13 +43,13 @@ when the OGSim system API landed (og-brawler `361b274`), and the map moved into 
 authority and resim step functions alike (`SimulationManager.h`). The slice is produced and consumed
 inside T+1, so a resim replay of T+1 recomputes it from the restored end-of-T state. Until
 og-netcode-v2-field-defects task 20 it was a post-integrate pass of T consumed by T+1, which a replay
-starting at T+1 never re-ran (`BrawlerHitDetectionSystem-rationale.md` §7).
+starting at T+1 never re-ran (`RadialHitDetectionSystem-rationale.md` §3).
 
 **Shape.** It satisfies og-simulation's `SimulationSystem<T, StaticDataT>` concept with
 `StaticDataT = simulatableBrawler::StaticData`: a `RequiredSimulatables` list (the executor projects
 the storage down to it before each hook), a `kRoleAffinity`, and four hooks. `postIntegrate` is
 empty and exists because the concept requires all four. `kRoleAffinity` is `AllRoles` for the same
-reason as the detector's (`BrawlerHitDetectionSystem-guards.md` G-09): clients predict the reactions
+reason as the detectors' (`RadialHitDetectionSystem-guards.md` G-01, `ProjectileHitDetectionSystem-guards.md` G-01): clients predict the reactions
 and a resim replay re-routes through this pass. It has no guard of its own because the header never
 carried one; an `AuthorityOnly` routing would silently route nothing on a client.
 
@@ -68,8 +69,8 @@ and the `OGBrawlerTests` LLT flags.
 
 | property | what holds it | the edit, and the error |
 |---|---|---|
-| the four hooks (the pristine "present to satisfy the four-hook `SimulationSystem` concept") | the `SimulationSystemsExecutor` specialization's requires-clause, instantiated by the manager's `BrawlerSystemsExec` and by every rig | delete `postIntegrate` → `C2027`, use of the undefined primary template |
-| detection fires BEFORE routing in the same `preIntegrate` (branches 2-5 read what the detector wrote in this pass) | `static_assert(brawlerHitDetection::firesBefore<BrawlerSystemsExec, …>)` in `OGBrawlerSimulationManager.h`, and `HitDetection.FiresBeforeTraitSeesTheExecutorOrder` | a reversed `BrawlerSystemsExec` fails that assert; seen to fail by task 9 (`BrawlerHitDetectionSystem-rationale.md` §5) |
+| the four hooks (the pristine "present to satisfy the four-hook `SimulationSystem` concept") | the `SimulationSystemsExecutor` specialization's requires-clause, instantiated by `BrawlerComposition::SystemsExec` and by every rig | delete `postIntegrate` → `C2027`, use of the undefined primary template |
+| detection fires BEFORE routing in the same `preIntegrate` (branches 2-5 read what the detectors wrote in this pass) | each detection system's `using FiresBefore = SystemList<brawlerHitRouting::System>;`, asserted by og-simulation's systems executor for every executor that lists it (`SYSTEM ORDER:`, the header comment of `OGSimulation/SystemsExecutor.h`; `RadialHitDetectionSystem-guards.md` G-06, `ProjectileHitDetectionSystem-guards.md` G-05) | routing listed before a detection system fails that assert; seen to fail by og-brawler-feature-separation task A10b's arm 1. Until A10b the check was a `static_assert` on og-brawler's own order helper and a trait case, seen to fail by task 9 (`RadialHitDetectionSystem-rationale.md` §4) |
 | the slice stays off the wire | `SimulationDerivedComposite`'s `requires (!(Serializable<Ts> \|\| ...))`; moving it onto the `State` composite fails at the correction gate's `isSimilarTo` | a `SerializableFields` specialization → `C7602`; the slice on `simulatableBrawler::State` → `C7500` (`BrawlerInboundHit-rationale.md` §3) |
 | branch 2 iterating the per-swing ledger in place of `hitsThisTick`, literally | the element types: a ledger entry is a `SimCharacterId` | `C2228`, left of `.hitRootBodyId` must have class type. A rewrite would compile, so guards G-04 stands |
 
@@ -233,14 +234,14 @@ reached with a half-initialised fallback.
   in the frame's terms both are vertical: the rows turn about `simFrame::kTurnAxis` and the aim axis is
   ± it, `aimFallbackAxis` `(0, -1, 0)` inside the near-pole band, §9),
   so their tangent is a horizontal unit vector (the detector normalises the centre's in-plane direction, and
-  skips a centre that has none: `BrawlerHitDetectionSystem-guards.md` G-20; until og-ground-aligned-attacks task 20
+  skips a centre that has none: `RadialHitDetection-guards.md` G-13; until og-ground-aligned-attacks task 20
   the annulus gate kept that radius above the 0.9 m inner radius). Row 4, the only local-Y sequence, is a Stun, and its direction is discarded.
   The fallback is reached today only by a planted vertical tangent
   (`HitRouting.KnockbackDirectionIsTheSwingTangentWithFallback`, section 3, whose own comment says
   the geometry is not reachable through the shipped table) or a NaN tangent (§4.3). A re-tune of row 4
   to a Knockback makes it load-bearing at once, so the guard stays.
 
-### 4.3 `normalisedXY` and a NaN (moved from `BrawlerHitDetectionSystem-guards.md` G-06, task 29)
+### 4.3 `normalisedXY` and a NaN (moved from the hit detection guards' G-06, task 29)
 
 The detector's G-06 carried this note about this header's code. Task 29 moved it here, verbatim:
 
@@ -336,7 +337,7 @@ carry. The pointer is stable because the storage holds each simulatable in a `un
 per-process and never on the wire: a `BodyId` is an engine handle, which is why it can be
 system-owned (the OGSim system-API design's §3.9 and its parent initiative's D8: non-rollback-affecting,
 per-machine). It moved here from `ASimulationManagerUImpl::m_byRootBodyId`. The detector keeps a
-map with the same key and a `SimCharacterId` value (`BrawlerHitDetectionSystem-guards.md` G-18).
+map with the same key and a `SimCharacterId` value (`RadialHitDetectionSystem-guards.md` G-05).
 
 * **`onCharacterRegistered`** fires after the character is inserted into storage (`tryRegister`, the session's since
   og-ue-simulationcomponentandmanagersplit task 28, `UESimulationSession-guards.md` G-25; the manager's G-69 before), so the

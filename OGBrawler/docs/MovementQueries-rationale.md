@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 <!-- lint-external-ref: brawlerMovement::kInputFlagHoldGuard -- a RETIRED token -- og-brawler-feature-separation task A19 deleted this re-export from this header; the prose records its history -->
+<!-- lint-external-ref: BrawlerHitDetectionSystem.h -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's header, deleted when the two detection systems were listed; named in provenance and history. It must NOT resolve -->
 # `MovementQueries.h` — rationale
 
 Source: `OGBrawler/Movement/MovementQueries.h`. This file has no guards document: nothing in the header carries a `⛔` tag.
@@ -23,8 +24,10 @@ before A6, the same expression, so every caller gets the bits it got before (§2
 | `brawlerMovement::desiredPlanarVelocity` | a using-declaration of `brawlerMovementSimulation::desiredPlanarVelocity` | the movement's own free branch calls the original (§5) |
 
 `brawlerMovement::TargetCapsule` holds `radius` and `halfHeight`, where `halfHeight` is the total half height including the
-caps (the paragraph "The capsule" in `BrawlerHitDetectionSystem-rationale.md`). It was declared in `brawlerHitDetection` until
-A6. `brawlerHitDetection::TargetCapsule` is now a using-declaration of it in `BrawlerHitDetectionSystem.h`, kept for the
+caps (the paragraph "The capsule" in `RadialHitDetection-rationale.md` §5). It was declared in `brawlerHitDetection` until
+A6. `brawlerHitDetection::TargetCapsule` is now a using-declaration of it in `RadialHitDetection.h` (in
+`BrawlerHitDetectionSystem.h` too from A6 until og-brawler-feature-separation task A10b deleted that header; A9
+repeated it in the detector's header), kept for the
 five test files that spell it that way.
 
 ## 2. Bit-exact with what it replaced

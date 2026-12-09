@@ -1,6 +1,11 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 <!-- lint-external-ref: dAttackRadialSimulation::collisionCheck -- RETIRED by og-netcode-v2-field-defects task 9: the function this header's detectRadialHits replaces. It must NOT resolve; the day it does, detection has grown back into the radial's integrate -->
 <!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->
+<!-- lint-external-ref: BrawlerHitDetectionSystem.h -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's header, deleted when the two detection systems were listed; named in provenance and history. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerHitDetectionSystem-guards.md -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's guards doc, deleted with it after every entry was re-homed; named where an entry says where it came from. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerHitDetectionSystem-rationale.md -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's rationale doc, deleted with it after every section was re-homed; named where a section says where it came from. It must NOT resolve -->
+<!-- lint-external-ref: brawlerHitDetection::System -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system, split into brawlerRadial::HitDetectionSystem and brawlerProjectile::HitDetectionSystem; named in history. It must NOT resolve -->
+<!-- lint-external-ref: brawlerHitDetection::System::postIntegrate -- RETIRED by og-brawler-feature-separation task A10b with the old hit detection system (its pass ran in postIntegrate until og-netcode-v2-field-defects task 20); named in history. It must NOT resolve -->
 # `RadialHitDetection.h` — rationale
 
 The law, the provenance and the derivations of the melee detector. The **prohibitions** are in
@@ -9,8 +14,10 @@ The law, the provenance and the derivations of the melee detector. The **prohibi
 **Provenance.** og-brawler-feature-separation task A9 (2026-12-07) moved the radial's hit detection out of
 `BrawlerHitDetectionSystem.h` into this header verbatim, with its tags. Task A10a
 (2026-12-09) gave the header this docs pair and re-homed the sections its tags point at, each verbatim after an R0 check
-(the note at the end of each section): §1 (D-01) was §1 (D-01), §2 (D-02) was §2 (D-02), §3 (D-03) was §3 (D-03), §4 (D-04) was §4 (D-04), §5 (D-05) was §11 (D-07); each old id is retired in `BrawlerHitDetectionSystem-rationale.md`.
-§6 is the header's one prose line, moved by A10a. Blocks marked `<!-- DAttackRadialSimulation.h lines A-B at b572456 -->`
+(the note at the end of each section): §1 (D-01) was §1 (D-01), §2 (D-02) was §2 (D-02), §3 (D-03) was §3 (D-03), §4 (D-04) was §4 (D-04), §5 (D-05) was §11 (D-07); each old id was retired in `BrawlerHitDetectionSystem-rationale.md`.
+§6 is the header's one prose line, moved by A10a. Task A10b (2026-12-09) deleted the old system and its docs and
+re-homed two of that doc's untagged sections here, about this header's code: §7 was its §9 (with its guards doc's
+retired G-07), §8 was its §10. Blocks marked `<!-- DAttackRadialSimulation.h lines A-B at b572456 -->`
 are the old `collisionCheck`'s own comments, carried VERBATIM from og-brawler `b572456`; their "above" and "below"
 describe that file. A bare guard id names `RadialHitDetection-guards.md`.
 
@@ -38,7 +45,7 @@ same thing everywhere. The guard is queryable on T on every peer; that was the a
 before, and it is now everyone's. Hit timing to the machine did not change: detected and routed on
 T, consumed on T+1.
 
-⭐ **Task 20 (2026-09-24) moved the pass to `preIntegrate` of T+1** (`BrawlerHitDetectionSystem-rationale.md` §7), where it runs now: detected
+⭐ **Task 20 (2026-09-24) moved the pass to `preIntegrate` of T+1** (`RadialHitDetectionSystem-rationale.md` §3; `BrawlerHitDetectionSystem-rationale.md` §7 until A10b), where it runs now: detected
 and routed at the start of T+1, over the end state of T, and consumed by `integrate(T+1)`. The
 read-order argument above is unchanged: `preIntegrate(T+1)` also runs after every character's
 `integrate(T)`. *(R0, task 29: this paragraph pair was written in the present tense of task 9.)*
@@ -265,3 +272,66 @@ Until A10a the header carried one prose line above the slice-level `detectRadial
 A10a moved it here verbatim, because the comment rule leaves only tags in the source. R0: it holds. The pass runs in
 `preIntegrate` of T+1 (§1) over the radial `State` and `InitialConditions` that `integrate(T)` left (G-01), so "the
 previous tick" is T and "its integrate" is the character's own.
+
+---
+
+## 7. The old system's retired G-07, kept (og-netcode-v2-field-defects task 27)
+
+G-07 of the guards document (`BrawlerHitDetectionSystem-guards.md`) read "Every accepted hit is recorded TWICE: the per-swing ledger AND
+the per-tick signal", tagged on the `registerAttackHit` lambda. Its fence, verbatim:
+
+<!-- DAttackRadialSimulation.h lines 642-644 at b572456 -->
+```
+	// [movement-sim task 83] Every accepted hit is recorded TWICE, and the two containers mean
+	// different things: attackHits is the per-swing dedup ledger the loop above reads back,
+	// hitsThisTick is the one-tick signal hit routing consumes. See DerivedState.
+```
+
+Its "what breaks" read: *"Drop the ledger push and the same target is hit on every Damaging tick of
+the swing. Drop the signal push and routing never sees the hit. Route from the ledger instead and
+one hit re-fires on every remaining tick (the 13 m knockback of movement-sim task 83)."*
+
+What is still true, and where it went: the ledger push left this header, because the ledger is
+synced and its writer is the radial's `integrate` (radial G-07). "Drop the signal push" is G-11.
+"Route from the ledger" was the old G-17 (G-11 here) until task 29 moved it to routing's branch 2, where the edit is
+typed (`BrawlerHitRoutingSystem-guards.md` G-04). The dedup key is G-10 and the cap is G-09.
+
+The retirement record of that id, as `BrawlerHitDetectionSystem-guards.md` §R held it until og-brawler-feature-separation task A10b:
+
+> ### G-07 — RETIRED by og-netcode-v2-field-defects task 27 (2026-09-26)
+>
+> **Was:** "Every accepted hit is recorded TWICE: the per-swing ledger AND the per-tick signal", on the
+> `registerAttackHit` lambda. The lambda pushed to the radial's derived per-swing ledger and to
+> `hitsThisTick`.
+>
+> **Why retired.** Its subject is gone. The derived ledger was deleted, and the per-swing record is the
+> synced `State::hitTargets`, written by the radial's `integrate`. The lambda now records once. Its
+> remaining prohibitions moved to new ids with a different subject: **G-17** (the lambda writes the
+> per-tick signal only; "do not route from the ledger" moved on to `BrawlerHitRoutingSystem-guards.md`
+> G-04 in task 29), **G-15** (the cap), **G-16** (the dedup key),
+> and the radial's **G-07** (the ledger's writer). The shipped fence text and the rest of the entry are
+> kept in `BrawlerHitDetectionSystem-rationale.md` §9. ⛔ The number 7 is spent.
+
+**Re-homed (og-brawler-feature-separation task A10b, 2026-12-09).** Until A10b this section was `BrawlerHitDetectionSystem-rationale.md` §9, and the quoted record was that doc's §R entry for G-07; A10b deleted both docs with the old system. The section moved here because the lambda it describes, `registerAttackHit`, is in `RadialHitDetection.h`. Verbatim after an R0 check, except: the heading (9 → 7, and it names the old system), the guards document is named, and the old ids the section names are this file's ids now (G-17 is G-11, G-16 is G-10, G-15 is G-09, all in `RadialHitDetection-guards.md`). In the quoted record the ids are the old file's, as it stood.
+
+---
+
+## 8. The frame routing through `simFrame`
+
+The guard-hit indicator (§3) is a circle-and-line intersection in the ground plane. It picks the
+ground-plane coordinates of the weapon direction, the attacker and the opponent with
+`simFrame::planar`, and builds the indicator with
+`simFrame::compose(..., simFrame::height(hit.objectPosition))`. In the Z-up, centimetre frame they were routed in (the frame the simulation shipped in until og-sim-metres-yup tasks 17 and 19) those were
+the replaced `(x, y)` picks and `(x, y, z)` build, bit for bit. The two sums
+`attackerXY.x + t * weaponDirXY.x` and `attackerXY.y + t * weaponDirXY.y` are still written per
+component, so they are the same float operations. The intersection uses only dot products in the
+plane, so it gives the same point in either 2-D chart. On a slope (§3, og-ground-aligned-attacks task 7)
+the same picks run on the three points carried into the swing frame by `surfaceFrame::tiltFromSurface`,
+whose up is `simFrame::kUp`, and `surfaceFrame::tiltToSurface` carries the result back.
+
+`currentDirection` (the root transform applied to `DAttackRadialSequence::defaultForward()`, which
+returns `simFrame::kForward`) and the swing tangent (`swingTangentAt`, a cross product with the world
+sequence axis, signed by the authored angular velocity) are frame-covariant formula code and need no
+edit.
+
+**Re-homed (og-brawler-feature-separation task A10b, 2026-12-09).** Until A10b this section was `BrawlerHitDetectionSystem-rationale.md` §10, an untagged section of the old system, which A10b deleted with its docs. It describes the guard-hit indicator in `RadialHitDetection.h` (§3 of this file, the same number as in the old doc). Verbatim after an R0 check: `simFrame::planar`, `simFrame::compose`, `surfaceFrame::tiltFromSurface`, `surfaceFrame::tiltToSurface` and `swingTangentAt` are as named. Correction: the heading's number (10 → 8).

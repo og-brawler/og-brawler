@@ -236,7 +236,7 @@ struct ProjectileIndicator
     uint32_t  tickStamp   = 0;
 };
 
-// [og-netcode-v2-field-defects task 17] What brawlerHitDetection::System's projectile pass
+// [og-netcode-v2-field-defects task 17] What the projectile's hit detection pass
 // (BrawlerProjectileHitDetection.h) found for one slot in THIS step's pre-integrate pass. The
 // values are the endReason codes the slot is ended with, so integrate stores them unchanged.
 enum class SlotOutcome : uint8_t
@@ -296,7 +296,7 @@ struct PlayerInputView
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // [og-netcode-v2-field-defects task 17] No query adapter: detection left this sub-simulation
-// for brawlerHitDetection::System, so integrate cannot query even by accident.
+// for the hit detection system, so integrate cannot query even by accident.
 template <typename PhysicsBodyAdapterType>
 class IntegrationUtils
 {
@@ -494,7 +494,7 @@ void integrate(float dt,
 
         // [og-netcode-v2-field-defects task 17] DETECTION IS NOT HERE ANY MORE. The overlap,
         // the projectile-vs-projectile cancel and the guard classification run in
-        // brawlerHitDetection::System's pre-integrate pass of THIS step
+        // the projectile hit detection system's pre-integrate pass of THIS step
         // (BrawlerProjectileHitDetection.h), at this same closed-form position
         // (closedFormPosition above), over the state every character's previous integrate
         // left; so no peer's outcome depends on which character integrated first. This

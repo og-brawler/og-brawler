@@ -40,7 +40,7 @@ renamed it). They are a value domain owned by neither sub-sim: the
 machine writes the ids, the radial consumes them and the visualizations gate on them.
 
 `glm/common.hpp` came in for the task-32 `glm::abs` site. That site moved to
-`BrawlerHitDetectionSystem.h` with detection (task 9), and nothing left in this header calls into
+the hit detection system's header with detection (task 9; `RadialHitDetection.h` since og-brawler-feature-separation task A9), and nothing left in this header calls into
 `glm/common.hpp`. The include is now vestigial for this header. It was kept, because removing an
 include is a code change and this task was comments only. Removing it is safe only once nothing
 depends on it transitively.
@@ -56,7 +56,8 @@ time. A `static_assert` reading `PhysicsSetup::body.body.simulatePhysics` fails 
 (measured, task 19).
 
 Detection moved out in task 9, so the radial itself no longer queries. The query volumes are
-still created here because `brawlerHitDetection::System` overlaps them through the radial's
+still created here because the radial's detection (`brawlerRadial::HitDetectionSystem`, through
+`brawlerHitDetection::detectRadialHits`) overlaps them through the radial's
 `bindings.queryVolumeIds`.
 
 **`RuntimeBindings` is an alias for `PhysicsRuntimeBindings`, never a per-sim copy.** The
@@ -151,8 +152,8 @@ data only". **Half of it is per-SWING.** It is off-wire (derived) state holding 
 
 | member | lifetime | cleared by | filled by |
 |---|---|---|---|
-| `guardHits` | **one detection pass** (task 20; was the swing). Positions where the weapon met another character's guard. The visualization draws them as 0.15 m blue (colorId 2) spheres. | the detector, first thing in each pass (`BrawlerHitDetectionSystem-guards.md` G-13); `deactivate()` no longer clears it | the detector, beside `guardBlockedThisTick` |
-| `hitsThisTick` | **one tick**: the signal routing consumes | the detector (G-13 there) and the top of `integrate` (G-04) | the detector (`registerAttackHit`) |
+| `guardHits` | **one detection pass** (task 20; was the swing). Positions where the weapon met another character's guard. The visualization draws them as 0.15 m blue (colorId 2) spheres. | the detector, first thing in each pass (`RadialHitDetection-guards.md` G-08); `deactivate()` no longer clears it | the detector, beside `guardBlockedThisTick` |
+| `hitsThisTick` | **one tick**: the signal routing consumes | the detector (`RadialHitDetection-guards.md` G-08) and the top of `integrate` (G-04) | the detector (`registerAttackHit`) |
 | `guardBlockedThisTick` | **one tick** | the detector (G-13 there) and the top of `integrate` (G-05) | the detector, on a block |
 
 ⭐ **Task 27.** The table once had a fourth row, the per-SWING dedup ledger (a `std::vector<DAttackHit>`,
@@ -259,8 +260,8 @@ different count is a wire and gameplay change.
 
 **Who writes it, and when.**
 * **Reader:** the detector, at `preIntegrate(t+1)`, off the `State` that `integrate(t)` left
-  (Synced(t)). It is the same read point as the sequence pair (`BrawlerHitDetectionSystem-guards.md`
-  G-15, G-16).
+  (Synced(t)). It is the same read point as the sequence pair (`RadialHitDetection-guards.md`
+  G-09, G-10).
 * **Writer:** only the radial's own `integrate`. Its first statement, `recordHitTargets`, appends
   each `hitsThisTick[].targetId` into the first free entry. That statement comes BEFORE the G-04
   clear, which would otherwise empty the list it reads (guard G-07; user ruling R5). Systems never
@@ -332,7 +333,7 @@ two rigs whose engine handles differ byte for byte. Planting the per-process roo
   already test-held (G-01).
 * **`IntegrationUtils`** carries only the physics adapter (task 9). The radial poses its own weapon
   body and nothing else. Detection, the only thing here that ever queried, moved to
-  `brawlerHitDetection::System`, which holds its own adapters.
+  the hit detection system, which holds its own adapters (`brawlerRadial::HitDetectionSystem` since og-brawler-feature-separation task A10b).
 * **`InitialConditions`** is a plain aggregate (task 45). The `m_` prefix was dropped and
   `getInitialRotation()` was inlined at its call sites. Task 27 retired `activeRootBodyId` (4 B):
   the machine wrote it as 0 and nothing read it. It was the composite's first slice, so the
@@ -343,7 +344,7 @@ two rigs whose engine handles differ byte for byte. Planting the per-process roo
   `±kUp` or the near-pole fallback axis (`DAttackMachineSimulation-rationale.md` §16), so the axis can
   point anywhere. It does so on every ground since og-ground-aligned-attacks task 14b. From task 5 until
   then it did so on non-flat ground only, and flat ground wrote the turn itself. Every reader rebuilds the same rotation from the pair: `simTrig::rotate(angle, axis)` in this header's
-  `setInitialConditions` and `applyTorque`, `getAttackSegment`, `brawlerHitDetection::System` and routing's
+  `setInitialConditions` and `applyTorque`, `getAttackSegment`, the melee detector (`brawlerHitDetection::detectRadialHits`) and routing's
   `attackerAimRotation` (og-input-latency task 22; `glm::rotate` before it), `glm::rotate` in the radial
   visualization, and `FQuat` in the UE `drawTrace`, so none needed a change. (That UE drawer had no
   caller; og-brawler-feature-separation task A1 deleted it with its file.) The swing plane's normal is the
@@ -446,7 +447,8 @@ pose's image of `simFrame::kUp`. Since task 6 the guard pose is the ground tilt 
 * **The second caller.** `DAttackBlockPredictionVisualization.h` calls this predicate on the guard
   transform the game thread reads (`input.getPhysicsReader().getBodyTransform(…)`; since A5 through
   `brawlerGuard::poseOf` and `brawlerGuard::respond`). It is the only
-  caller outside the sim (task 7 grep: the detector in `BrawlerHitDetectionSystem.h` and that
+  caller outside the sim (task 7 grep: the detector in the hit detection system's header, `RadialHitDetection.h` since
+  og-brawler-feature-separation task A9, and that
   visualization). It was not edited: the guard poses it reads are the ones the guard sub-simulation
   writes, so when the knob flipped (task 10) the block-prediction display took the slope branch on its
   own, and it stays in step with the sim (task 14 retired the knob; since task 14b the projection is the
@@ -479,7 +481,7 @@ pose's image of `simFrame::kUp`. Since task 6 the guard pose is the ground tilt 
   `== glm::half_pi<float>()` both compile (task 19). The trailing "matches sim" comment is moot: the
   predicate IS what the sim calls.
 * The predicate lived in this header because the visualization included it, and it stayed here after
-  detection moved (see `BrawlerHitDetectionSystem-rationale.md` §4), until og-brawler-feature-separation task A4
+  detection moved (see `RadialHitDetection-rationale.md` §4), until og-brawler-feature-separation task A4
   moved it to `Guard/HoldGuard.h`.
 
 ## 8. `integrate`

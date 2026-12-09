@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 <!-- lint-external-ref: impl/review_defect_9_rw1.md -- the task-9 Rework (1) review, in the og-netcode-v2-field-defects initiative workspace; that workspace is not part of this repository -->
+<!-- lint-external-ref: BrawlerHitDetectionSystem.h -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's header, deleted when the two detection systems were listed; named in provenance and history. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerHitDetectionSystem-guards.md -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's guards doc, deleted with it after every entry was re-homed; named where an entry says where it came from. It must NOT resolve -->
 # `RadialHitDetection.h` — guards
 
 Every prohibition for the melee detector: `detectRadialHits` at slice level and per character, and the capsule
@@ -13,13 +15,14 @@ file; do not soften the header to match it.
 [§R, Retired ids](#r-retired-ids) and its number is spent forever.
 
 ⛔ **Nothing in this file is a rationale.** Why melee detection is a system pass, and the derivations, live in
-`RadialHitDetection-rationale.md`. The systems that call the detector have their own docs:
-`BrawlerHitDetectionSystem-guards.md` (the old system) and `RadialHitDetectionSystem-guards.md`.
+`RadialHitDetection-rationale.md`. The system that calls the detector has its own docs,
+`RadialHitDetectionSystem-guards.md` (until task A10b, also the old system's, `BrawlerHitDetectionSystem-guards.md`).
 
 **Provenance.** og-brawler-feature-separation task A9 (2026-12-07) moved the radial's hit detection out of
 `BrawlerHitDetectionSystem.h` into this header verbatim, with its tags, which kept naming that header's docs. Task
 A10a (2026-12-09) gave this header its own docs pair and re-homed those entries here verbatim, each after an R0 check
-(the note at the end of each entry): G-01 was G-01, G-02 was G-02, G-03 was G-03, G-04 was G-04, G-05 was G-05, G-06 was G-06, G-07 was G-08, G-08 was G-13, G-09 was G-15, G-10 was G-16, G-11 was G-17, G-12 was G-19, G-13 was G-20; each old id is retired in `BrawlerHitDetectionSystem-guards.md`.
+(the note at the end of each entry): G-01 was G-01, G-02 was G-02, G-03 was G-03, G-04 was G-04, G-05 was G-05, G-06 was G-06, G-07 was G-08, G-08 was G-13, G-09 was G-15, G-10 was G-16, G-11 was G-17, G-12 was G-19, G-13 was G-20; each old id was retired in `BrawlerHitDetectionSystem-guards.md`, which task A10b
+(2026-12-09) deleted with the old system.
 Fences quoted as `<!-- DAttackRadialSimulation.h lines A-B at b572456 -->` are the old `collisionCheck`'s comments,
 carried verbatim from og-brawler `b572456`; their "above" and "below" describe that file, not this one. An entry's
 bare id names an entry of this file; an id after a file name is that file's.
@@ -207,6 +210,8 @@ gate below" is now that line, and its magnitude still feeds nothing else: the pr
 point capsule (radius 1e-6 m, no segment), so their millimetre margins are unchanged.
 
 **Re-homed (og-brawler-feature-separation task A10a, 2026-12-09).** Until A10a this entry was `BrawlerHitDetectionSystem-guards.md` G-03. og-brawler-feature-separation task A9 moved its tagged statement into this header verbatim; A10a moved the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The note dated 2026-09-23 is history and is kept as written: since og-brawler-feature-separation task A9 the point of definition is this header, `RadialHitDetection.h`, which also includes `SimulatableBrawler.h`, so its include set is still the richer one, and `DAttackAbsQualificationTest.cpp` still includes `BrawlerHitDetectionSystem.h`, which includes this header. The prohibition is unchanged. No sentence needed a correction.
+
+**R0 (og-brawler-feature-separation task A10b, 2026-12-09).** A10b deleted `BrawlerHitDetectionSystem.h`, and `DAttackAbsQualificationTest.cpp` now includes this header directly; its comment at that include names `brawlerHitDetection::detectRadialHits` and says this header includes `SimulatableBrawler.h`, which it does. So both notes above are true of this header: the point of definition is `RadialHitDetection.h`, its include set is the richer one, and the prohibition is unchanged.
 
 ---
 
@@ -437,7 +442,7 @@ duplicate check would abort (derived, not run). Letting `None` through aborts on
 ## G-11 — `registerAttackHit` writes the per-tick signal ONLY
 
 **Tag site:** `RadialHitDetection.h`, on the `registerAttackHit` lambda (task 27; it replaces
-`BrawlerHitDetectionSystem-guards.md`'s retired G-07 at the same site).
+the old system's retired G-07 at the same site, whose record is `RadialHitDetection-rationale.md` §7).
 
 **The prohibition.** The lambda pushes to `hitsThisTick` and nothing else. ⛔ Do not add a write to
 the radial's `State::hitTargets` here, or to any other ledger. A system never writes wire state.

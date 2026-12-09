@@ -15,7 +15,7 @@ kind's.
 
 | name | replaces | body |
 |---|---|---|
-| `brawlerGuard::poseOf` | the guard-transform reads `physics.getBodyTransform(hit.bodyId)` in `BrawlerHitDetectionSystem.h` and the projectile pass, and the block-prediction visualization's game-thread read | the reader's transform of the body, and `surfaceFrame::surfaceUpOf` of it |
+| `brawlerGuard::poseOf` | the guard-transform reads `physics.getBodyTransform(hit.bodyId)` in the melee detector (`RadialHitDetection.h` since og-brawler-feature-separation task A9) and the projectile pass, and the block-prediction visualization's game-thread read | the reader's transform of the body, and `surfaceFrame::surfaceUpOf` of it |
 | `brawlerGuard::vizPoseOf` | the guard transform `DAttackTargetVisualizationTwo.h` built from the guard state, and the copy in `dAttackVisualizationUtils::guardBodyUp` | `glm::translate` by the state's body position times `glm::mat4_cast` of its rotation, and its up |
 | `brawlerGuard::respond` | the two predicates' call sites | a `Swing` asks `hold::wouldGuardBlock` with its lane; a `Missile` asks `hold::projectileGuardBlocks` with `arcsOf().middle` |
 | `brawlerGuard::rootsCharacter` | since og-brawler-feature-separation task A19, the movement simulation's own hold-guard bit test, `(input.getPlayerInput().flags & kInputFlagHoldGuard) != 0u` in its `integrate` | that test's expression, `(flags & kInputFlagHoldGuard) != 0u`; its one product caller is `SimulatableBrawler::integrate`, which passes the answer to movement as `rooted` (`MovementDirective-rationale.md` §3) |

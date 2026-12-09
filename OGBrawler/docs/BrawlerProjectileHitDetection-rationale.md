@@ -76,7 +76,7 @@ pre-task tree:
 
 The detector walks the shooters in the sorted order the system hands it, but no step above reads
 anything an earlier shooter wrote, so the outcome is the same in any order. The sort
-(`BrawlerHitDetectionSystem-guards.md` G-11) is kept as a fence, not because this pass needs it.
+(`ProjectileHitDetectionSystem-guards.md` G-03) is kept as a fence, not because this pass needs it.
 
 **What the pass writes.** Only `DerivedState::detectedThisTick` of each shooter, reset first
 (G-01). `integrate` reads it in the same step, ends the slot with `endReason` equal to the outcome
@@ -103,7 +103,7 @@ collision-channel setup, which was read, not measured. The code did not change; 
 ## 3. Timing: the step's OWN tick, and the reaction lands in the same step
 
 The pass queries each slot at its closed-form position on `step.getTick()`, in that step's
-`preIntegrate` (`BrawlerHitDetectionSystem-guards.md` G-14). `integrate` of the same step snaps
+`preIntegrate` (`ProjectileHitDetectionSystem-guards.md` G-04). `integrate` of the same step snaps
 the body to that same position and ends the slot there. Consequences, measured in
 HitRouting.ProjectilePointBlankFollowUpWindow (fire on tick 1, target at point blank):
 
@@ -266,7 +266,7 @@ none of them a `body` entry first with a guard entry behind it, and every shot h
 guard (`dot(spawnDir, guardUp) = 0`), so neither rule of task 20b moves them. Both goldens are exact.
 
 **What did not change.** The projectile's hurtbox is still the two spheres; projectiles get no capsule
-test (the user's request was the melee band, task 20, `BrawlerHitDetectionSystem-rationale.md` §11). It
+test (the user's request was the melee band, task 20, `RadialHitDetection-rationale.md` §5). It
 is an open question for G4.
 
 **The pins** (`BrawlerProjectileHitDetectionTest.cpp`, task 20b). Each runs a scripted report through
@@ -297,8 +297,10 @@ system's namespace, because the pass began (og-netcode-v2-field-defects task 17)
 system that calls it now is `brawlerProjectile::HitDetectionSystem` (`ProjectileHitDetectionSystem.h`), in the same
 namespace, so it calls the pass unqualified.
 
-The header ends with three using-declarations in `brawlerHitDetection`, one per name. They keep every caller that
-names the old namespace building unedited: `brawlerHitDetection::System`, which calls the three unqualified from inside
+The header ends with three using-declarations in `brawlerHitDetection`, one per name. They kept every caller that
+names the old namespace building unedited: the old hit detection system, which called the three unqualified from inside
 that namespace, and the og-brawler-tests files that name `brawlerHitDetection::detectProjectileHits`. A
-using-declaration names the same entity, so the old and the new name reach one function. They go when task A10b
-deletes the old system and moves those callers.
+using-declaration names the same entity, so the old and the new name reach one function. og-brawler-feature-separation task A10b
+deleted the old system; the three test files that name `brawlerHitDetection::detectProjectileHits`
+(`BrawlerProjectileHitDetectionTest.cpp`, `BrawlerProjectileSimulationTest.cpp`, `GroundAlignedProjectileBlockTest.cpp`)
+still do, and A10b's brief did not move them, so the declarations stay until a task does.

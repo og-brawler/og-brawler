@@ -327,7 +327,7 @@ is a projectile input is never a follow-up press. The `Idle` condition is unchan
 
 ⚠ R0, 2026-09-24: "physics queried inside" no longer holds for two of the three. The radial
 (og-netcode-v2-field-defects task 9) and the projectile (task 17) issue no spatial queries: their
-hit detection is `brawlerHitDetection::System`'s. Both still write their own bodies through the
+hit detection is the detection systems' (`brawlerRadial::HitDetectionSystem` and `brawlerProjectile::HitDetectionSystem`; one system until og-brawler-feature-separation task A10b). Both still write their own bodies through the
 physics adapter, and the guard still toggles its shapes.
 
 <!-- header lines 654 -->

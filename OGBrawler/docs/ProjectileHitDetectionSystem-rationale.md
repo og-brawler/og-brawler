@@ -1,12 +1,18 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: BrawlerHitDetectionSystem-guards.md -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's guards doc, deleted with it after every entry was re-homed; named where an entry says where it came from. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerHitDetectionSystem-rationale.md -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's rationale doc, deleted with it after every section was re-homed; named where a section says where it came from. It must NOT resolve -->
+<!-- lint-external-ref: brawlerHitDetection::System -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system, split into brawlerRadial::HitDetectionSystem and brawlerProjectile::HitDetectionSystem; named in history. It must NOT resolve -->
+<!-- lint-external-ref: firesBefore -- RETIRED by og-brawler-feature-separation task A10b: og-brawler's order helper, replaced by the FiresBefore and Requires each detection system declares to og-simulation; named in history. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerSystemsExec -- RETIRED name: the Unreal manager's alias of the systems executor (until og-ue-simulationcomponentandmanagersplit task 24a); the order assert's message named it until og-brawler-feature-separation task A10b deleted the assert. It must NOT resolve -->
 # `ProjectileHitDetectionSystem.h` — rationale
 
 `brawlerProjectile::HitDetectionSystem`: the og-simulation system that runs the projectile detection pass. The **prohibitions** are in
 `ProjectileHitDetectionSystem-guards.md`; nothing here is a fence.
 
 **Provenance.** og-brawler-feature-separation task A10a (2026-12-09). §1 is `BrawlerHitDetectionSystem-rationale.md` §5
-(D-05), copied verbatim after an R0 check (the note at its end); the old section stays with the old system until
-task A10b. §2 is new. A bare guard id names this header's guards file.
+(D-05), copied verbatim after an R0 check (the note at its end); the old section stayed with the old system until
+task A10b (2026-12-09), which listed this system, deleted the old one and its docs, retired their ids and made
+§1 true of this system (the notes at its end). §2 is new. A10b re-homed the deleted doc's untagged §8 here as §3. A bare guard id names this header's guards file.
 
 ⚠ **This file is not the source of truth for any VALUE.** Where it quotes a number, the code and the tests win.
 
@@ -14,34 +20,34 @@ task A10b. §2 is new. A bare guard id names this header's guards file.
 
 ## 1. The system: order, roles, adapters ∴D-01
 
-* **Firing order.** `SimulationSystemsExecutor` fires systems in template order. The manager's
-  `BrawlerSystemsExec` lists this system FIRST, before `brawlerHitRouting::System`, whose branch 2
-  reads the `hitsThisTick` written here and whose branch 5 reads `guardBlockedThisTick`. Both
+* **Firing order.** `SimulationSystemsExecutor` fires systems in template order.
+  `BrawlerComposition::Systems` lists this system after `brawlerRadial::HitDetectionSystem` and before
+  `brawlerHitRouting::System`, whose branches 3 and 4 read the `detectedThisTick` written here. Both
   fire in `preIntegrate` since task 20, so the order holds in that pass.
-  `OGBrawlerSimulationManager.h` pins the order with a `static_assert` on `firesBefore` (`BrawlerHitDetectionSystem-rationale.md` §6), and that
-  assert was seen to FAIL on a swapped order.
-* **Roles.** `AllRoles`, see G-01.
-* **Adapters.** The executor constructs each system from the matching argument of its
-  `std::piecewise_construct` constructor. The manager passes a constructed `System` built from
-  `*m_physAdapter` and `*m_queryAdapter`, which are the same two adapters `m_integrationLayer` uses.
+  This system declares the order (`FiresBefore`, G-05), and og-simulation asserts it for every executor that
+  lists the system (`SYSTEM ORDER:`; the header comment of `OGSimulation/SystemsExecutor.h`); A10b's arm 1
+  saw that assert FAIL on a list with routing before this system. Its place after the radial's system is not
+  an order (G-05).
+* **Roles.** `AllRoles`, see G-01. Routing must fire on every role this system fires on: this system
+  declares routing in `Requires` (G-06), and og-simulation checks the role (`SYSTEM REQUIRED:`).
+* **Adapters.** The brawler's executor is built with og-simulation's `systemsFromServices`:
+  `BrawlerSessionGame::emplaceSystems` emplaces it from the session's body adapter and query adapter, and each
+  listed system that can be built from those two is. The session passes `*m_physAdapter` and `*m_queryAdapter`,
+  which are the same two adapters `m_integrationLayer` is emplaced with (`SessionRuntime.h`).
   They are `std::optional`s emplaced per role, so the executor is too (G-02 here, G-01 in
   `UESimulationSession-guards.md`, OGSimulationUnreal's; G-75 in `OGBrawlerSimulationManager-guards.md` until og-ue-simulationcomponentandmanagersplit task 24a). The system holds POINTERS rather than references so it
   stays copy- and move-assignable inside the executor's tuple.
-* **Lifecycle hooks** fill and drain one map (task 27): `m_targetIdByRootBodyId`, the capsule
-  `BodyId` of every registered character to its `SimCharacterId` (the storage key, `BrawlerHitDetectionSystem-guards.md` G-18). It is the
-  same shape as routing's `m_byRootBodyId`. The detector resolves each report hit's root through it,
-  and `DAttackHit::targetId` carries the result. Unregistration erases by value. The map is
-  per-process and never on the wire; only the id it yields is. Until task 27 the hooks were empty
-  and the per-swing ledger was the radial's derived vector, keyed by `BodyId`. The ledger is now the
-  radial's synced `State::hitTargets` (`DAttackRadialSimulation-rationale.md` §4.4), which this
-  system only reads. ⚠ R0 (task 20): the visualisation reads `guardHits`, not the ledger;
-  `guardHits` is per-tick since task 20 and cleared here (`RadialHitDetection-guards.md` G-08).
+* **Lifecycle hooks** are empty: the projectile pass names no target id. The map task 27 added,
+  `m_targetIdByRootBodyId`, is the melee system's, with the rest of this bullet as it stood
+  (`RadialHitDetectionSystem-rationale.md` §1, `RadialHitDetectionSystem-guards.md` G-05).
 * **What the radial is after this.** The radial poses its own weapon (task 2 will make that pose a
   closed-form function of wire state), does the attachment math and runs `deactivate`. It no longer
   takes a query adapter at all: `dAttackRadialSimulation::IntegrationUtils` lost its
   `SpatialQueryAdapterType` parameter, because detection was the only thing that queried.
 
 **Copied (og-brawler-feature-separation task A10a, 2026-12-09).** This section is `BrawlerHitDetectionSystem-rationale.md` §5 (D-05), which stays with the old system until og-brawler-feature-separation task A10b deletes it. A10a copied it here verbatim, with only the corrections below changed, after an R0 check of every sentence against the tree. The section describes `brawlerHitDetection::System` and stays true of it. For this system: it is listed in no executor yet, and A10b lists it; its order and requirement are declared to og-simulation (`FiresBefore`, `Requires`) instead of by a `static_assert` on `firesBefore`, whose `static_assert` is in `BrawlerComposition.h` today, not `OGBrawlerSimulationManager.h`; A10a's scratch executor builds it with `systemsFromServices`, not `std::piecewise_construct` (§2). Its lifecycle hooks are empty: the projectile pass names no target id, so the map is the melee system's (`RadialHitDetectionSystem-guards.md` G-05). Corrections: the heading's number (5 → 1) and id (D-05 → D-01); "§6" is named with its file, `BrawlerHitDetectionSystem-rationale.md`; G-09 is G-01 here and G-10 is G-02; G-18 is `BrawlerHitDetectionSystem-guards.md` G-18; G-13 is named with its file, `RadialHitDetection-guards.md` G-08, where A10a re-homed it.
+
+**Made true of this system (og-brawler-feature-separation task A10b, 2026-12-09).** A10b listed this system and deleted `brawlerHitDetection::System`, so the section, which until then described the old system, now describes this one. Corrections: the firing-order bullet named the manager's `BrawlerSystemsExec` and said `OGBrawlerSimulationManager.h` pins the order with a `static_assert` on `firesBefore`; that assert was in `BrawlerComposition.h` since og-brawler-bevy task 1 (A10a's R0 finding (b)), and A10b deleted it with the helper (§4). The bullet now names the list and og-simulation's declared order. The roles bullet names routing's role, which og-simulation's `Requires` check covers; the deleted assert checked the order only. The adapters bullet said the executor constructs each system from its `std::piecewise_construct` argument and the manager passes a constructed `System`; the session now emplaces the executor with `systemsFromServices`. The lifecycle-hooks bullet described the old system's map, which is the melee system's; it now says the hooks are empty and points there, where the bullet is kept whole. The firing-order bullet named the melee branches 2 and 5, which read the melee system's slices; it now names branches 3 and 4. The pointers, the per-role optionals and the guard ids are as written.
 
 ---
 
@@ -59,5 +65,31 @@ parameters, constructor, adapter accessors, shooter list built from `projectileS
 * **Its namespace** is `brawlerProjectile`, the projectile pass's since A10a (`BrawlerProjectileHitDetection-rationale.md`
   §7), so it calls the pass unqualified.
 
-**Where it is listed.** As `RadialHitDetectionSystem-rationale.md` §2 says for the melee system: only in
-og-brawler-tests' scratch executor, until task A10b.
+**Where it is listed.** Second in `BrawlerComposition::Systems`, after the melee system and before routing,
+since og-brawler-feature-separation task A10b (2026-12-09); until then only in og-brawler-tests' scratch executor, as
+`RadialHitDetectionSystem-rationale.md` §2 says for the melee system.
+
+---
+
+## 3. The projectile pass (og-netcode-v2-field-defects task 17)
+
+`preIntegrate` calls `detectProjectileHits` (`BrawlerProjectileHitDetection.h`) after the melee
+loop, over the same sorted `ordered` walk. One system, two passes: the lead's recommendation,
+discussed with the user. The two passes write disjoint `DerivedState` slices (radial and
+projectile), so their order decides nothing today; melee first keeps the existing pass unchanged.
+
+* **What it is.** The projectile's per-slot overlap, projectile-vs-projectile cancel and guard
+  classification, moved out of the SHOOTER's `integrate`, where they read the target's guard and
+  the other shots mid-tick (the same class as the melee phantom). Its law, timing and limits are in
+  `BrawlerProjectileHitDetection-rationale.md`.
+* **Its tick.** The step's own tick (G-04). The shot is tested where this step's `integrate`
+  puts it, and the reaction lands in this step: one tick earlier than when the shooter's
+  `integrate` detected it, which aligns the projectile with melee's latency.
+* **What it hands on.** Each shooter's `brawlerProjectileSimulation::DerivedState::detectedThisTick`.
+  Routing branches 3 and 4 read it in the same pass (`firesBefore` still pins detection before
+  routing), and the shooter's `integrate` ends the slot from it. The sub-simulation stays the only
+  writer of its wire slot (user ruling R1 (b)).
+* **Adapters.** The same two this system was constructed with (G-02). The pass reads the guard
+  transform through the read-only body adapter and parents only the projectile's own query volumes.
+
+**Re-homed (og-brawler-feature-separation task A10b, 2026-12-09).** Until A10b this section was `BrawlerHitDetectionSystem-rationale.md` §8, an untagged section of the old system, which A10b deleted with its docs. It moved here verbatim, after an R0 check of every name against the tree. Its first paragraph is the record of task 17's design, one system with two passes: since A10b the two passes are two systems, `brawlerRadial::HitDetectionSystem` and this one, listed in that order in `BrawlerComposition::Systems`, and this system walks the shooters in its own `sortedById` order (G-03). Their order still decides nothing: the two passes write disjoint slices, and A10b measured the swap (`ProjectileHitDetectionSystem-guards.md`, the paragraph on the other attack's system). Where the section says `firesBefore` pins detection before routing, this system's declared `FiresBefore` does it now (G-05). Corrections: the heading's number (8 → 3), and the guard ids: G-14 is G-04 here, G-10 is G-02.

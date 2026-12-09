@@ -51,7 +51,7 @@ than one tick; that assertion is in `HitRouting.ProjectilePointBlankHitStunsOnce
 og-attackstatetransition-cleanup task 4 retired the case's follow-up half, user ruling 2026-10-04)
 and `HitDetection.Projectile.AShotEndingOnThePreJumpTickIsRoutedOnceAcrossAHardResync`.
 
-This is the projectile half of `BrawlerHitDetectionSystem-guards.md` G-13: the detector owns
+This is the projectile half of `RadialHitDetection-guards.md` G-08: the detector owns
 the per-tick signals it writes.
 
 ---
