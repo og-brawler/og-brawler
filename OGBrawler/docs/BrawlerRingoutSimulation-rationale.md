@@ -715,3 +715,4 @@ both were repaired in place:
 
 Nothing else in the tree quotes this header's prose. Its declarations are cited widely and all of
 them survive, because the declarations did not move.
+<!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->

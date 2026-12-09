@@ -284,3 +284,4 @@ predicate that read either body instead of the struck character's guard would ch
 
 **The wire.** Together with §1's plane rule this changes which shots are blocked without moving a byte,
 so the correction version went 13 → 14 (`CorrectionStateBufferCodec.h`).
+<!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->

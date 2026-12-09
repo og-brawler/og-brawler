@@ -894,3 +894,4 @@ now lives. ⚠ Several are false: read the section, not the archive (§9).
 ```
 // [Task 39] SerializableFields specializations for dAttackRadialSimulation types.
 ```
+<!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->

@@ -442,3 +442,4 @@ other properties of the old point test (the `glm::abs` and signed-projection cas
 
 **Wire.** The layout did not move, but two builds disagree on which swings hit, so the correction
 version went 12 → 13 (`c13.r3.b3`).
+<!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->

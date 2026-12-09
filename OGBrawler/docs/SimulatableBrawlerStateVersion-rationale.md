@@ -27,9 +27,11 @@ header's comments. W3 moved the declaration to the brawler and copied that histo
 - **What reads it.** `simEnvelope::ShapeFor` gives the brawler's envelope shape a `kStateVersion` equal to it; og-sim-net's
   server writes that byte into every correction, and its client compares a received correction's byte with it (since
   og-brawler-feature-separation task W2).
-- **The login token.** From og-brawler-feature-separation task W4b on, the login token names this version, so a bump
-  also changes the token's text and two builds with different versions refuse each other at the login. Until W4b the
-  token still reads og-simulation's constant, and a bump changes only the corrections' version byte.
+- **The login token.** Since og-brawler-feature-separation task W4b the Unreal game's login token names this version
+  as its last field, `g15` (the token is `r3.b3.e2.ro1.ck2.pl1.g15`; the game reads the field from this declaration,
+  never from a literal), so a bump also changes the token's text and two builds with different versions refuse each
+  other at the login. Between W3 and W4b the token still read og-simulation's constant (its first field, `c15`), and a
+  bump would have changed only the corrections' version byte.
 
 ## 2. When to bump it
 

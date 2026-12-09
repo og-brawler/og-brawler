@@ -3386,3 +3386,4 @@ the shipped header and these two shipped documents, and asserts in both directio
 comment line was lost and that every fence quoted in the guards doc is byte-identical to the
 bytes it left. It has four poison arms and all four fire. ⚠ That instrument is initiative
 working material and is not distributed with this submodule; what ships here is the result.
+<!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->
