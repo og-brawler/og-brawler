@@ -365,7 +365,10 @@ two rigs whose engine handles differ byte for byte. Planting the per-process roo
   until task A22, by og-simulation's `integrateSubSimulation` since (§11).
 * **`network()`** has no callers (grep, task 19). `State` is a plain aggregate, so no getter/setter
   registration is needed (task 44).
-* The `SerializableFields` specializations (task 39) define the wire layout of the three types.
+* The `SerializableFields` specializations (task 39) define the wire layout of the two types on the wire,
+  `InitialConditions` and `State`. `DerivedState` has none: it is off the wire
+  (`DAttack.SimulatableBrawler.DerivedStateIsOffWire`). This sentence said "three types" until
+  og-brawler-feature-separation task A24d corrected it after an R0 check of the header.
 * **`wireSyncSize()`** (og-brawler-feature-separation task A24c) is the radial's size on the wire: og-simulation's
   `compositeSyncSize` of `InitialConditions` and `State`, the two slices that `simulatableBrawler::State` carries for the
   radial. It holds no number, and it is defined after the two `SerializableFields` specializations. The expected size,
@@ -379,7 +382,7 @@ two rigs whose engine handles differ byte for byte. Planting the per-process roo
 |---|---|---|
 | `StaticData` is non-copyable and non-movable. It holds references into its owner's sibling members (`m_attackSequences`, `m_attackCircle`), so a copy rebinds them to the source's members and dangles. The former hand-written copy ctor did exactly that (og-brawler `0076ff4`). | **`static_assert`** on all four special members, message naming the comment it replaced | re-`default`ing the copy ctor, and separately the move ctor → **C2338** with the message, in standalone, LLT and editor-module flag sets. Before task 19 the same edit **compiled**: nothing copies a `StaticData`, so the `= delete` alone held nothing once removed. |
 | `DerivedState` reserves, never resizes | **`OG_CHECK`** at the end of the ctor | §4.1 |
-| `integrate`'s Hadouken-sentinel return stays AHEAD of the `setInitialConditions` branch, or `setInitialConditions` indexes `attackSequences[kHadoukenSequenceSentinel]` out of bounds | **`OG_CHECK`** (`isRealAttackSequence` and in range) at the top of `setInitialConditions`. This is an ordering fence, and a tag cannot hold one (§9.1 clause E). Deleting the return trips the same check on the first Hadouken tick. | `setInitialConditions` called with the sentinel → abort with the message; called with sequence 0 → passes. `DAttackRadialAimLogTest.cpp`'s hadouken row also drives this branch through `integrate`. |
+| `integrate`'s other-attack-started return (`brawlerRadial::kOtherAttackStarted`, the Hadouken sentinel's value) stays AHEAD of the `setInitialConditions` branch, or `setInitialConditions` indexes `attackSequences[kHadoukenSequenceSentinel]` out of bounds | **`OG_CHECK`** (`isRealAttackSequence` and in range) at the top of `setInitialConditions`. This is an ordering fence, and a tag cannot hold one (§9.1 clause E). Deleting the return trips the same check on the first Hadouken tick. | `setInitialConditions` called with the sentinel → abort with the message; called with sequence 0 → passes. `DAttackRadialAimLogTest.cpp`'s `other-attack` row (so named since og-brawler-feature-separation task A24b) also drives this branch through `integrate`. |
 | `RuntimeBindings` stays an alias | already compiler-held | §2 (C2607) |
 | `staticDataOf` stays a member template | already compiler-held | §2 (C2653) |
 | The weapon is drawn in its root's frame, not smoothed (`renderCorrection`) | **`static_assert`** after `PhysicsDeclaration` that `renderCorrectionModeOf` reads `SnapInRootFrame` | the member misspelt → **C2338** with the message (§2) |
@@ -504,6 +507,9 @@ only, and the rotation it reads back is the weapon's own.
 **The Hadouken sentinel** (`kHadoukenSequenceSentinel`). The machine owns this "attack" through the
 projectile sub-sim. The radial resets `currenSequenceId` to Invalid and returns. Returning is what
 keeps `setInitialConditions` from indexing the table with the sentinel, now a check (§6).
+Since og-brawler-feature-separation task A24d the branch compares `brawlerRadial::kOtherAttackStarted`, the radial's own
+spelling of the same value (`RadialMachine-guards.md` G-07), and its verbose line reads
+`other attack started — weapon idle, another attack owns this one`.
 ⛔ **Corrected at task 19** (§A, pristine lines 562-566):
 * *"so the machine's Attacking->Idle exit fires naturally next tick"* is false. The machine's exit
   gate does read the radial's Invalid `currenSequenceId`, but `integrate3` holds it off with

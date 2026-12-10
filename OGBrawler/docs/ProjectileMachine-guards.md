@@ -33,7 +33,7 @@ held trigger before it.
 **The prohibition.** Two substitutions are forbidden on the tagged statement.
 1. Replacing `kBackShortcutStep` with a step, cone or angle typed here, or with another constant such
    as the classifier's `dAttackDirection::kBackpedalConeHalfAngle`.
-2. Replacing `dAttackDirection::kMoveMagnitudeEpsilon` with `g_moveStickDeadzone` or any other value
+2. Replacing `brawlerAttack::kMoveMagnitudeEpsilon` with `g_moveStickDeadzone` or any other value
    from `DAttackMachineSimulationRuntimeTweakables.h`.
 
 **What breaks if the edit is made.**
@@ -71,6 +71,10 @@ classifier and this header include, so this header no longer includes the radial
 `brawlerAttack::gameMotions()` is `kHadoukenBackShortcut`, whose only step is `kBackShortcutStep`; the client still
 zeroes `moveDirectionWorld` under the deadzone (`dInput::stickRouting::moveDirectionWorld`, which the named member
 reaches through `brawlerInputCollection::SampleReads`).
+
+**Re-spelled (og-brawler-feature-separation task A24d, 2026-12-10).** The epsilon is `brawlerAttack::kMoveMagnitudeEpsilon`
+since A24d (`MoveMagnitude-rationale.md` §3), and edit 2's token above is re-spelled in place; the tagged statement's
+continuation line carries the new name. The A14 record above keeps the spelling of its date.
 
 ---
 

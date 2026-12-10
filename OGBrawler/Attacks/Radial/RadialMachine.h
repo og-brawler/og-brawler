@@ -48,18 +48,18 @@ static_assert(followUpSequenceFor(dAttackDirection::kRightSequenceId, dAttackDir
 	"og-attackstatetransition-cleanup task 2.");
 
 static_assert([] {
-	constexpr unsigned int ids[] = { 0u, 1u, 2u, 3u, 4u, InvalidAttackSequenceId, kHadoukenSequenceSentinel };
+	constexpr unsigned int ids[] = { 0u, 1u, 2u, 3u, 4u, InvalidAttackSequenceId, brawlerRadial::kOtherAttackStarted };
 	unsigned int followUps = 0u;
 	for (const unsigned int active : ids)
 		for (const unsigned int pressed : ids)
 			followUps += followUpSequenceFor(active, pressed) != InvalidAttackSequenceId ? 1u : 0u;
 	return followUps == 4u
-		&& followUpSequenceFor(kHadoukenSequenceSentinel, dAttackDirection::kLeftSequenceId) == InvalidAttackSequenceId
-		&& followUpSequenceFor(kHadoukenSequenceSentinel, dAttackDirection::kRightSequenceId) == InvalidAttackSequenceId
+		&& followUpSequenceFor(brawlerRadial::kOtherAttackStarted, dAttackDirection::kLeftSequenceId) == InvalidAttackSequenceId
+		&& followUpSequenceFor(brawlerRadial::kOtherAttackStarted, dAttackDirection::kRightSequenceId) == InvalidAttackSequenceId
 		&& followUpSequenceFor(dAttackDirection::kForwardSequenceId, dAttackDirection::kForwardSequenceId) == InvalidAttackSequenceId;
 }(), "followUpSequenceFor has exactly four follow-up rows (right 0/2 -> 2, left 1/3 -> 3): the opposite side, the "
-	"forward swing (4), no swing and the Hadouken sentinel map to InvalidAttackSequenceId, so the first side swing "
-	"after a projectile is never a follow-up. Replaces the button-keyed follow-up test removed by "
+	"forward swing (4), no swing and brawlerRadial::kOtherAttackStarted map to InvalidAttackSequenceId, so the first "
+	"side swing after another attack is never a follow-up. Replaces the button-keyed follow-up test removed by "
 	"og-attackstatetransition-cleanup task 2.");
 
 inline unsigned int followUpPressSequence(const PlayerInputView& playerInput, bool pressClaimedByAnotherAttack)

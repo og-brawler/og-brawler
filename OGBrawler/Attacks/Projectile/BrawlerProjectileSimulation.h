@@ -72,8 +72,8 @@ public:
     float spawnHeightOffset;
 
     // T30 — how long (in sim ticks) a hit/block indicator persists in DerivedState
-    // before integrate prunes it. 20 ≈ 0.333 s at 60 Hz (matches the radial guard-hit
-    // draw duration). Gameplay/viz tuning — not TimeConfig-governed, no R-P1 entry.
+    // before integrate prunes it. 20 ≈ 0.333 s at 60 Hz (how long its block sphere
+    // is drawn). Gameplay/viz tuning — not TimeConfig-governed, no R-P1 entry.
     uint32_t indicatorPersistTicks;
 
     // R-P1 (Synthesis Addendum Correction 5): the runtime pool size is a config-struct
@@ -437,8 +437,8 @@ void integrate(float dt,
 
     // T30 — prune expired indicator entries at the TOP of integrate. This replaces
     // the old "DerivedState reset each tick" assumption: hit/block markers now persist
-    // for sd.indicatorPersistTicks ticks so the viz can keep redrawing them (radial-
-    // style persistence). Signed-difference compare so a resim cursor landing on an
+    // for sd.indicatorPersistTicks ticks so the viz can keep redrawing them (timed-
+    // sphere persistence). Signed-difference compare so a resim cursor landing on an
     // earlier tick than an entry's stamp does not underflow into a spurious prune.
     {
         const int64_t persistTicks = static_cast<int64_t>(sd.indicatorPersistTicks);

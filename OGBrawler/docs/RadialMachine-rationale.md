@@ -43,9 +43,11 @@ reference, and nothing of the projectile's. `whileAttacking` learns whether the 
 projectile's.
 
 **Ids.** `kAttackIds` is `{ 0, 5 }`: the five authored sequences, which index the sequence table. `kOtherAttackStarted`
-is `kHadoukenSequenceSentinel`, the value the radial simulation early-returns on; a `static_assert` beside it holds that
-it is outside the radial's ids and is not `InvalidAttackSequenceId`, and one in the core holds that it is the
-projectile's one id. `ownsAttackId` agrees with `isRealAttackSequence` on every value the active id takes: the writes are
+is `std::numeric_limits<unsigned int>::max() - 1u`, the value the radial simulation early-returns on. Since
+og-brawler-feature-separation task A24d it is spelled by its own value (it was `kHadoukenSequenceSentinel`, the same
+value), so the radial's folder names no other attack (guards G-07). A `static_assert` beside it holds that it is outside
+the radial's ids and is not `InvalidAttackSequenceId`; the core's pairing `static_assert` (`DAttackMachineSimulation.h`)
+holds that it is the projectile's one id. `ownsAttackId` agrees with `isRealAttackSequence` on every value the active id takes: the writes are
 `classify` (0, 1 or 4), 4, the queue (4, 2 or 3), the sentinel and `InvalidAttackSequenceId`.
 
 ---

@@ -394,7 +394,8 @@ prohibitions are guard **G-08**.
 `g_moveStickDeadzone`. The machine runs on every peer and in every resimulation, so it may read only
 the wire input and static data; a tweakable can differ between peers. The client already zeroes
 `moveDirectionWorld` below its deadzone, so the machine only has to reject that zero, which
-`dAttackDirection::kMoveMagnitudeEpsilon` does.
+`brawlerAttack::kMoveMagnitudeEpsilon` does (named in the classifier's namespace, `dAttackDirection`, until
+og-brawler-feature-separation task A24d).
 
 **Both routes, one launch.** On the press tick the matcher's trigger and the held test are usually
 both true; either one enters the same `launchHadouken`, once.

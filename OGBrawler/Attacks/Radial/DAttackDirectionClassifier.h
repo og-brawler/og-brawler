@@ -77,7 +77,7 @@ inline unsigned int classify(const glm::vec3& aimDirection,
                              const glm::vec2& moveDirection)
 {
 	// Standing still: there is no movement direction, so swing forward.
-	if (glm::length(moveDirection) < kMoveMagnitudeEpsilon)
+	if (glm::length(moveDirection) < brawlerAttack::kMoveMagnitudeEpsilon)
 		return kForwardSequenceId;
 
 	const glm::vec3 moveN  = glm::normalize(moveDirectionWorld);

@@ -80,6 +80,14 @@ one sphere.
 
 The list itself records every sphere with its lifetime, so it stays a transcription of the frame's calls.
 
+**The two spheres look alike on purpose.** Both are 0.15 m and colour id 2 (blue): the radial's guard-hit sphere, drawn
+with a 0.333 s lifetime (`DAttackRadialVisualization.h`), and the projectile's block sphere, drawn with the seconds left
+until its indicator is pruned (`BrawlerProjectileVisualization.h`). The projectile keeps each indicator for
+`indicatorPersistTicks` ticks, authored as 20 (`ProjectileStaticData.h`), about 0.333 s at 60 Hz, so both stay on screen
+about as long: the projectile's task T30 chose 20 to match the guard-hit sphere. Until og-brawler-feature-separation task
+A24d the projectile's comments said this ("matches the radial guard-hit draw duration", "radial-style persistence",
+"the EXACT radial guard-hit call shape"); A24d moved it here, so each feature's files state only their own value.
+
 ## 5. Capacities and overflow
 
 The list reserves its capacities at construction and never grows: `clear()` keeps the capacity, and an append that would

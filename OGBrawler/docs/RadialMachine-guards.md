@@ -23,8 +23,10 @@ was G-06, G-04 was G-07, G-05 was G-10; G-06 is G-09's first half, split off by 
 provenance of the doc it came from: `<!-- header lines A-B -->` are the machine header's pre-conversion lines.
 
 **Not here, because a check holds them:** the follow-up table (`followUpSequenceFor`, two `static_assert`s), the
-near-pole fallback axis's bits (`static_assert` after `aimFallbackAxis`), and `brawlerRadial::kOtherAttackStarted`
-being a sentinel outside the radial's own ids (`static_assert` in `RadialAttackIds.h`).
+near-pole fallback axis's bits (`static_assert` after `aimFallbackAxis`), `brawlerRadial::kOtherAttackStarted`
+being a sentinel outside the radial's own ids (`static_assert` in `RadialAttackIds.h`), and its value,
+`std::numeric_limits<unsigned int>::max() - 1u`, being the projectile's one id (the core's pairing `static_assert` in
+`DAttackMachineSimulation.h`). How the marker is spelled is G-07.
 
 ---
 
@@ -300,6 +302,39 @@ pins the function directly, for every whole degree around a tilted aim.
 §14.1" is `DAttackMachineSimulation-rationale.md` §14.1, which stays there. "This task" is
 og-attackstatetransition-cleanup task 2. The three named cases exist; `FollowUpPressIsTheClassifiedSideWithoutProjectileIntent`
 now passes `wantsProjectile(<the same view>)` as the claim, so its expected values are unchanged.
+
+**Placement.** A substitution of a token on the tagged statement.
+
+---
+
+## G-07 — The radial's "other attack started" marker is spelled by its own value, never by another attack's name
+
+**Tag site:** `RadialAttackIds.h`, on
+`inline constexpr unsigned int kOtherAttackStarted = std::numeric_limits<unsigned int>::max() - 1u;`. That header has no
+docs of its own; the marker is the value this file's hook `onOtherStarted` writes, so its guard is here.
+
+Added by og-brawler-feature-separation task A24d (2026-12-10). It replaces no comment. Until A24d the line read
+`= kHadoukenSequenceSentinel`: the radial spelled its own marker with the core's name for the projectile's id.
+
+**The prohibition.** Do not spell the initializer with a name that belongs to, or names, another attack: the core's
+`kHadoukenSequenceSentinel` (`AttackId.h`), `brawlerProjectile::kAttackIds`, or any other projectile symbol.
+
+**What breaks if the edit is made.** No build and no test fails: every spelling of the same value compiles and runs the
+same, which is why a person has to read this. What breaks is the separation of the two attacks. Spelled with
+`brawlerProjectile::kAttackIds`, the radial includes a projectile header and no longer builds without the projectile.
+Spelled with `kHadoukenSequenceSentinel`, the radial's folder names the other attack again, and the folder grep of the
+feature separation (radial files: `[Pp]rojectile|[Hh]adouken|brawlerProjectile|…`) finds it.
+
+**What holds the value** (so the value needs no guard): two `static_assert`s. The one beside the tagged line, in
+`RadialAttackIds.h`, holds that the marker is outside the radial's own ids and is not `InvalidAttackSequenceId`. The
+core's pairing assert in `DAttackMachineSimulation.h`,
+`brawlerRadial::kOtherAttackStarted == brawlerProjectile::kAttackIds.first && brawlerProjectile::kAttackIds.count == 1u`,
+holds that it is the projectile's one id. Since A24d that assert is the only line that ties the marker to the
+projectile, and the core may name both features.
+
+**R0 (A24d).** Spelled `max() - 2u` in a scratch build, the value is refused by the core's pairing assert (A24d's notes
+quote the message). `std::numeric_limits<unsigned int>::max() - 1u` is the value `kHadoukenSequenceSentinel` has in
+`AttackId.h`, so every reader sees the same bits.
 
 **Placement.** A substitution of a token on the tagged statement.
 

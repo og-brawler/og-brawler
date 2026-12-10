@@ -64,9 +64,9 @@ OGSIM_OPTIMIZE_OFF
 
 namespace simulatableBrawler
 {
-// Serialization wire order. Sizes are the ones the fence PINS
-// (`SimulatableBrawlerTest.cpp`, `DAttack.SimulatableBrawler.WireFootprint`); the composite
-// total is 325 B. Slices with no figure are not individually pinned there — do not invent one.
+// Serialization wire order. Sizes are the ones the fences PIN (the core's in `SimulatableBrawlerTest.cpp`,
+// `DAttack.SimulatableBrawler.WireFootprint`; each attack's in its own test folder); the composite
+// total is 325 B. Slices with no figure are not individually pinned — do not invent one.
 //   radialIC -> radialState -> guardState (0 B) -> guardIC (0 B)
 //   -> machineState -> projectileIC -> projectileState
 //   -> movementIC (16 B) -> movementState (61 B)

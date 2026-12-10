@@ -106,7 +106,7 @@ inline void reportHits(const SimulatableBrawler& attacker,
         "registered while the attacker's wire currenSequenceId is not a row of "
         "m_hitReactions. The reaction table is indexed by sequence id and the "
         "constructor asserts it covers m_attackSequences, so this is either a hit "
-        "raised under the Hadouken sentinel (the radial sim early-returns on it and "
+        "raised under brawlerRadial::kOtherAttackStarted (the radial sim early-returns on it and "
         "must raise none) or a table that stopped matching the sequence list.");
     if (!isRealAttackSequence(sequenceId)
         || sequenceId >= staticData.m_hitReactions.size())

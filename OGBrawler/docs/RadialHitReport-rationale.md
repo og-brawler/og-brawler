@@ -43,7 +43,7 @@ after it, applies the reports and clears them (`BrawlerHitRoutingSystem-rational
 * **The two skips** of the old branch: a hit whose root body `HitTargets` does not find, and a hit on the attacker
   itself, report nothing. Routing keeps both skips too, with its own map.
 * **The row check.** The `OG_CHECK` on the sequence id is the old branch's, its message naming `reportHits`: a hit
-  under the projectile's sentinel, or a reaction table that stopped matching the sequences, is a defect, and the
+  under the other attack's marker (`brawlerRadial::kOtherAttackStarted`), or a reaction table that stopped matching the sequences, is a defect, and the
   attacker reports no hit. `RadialStaticData.h`'s count check names this function as the one that would fail.
 * **It reads and does not write a target**, and makes no adapter call: A12b's call journal is equal to A0's pin.
 * **Precedence.** Every melee row is `SameTickPrecedence::Normal`, so routing applies these events, in attacker
@@ -78,7 +78,7 @@ capsule, `SpatialQueryHit::rootBodyId`) and carries the swing tangent at the hit
 og-netcode-v2-field-defects task 27 it also carries `targetId`, the peer-stable `SimCharacterId`
 the detector resolved through its own map; routing does not read it and resolves the root id through
 `m_byRootBodyId` (§7). The reaction comes from `m_hitReactions[currenSequenceId]`, guarded by an
-`OG_CHECK` whose message is the rule: a hit under the Hadouken sentinel, or a table that stopped
+`OG_CHECK` whose message is the rule: a hit under `brawlerRadial::kOtherAttackStarted`, or a table that stopped
 matching the sequences, is a defect.
 
 **Per tick, never per swing** (guards G-04). Movement-sim task 83 found routing iterating the

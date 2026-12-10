@@ -70,11 +70,11 @@ void visualize(const Input<RendererFunctorType>& input,
         rendererFunctor.drawSphere(slot.bodyState.position, radius, 0, 0.f);
     }
 
-    // T30 — hit / block indicators, radial-style persistence. The sim keeps each entry
+    // T30 — hit / block indicators, drawn as timed spheres. The sim keeps each entry
     // in DerivedState for sd.indicatorPersistTicks ticks (pruning at the top of integrate),
     // and this viz redraws every frame while the entry lives. residualSeconds shrinks the
     // draw lifetime toward zero as the entry approaches its prune tick, giving a clean
-    // cutoff at the end of the persist window (matches the radial guard-hit feel).
+    // cutoff at the end of the persist window (the look: docs/VizDrawList-rationale.md §4).
     const uint32_t currentTick  = input.getCurrentTick();
     const float    dt           = input.getDeltaTime();
     const uint32_t persistTicks = input.getStaticData().indicatorPersistTicks;
@@ -84,8 +84,8 @@ void visualize(const Input<RendererFunctorType>& input,
     // Projectile body hits are shown target-side via the HitFlinch sphere
     // (DAttackTargetVisualizationTwo).
 
-    // Block → 0.15 m blue (colorId 2) sphere, the EXACT radial guard-hit call shape,
-    // but with a time-based residual lifetime (the projectile has no attack-sequence
+    // Block → 0.15 m blue (colorId 2) sphere (docs/VizDrawList-rationale.md §4),
+    // with a time-based residual lifetime (the projectile has no attack-sequence
     // boundary to clear against, so persistence is tick-stamp driven).
     for (const auto& block : derivedState.blocks)
     {

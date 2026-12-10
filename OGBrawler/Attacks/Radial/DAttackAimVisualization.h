@@ -256,7 +256,7 @@ void visualizeIndicator(const Input<RendererFunctorType, LoggingFunctorType>& in
 	State& state,
 	bool drawsAimArrow)
 {
-	// activeAttackSequence may carry a reserved sentinel (e.g. kHadoukenSequenceSentinel)
+	// activeAttackSequence may carry a reserved sentinel (e.g. brawlerRadial::kOtherAttackStarted)
 	// for the 1+ ticks between the machine writing it and the Attacking→Idle exit clearing
 	// it. The aim viz does not consume the sequence, but the bare index would still read
 	// ~4 billion entries out of bounds, so gate it behind isRealAttackSequence.

@@ -251,7 +251,7 @@ entries carry the same centre, so they get the same band answer and no lookup is
 height including the caps (the CapsuleGeometry convention; Jolt builds its cylinder from
 `halfHeight - radius`). The per-character overload takes it from the attacker's
 `m_movementStaticData` through `brawlerMovement::targetCapsuleOf` (since og-brawler-feature-separation task A6, which
-moved the struct to `MovementQueries.h`; this header spells it `brawlerMovement::TargetCapsule` since og-brawler-feature-separation task A24c removed the using-declaration A6 left in `brawlerHitDetection`): every brawler shares one StaticData, so the attacker's copy describes every
+moved the struct to `MovementQueries.h`; this header spells it `brawlerMovement::TargetCapsule` since og-brawler-feature-separation task A24c removed the using-declaration A9 put in this header's `brawlerHitDetection`; A6's own was in a header A10b deleted, `MovementQueries-rationale.md` §1): every brawler shares one StaticData, so the attacker's copy describes every
 target. The slice overload takes it as an argument, after the radial StaticData. The rigs that test
 other properties of the old point test (the `glm::abs` and signed-projection cases) pass a point capsule
 (radius 1e-6 m, `halfHeight` equal to it, so h = 0) and keep their margins.

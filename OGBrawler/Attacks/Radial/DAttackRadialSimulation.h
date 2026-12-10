@@ -14,6 +14,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attack/AttackId.h"
+#include "OGBrawler/Attacks/Radial/RadialAttackIds.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Guard/HoldGuard.h"
 #include "OGSimulation/SimulationDependencies.h"
@@ -311,8 +312,8 @@ void setInitialConditions(float deltaSeconds,
 	OG_CHECK(isRealAttackSequence(initialConditions.activeAttackSequence)
 		&& initialConditions.activeAttackSequence < staticData.getAttackSequences().size(),
 		"dAttackRadialSimulation::setInitialConditions - the InitialConditions sequence does not "
-		"index the sequence table. integrate's Hadouken-sentinel return must stay AHEAD of its "
-		"setInitialConditions branch, or the sentinel is used as an index. Was the Hadouken "
+		"index the sequence table. integrate's other-attack-started return must stay AHEAD of its "
+		"setInitialConditions branch, or brawlerRadial::kOtherAttackStarted is used as an index. Was the sentinel "
 		"comment in integrate (og-netcode-v2-field-defects task 19).");
 	state.attackTimer = 0.f;
 	state.currenSequenceId = initialConditions.activeAttackSequence;
@@ -452,9 +453,9 @@ void integrate(float deltaSeconds,
 	OGBLOG_G("[Radial.integrate] ic.activeSeq=%u state.curSeq=%u state.attackTimer=%.4f",
 		initialConditions.activeAttackSequence, state.currenSequenceId, state.attackTimer);
 
-	if (initialConditions.activeAttackSequence == kHadoukenSequenceSentinel)
+	if (initialConditions.activeAttackSequence == brawlerRadial::kOtherAttackStarted)
 	{
-		OGBLOG_G("[Verbose][Radial.branch] hadouken sentinel — weapon idle, projectile owns this attack");
+		OGBLOG_G("[Verbose][Radial.branch] other attack started — weapon idle, another attack owns this one");
 		state.currenSequenceId = InvalidAttackSequenceId;
 		return;
 	}

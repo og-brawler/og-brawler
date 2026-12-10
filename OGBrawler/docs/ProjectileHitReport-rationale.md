@@ -74,6 +74,11 @@ pre-hit state and stays a Stun (pinned by `HitRouting.ProjectileOnFlinchSameTick
 inputs are on the wire, so a resim reproduces the choice. See §6 for what that pass does to the
 melee hit's reaction.
 
+**The on-flinch speed.** The Knockback row's 17.89 m/s (`ProjectileStaticData.h`) is the user's re-tune of task 88's
+20 m/s, which was the melee knockback's speed; the radial's side swings (sequences 0 to 3) still knock back at 20 m/s
+(`RadialStaticData.h`). Until og-brawler-feature-separation task A24d the projectile's comment said "the melee
+knockback's"; A24d moved the comparison here, so the projectile's files state only their own value.
+
 Moved from `BrawlerHitRoutingSystem-rationale.md` §3.3 by A12b. Since A12b the choice runs in the report, in the
 projectile detection system's pass, still before any `integrate`, and the machine `State` it reads is the state the
 tick starts from (design m13, guards G-01): `DAttack.SameTickPrecedence.AShotOnATargetFlinchingAtTheStartOfTheTickTakesTheOnFlinchRow`
