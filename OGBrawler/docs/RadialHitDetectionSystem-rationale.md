@@ -25,14 +25,20 @@ task A10b (2026-12-09), which listed this system, deleted the old one and its do
 ## 1. The system: order, roles, adapters ∴D-01
 
 * **Firing order.** `SimulationSystemsExecutor` fires systems in template order.
-  `BrawlerComposition::Systems` lists this system FIRST, before `brawlerHitRouting::System`, whose branch 2
-  reads the `hitsThisTick` written here and whose branch 5 reads `guardBlockedThisTick`. Both
+  `BrawlerComposition::Systems` lists this system FIRST, before `brawlerHitRouting::System`, which applies the
+  reports this system's pass ends with (since og-brawler-feature-separation task A12b; until then routing's branch 2
+  read the `hitsThisTick` written here and its branch 5 `guardBlockedThisTick`). Both
   fire in `preIntegrate` since task 20, so the order holds in that pass.
   This system declares the order (`FiresBefore`, G-06), and og-simulation asserts it for every executor that
   lists the system (`SYSTEM ORDER:`; the header comment of `OGSimulation/SystemsExecutor.h`). §4 records the
   helper it replaced.
 * **Roles.** `AllRoles`, see G-01. Routing must fire on every role this system fires on: this system
   declares routing in `Requires` (G-07), and og-simulation checks the role (`SYSTEM REQUIRED:`).
+* **The report (og-brawler-feature-separation task A12b).** After the walk, `preIntegrate` builds one
+  `brawlerAttack::HitTargets` from the same sorted list and calls `brawlerRadial::reportHits` for every attacker in
+  id order, into the attacker's `brawlerAttack::ReportedHits` (`RadialHitReport-rationale.md` §1). Routing applies
+  and clears the reports (`BrawlerHitRoutingSystem-rationale.md` §3), which is the second reason this system declares
+  it in `Requires` (G-07). The report makes no adapter call.
 * **Adapters.** The brawler's executor is built with og-simulation's `systemsFromServices`:
   `BrawlerSessionGame::emplaceSystems` emplaces it from the session's body adapter and query adapter, and each
   listed system that can be built from those two is. The session passes `*m_physAdapter` and `*m_queryAdapter`,
@@ -161,9 +167,10 @@ whatever the step kind. ⚠ Task 20 Rework (1) made routing branches 3 and 4 mat
 task 17 removed that at the user's ruling, and no system in this pass uses tick arithmetic any more
 (`ProjectileHitDetectionSystem-rationale.md` §3).
 
-**Where the per-tick signals live.** Cleared and filled by the detector (`RadialHitDetection-guards.md` G-08), read by routing in
-the same pass, visible until the next pass. The radial still clears `hitsThisTick` and
-`guardBlockedThisTick` at the top of `integrate` (its G-04, G-05), after routing has read them.
+**Where the per-tick signals live.** Cleared and filled by the detector (`RadialHitDetection-guards.md` G-08), read by this system's report
+(`brawlerRadial::reportHits`, since og-brawler-feature-separation task A12b; by routing until then) in the same pass,
+visible until the next pass. The radial still clears `hitsThisTick` and
+`guardBlockedThisTick` at the top of `integrate` (its G-04, G-05), after the report has read them.
 
 **What it did not fix, and task 27 did.** A BODY hit on the anchor tick was re-detected on the
 replay only when the attacker's frontier ledger (then derived, not restored) did not hold the

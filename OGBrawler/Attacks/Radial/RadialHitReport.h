@@ -1,17 +1,14 @@
 #pragma once
 // SPDX-License-Identifier: BUSL-1.1
-
-#include <cstdint>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+// docs/RadialHitReport-rationale.md · docs/RadialHitReport-guards.md
 
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/SimulationFrame.h"
 #include "OGSimulation/SimTrig.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitEvent.h"
+#include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/Attacks/Radial/RadialStaticData.h"
@@ -71,84 +68,65 @@ inline glm::vec3 meleeDirectionWorld(const MeleeHitReactionSpec& spec,
     const bool authoredUsable =
         glm::dot(spec.authoredDirection, spec.authoredDirection) > 0.f;
     OG_CHECK(!authored || authoredUsable,
-        "brawlerHitRouting::System::meleeDirectionWorld - a row whose directionSource is "
-        "AuthoredInSwingFrame must author a NON-ZERO authoredDirection. Routing normalises "
+        "brawlerRadial::meleeDirectionWorld - a row whose directionSource is "
+        "AuthoredInSwingFrame must author a NON-ZERO authoredDirection. This function normalises "
         "it, so a zero vector is a NaN knockback direction; the row falls back to the "
         "swing tangent instead.");
     if (authored && authoredUsable)
         return glm::normalize(glm::mat3(attackerAimRotation(attacker)) * spec.authoredDirection);
     const glm::vec2 xy = simFrame::planar(swingTangent);
-    // ⛔G-08  docs/BrawlerHitRoutingSystem-guards.md
+    // ⛔G-01  docs/RadialHitReport-guards.md
     return glm::dot(xy, xy) > 0.f
         ? glm::normalize(swingTangent)
         : simFrame::compose(directionAwayFromAttacker(attacker, target), 0.f);
 }
 
-inline void routeMeleeHits(const std::vector<std::pair<unsigned int, SimulatableBrawler*>>& ordered,
-                           const std::unordered_map<uint32_t, SimulatableBrawler*>& byRootBodyId,
-                           const simulatableBrawler::StaticData& staticData,
-                           void (*resolveHitReaction)(const simulatableBrawler::StaticData&,
-                                                      const HitReactionSpec&,
-                                                      const glm::vec2&,
-                                                      const glm::vec3&,
-                                                      brawlerInboundHit::DerivedState&))
+inline void reportHits(const SimulatableBrawler& attacker,
+                       const brawlerAttack::HitTargets& targets,
+                       const simulatableBrawler::StaticData& staticData,
+                       brawlerAttack::ReportedHits& reported)
 {
-    for (const auto& [attackerId, attackerPtr] : ordered)
+    const auto& radialDerived =
+        attacker.getAllState().getDerivedState()
+            .get<dAttackRadialSimulation::DerivedState>();
+    if (radialDerived.getGuardBlockedThisTick())
     {
-        const auto& radialDerived =
-            attackerPtr->getAllState().getDerivedState()
-                .get<dAttackRadialSimulation::DerivedState>();
-        if (radialDerived.getHitsThisTick().empty())
-            continue;
-
-        const unsigned int sequenceId =
-            attackerPtr->getAllState().getState()
-                .get<dAttackRadialSimulation::State>().currenSequenceId;
-        OG_CHECK(isRealAttackSequence(sequenceId)
-              && sequenceId < staticData.m_hitReactions.size(),
-            "brawlerHitRouting::System::preIntegrate - a radial DAMAGING hit was "
-            "registered while the attacker's wire currenSequenceId is not a row of "
-            "m_hitReactions. The reaction table is indexed by sequence id and the "
-            "constructor asserts it covers m_attackSequences, so this is either a hit "
-            "raised under the Hadouken sentinel (the radial sim early-returns on it and "
-            "must raise none) or a table that stopped matching the sequence list.");
-        if (!isRealAttackSequence(sequenceId)
-            || sequenceId >= staticData.m_hitReactions.size())
-            continue;
-        const MeleeHitReactionSpec& spec = staticData.m_hitReactions[sequenceId];
-
-        // ⛔G-04  docs/BrawlerHitRoutingSystem-guards.md
-        for (const auto& hit : radialDerived.getHitsThisTick())
-        {
-            auto found = byRootBodyId.find(hit.hitRootBodyId.value);
-            if (found == byRootBodyId.end())
-                continue;
-            SimulatableBrawler* target = found->second;
-            if (target == attackerPtr)
-                continue;
-            // ⛔G-05  docs/BrawlerHitRoutingSystem-guards.md
-            resolveHitReaction(
-                staticData, spec.reaction,
-                normalisedXY(hit.swingTangent,
-                             directionAwayFromAttacker(*attackerPtr, *target)),
-                meleeDirectionWorld(spec, hit.swingTangent, *attackerPtr, *target),
-                target->editAllState().editDerivedState()
-                    .edit<brawlerInboundHit::DerivedState>());
-        }
+        // ⛔G-04  docs/RadialHitReport-guards.md
+        reported.attackerGuardBlocked = true;
     }
-}
+    if (radialDerived.getHitsThisTick().empty())
+        return;
 
-inline void flagGuardBlockedAttackers(const std::vector<std::pair<unsigned int, SimulatableBrawler*>>& ordered)
-{
-    for (const auto& [attackerId, attackerPtr] : ordered)
+    const unsigned int sequenceId =
+        attacker.getAllState().getState()
+            .get<dAttackRadialSimulation::State>().currenSequenceId;
+    OG_CHECK(isRealAttackSequence(sequenceId)
+          && sequenceId < staticData.m_hitReactions.size(),
+        "brawlerRadial::reportHits - a radial DAMAGING hit was "
+        "registered while the attacker's wire currenSequenceId is not a row of "
+        "m_hitReactions. The reaction table is indexed by sequence id and the "
+        "constructor asserts it covers m_attackSequences, so this is either a hit "
+        "raised under the Hadouken sentinel (the radial sim early-returns on it and "
+        "must raise none) or a table that stopped matching the sequence list.");
+    if (!isRealAttackSequence(sequenceId)
+        || sequenceId >= staticData.m_hitReactions.size())
+        return;
+    const MeleeHitReactionSpec& spec = staticData.m_hitReactions[sequenceId];
+
+    // ⛔G-02  docs/RadialHitReport-guards.md
+    for (const auto& hit : radialDerived.getHitsThisTick())
     {
-        if (attackerPtr->getAllState().getDerivedState()
-                .get<dAttackRadialSimulation::DerivedState>().getGuardBlockedThisTick())
-        {
-            // ⛔G-07  docs/BrawlerHitRoutingSystem-guards.md
-            attackerPtr->editAllState().editDerivedState()
-                .edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;
-        }
+        const SimulatableBrawler* target = targets.findByRootBody(hit.hitRootBodyId);
+        if (target == nullptr || target == &attacker)
+            continue;
+        // ⛔G-03  docs/RadialHitReport-guards.md
+        reported.events.push_back(brawlerAttack::HitEvent{
+            hit.hitRootBodyId,
+            spec.reaction,
+            normalisedXY(hit.swingTangent,
+                         directionAwayFromAttacker(attacker, *target)),
+            meleeDirectionWorld(spec, hit.swingTangent, attacker, *target),
+            sequenceId });
     }
 }
 

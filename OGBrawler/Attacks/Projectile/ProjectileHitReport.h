@@ -1,16 +1,14 @@
 #pragma once
 // SPDX-License-Identifier: BUSL-1.1
+// docs/ProjectileHitReport-rationale.md · docs/ProjectileHitReport-guards.md
 
 #include <cstddef>
-#include <cstdint>
-#include <unordered_map>
-#include <utility>
-#include <vector>
 
 #include "OGSimulation/SimulationFrame.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitEvent.h"
+#include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/Attack/HitDirection.h"
@@ -30,48 +28,37 @@ inline glm::vec3 projectileDirectionWorld(const glm::vec3& spawnDir)
         : simFrame::compose(glm::vec2(1.f, 0.f), 0.f);
 }
 
-inline void routeProjectileHits(const std::vector<std::pair<unsigned int, SimulatableBrawler*>>& ordered,
-                                const std::unordered_map<uint32_t, SimulatableBrawler*>& byRootBodyId,
-                                const simulatableBrawler::StaticData& staticData,
-                                void (*resolveHitReaction)(const simulatableBrawler::StaticData&,
-                                                           const HitReactionSpec&,
-                                                           const glm::vec2&,
-                                                           const glm::vec3&,
-                                                           brawlerInboundHit::DerivedState&))
+inline void reportHits(const SimulatableBrawler& attacker,
+                       const brawlerAttack::HitTargets& targets,
+                       const simulatableBrawler::StaticData& staticData,
+                       brawlerAttack::ReportedHits& reported)
 {
-    for (const auto& [attackerId, attackerPtr] : ordered)
+    const auto& projState =
+        attacker.getAllState().getState().get<brawlerProjectileSimulation::State>();
+    const auto& projDetected =
+        attacker.getAllState().getDerivedState()
+            .get<brawlerProjectileSimulation::DerivedState>().detectedThisTick;
+    for (std::size_t slotIndex = 0; slotIndex < projDetected.size(); ++slotIndex)
     {
-        const auto& projState =
-            attackerPtr->getAllState().getState().get<brawlerProjectileSimulation::State>();
-        const auto& projDetected =
-            attackerPtr->getAllState().getDerivedState()
-                .get<brawlerProjectileSimulation::DerivedState>().detectedThisTick;
-        for (std::size_t slotIndex = 0; slotIndex < projDetected.size(); ++slotIndex)
-        {
-            const auto& detected = projDetected[slotIndex];
-            if (detected.outcome != brawlerProjectileSimulation::SlotOutcome::Hit)
-                continue;
-            const auto& slot = projState.slots[slotIndex];
-            auto found = byRootBodyId.find(detected.struckRootBodyId.value);
-            if (found == byRootBodyId.end())
-                continue;
-            SimulatableBrawler* target = found->second;
-            if (target == attackerPtr)
-                continue;
-            // ⛔G-06  docs/BrawlerHitRoutingSystem-guards.md
-            const bool targetFlinching =
-                target->getAllState().getState()
-                    .get<dAttackMachineSimulation::State>().m_currentState
-                == DAttackState::HitFlinch;
-            resolveHitReaction(
-                staticData,
-                targetFlinching ? staticData.m_projectileHitOnFlinchReaction
-                                : staticData.m_projectileHitReaction,
-                normalisedXY(slot.spawnDir, glm::vec2(1.f, 0.f)),
-                projectileDirectionWorld(slot.spawnDir),
-                target->editAllState().editDerivedState()
-                    .edit<brawlerInboundHit::DerivedState>());
-        }
+        const auto& detected = projDetected[slotIndex];
+        if (detected.outcome != brawlerProjectileSimulation::SlotOutcome::Hit)
+            continue;
+        const auto& slot = projState.slots[slotIndex];
+        const SimulatableBrawler* target = targets.findByRootBody(detected.struckRootBodyId);
+        if (target == nullptr || target == &attacker)
+            continue;
+        // ⛔G-01  docs/ProjectileHitReport-guards.md
+        const bool targetFlinching =
+            target->getAllState().getState()
+                .get<dAttackMachineSimulation::State>().m_currentState
+            == DAttackState::HitFlinch;
+        reported.events.push_back(brawlerAttack::HitEvent{
+            detected.struckRootBodyId,
+            targetFlinching ? staticData.m_projectileHitOnFlinchReaction
+                            : staticData.m_projectileHitReaction,
+            normalisedXY(slot.spawnDir, glm::vec2(1.f, 0.f)),
+            projectileDirectionWorld(slot.spawnDir),
+            kAttackIds.first });
     }
 }
 

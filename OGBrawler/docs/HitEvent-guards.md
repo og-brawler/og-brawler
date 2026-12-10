@@ -31,13 +31,15 @@ events in this order and the last one applied wins. It is sensitive on purpose. 
 observed and awaiting a user ruling. A change to the rule is a user decision, made on the reaction rows' precedence or
 on this order, never as a side effect of tidying the comparison.
 
-**What breaks if the edit is made.** Once routing applies events through this function (task A12b): the precedence
+**What breaks if the edit is made.** Routing applies events through this function since task A12b: the precedence
 key dropped makes a swing whose attacker id is higher than the shooter's replace a same-tick projectile's `Overriding`
 reaction, so a target hit by both takes the swing's reaction instead of the projectile's; the attacker key reversed makes the lower
 attacker id's swing win; `std::sort` lets one shooter's two slots on one target swap, so the target can take the
 other slot's direction. Each changes a byte of the inbound-hit slice on a tick with two hits on one target, and through
 it the goldens. Today `HitEventOrderTest.cpp` fails: the precedence key removed fails
-`HitEventOrder.PrecedenceIsTheFirstKey` (seen, A12a).
+`HitEventOrder.PrecedenceIsTheFirstKey` (seen, A12a). Seen by A12b on the shipped rows: the call removed from routing
+(events applied as gathered) fails `DAttack.SameTickPrecedence.ASwingAndAShotOnOneTickTakeTheShot` and its
+swapped-order pin, and so do the projectile's two rows at `Normal`.
 
 **Score (§9.1):** substitution of the tagged token (`std::stable_sort`) and edits of the comparison, which is a lambda
 inside the tagged statement (clause B) → `yes`.

@@ -22,7 +22,9 @@ task A10b (2026-12-09), which listed this system, deleted the old one and its do
 
 * **Firing order.** `SimulationSystemsExecutor` fires systems in template order.
   `BrawlerComposition::Systems` lists this system after `brawlerRadial::HitDetectionSystem` and before
-  `brawlerHitRouting::System`, whose branches 3 and 4 read the `detectedThisTick` written here. Both
+  `brawlerHitRouting::System`, which applies the reports this system's pass ends with (since
+  og-brawler-feature-separation task A12b; until then routing's branches 3 and 4 read the `detectedThisTick` written
+  here). Both
   fire in `preIntegrate` since task 20, so the order holds in that pass.
   This system declares the order (`FiresBefore`, G-05), and og-simulation asserts it for every executor that
   lists the system (`SYSTEM ORDER:`; the header comment of `OGSimulation/SystemsExecutor.h`); A10b's arm 1
@@ -30,6 +32,11 @@ task A10b (2026-12-09), which listed this system, deleted the old one and its do
   an order (G-05).
 * **Roles.** `AllRoles`, see G-01. Routing must fire on every role this system fires on: this system
   declares routing in `Requires` (G-06), and og-simulation checks the role (`SYSTEM REQUIRED:`).
+* **The report (og-brawler-feature-separation task A12b).** After `detectProjectileHits`, `preIntegrate` builds one
+  `brawlerAttack::HitTargets` from the same sorted list and calls `brawlerProjectile::reportHits` for every shooter
+  in id order, into the shooter's `brawlerAttack::ReportedHits` (`ProjectileHitReport-rationale.md` §1). Routing
+  applies and clears the reports (`BrawlerHitRoutingSystem-rationale.md` §3), which is the second reason this system
+  declares it in `Requires` (G-06). The report makes no adapter call.
 * **Adapters.** The brawler's executor is built with og-simulation's `systemsFromServices`:
   `BrawlerSessionGame::emplaceSystems` emplaces it from the session's body adapter and query adapter, and each
   listed system that can be built from those two is. The session passes `*m_physAdapter` and `*m_queryAdapter`,
@@ -92,4 +99,4 @@ projectile), so their order decides nothing today; melee first keeps the existin
 * **Adapters.** The same two this system was constructed with (G-02). The pass reads the guard
   transform through the read-only body adapter and parents only the projectile's own query volumes.
 
-**Re-homed (og-brawler-feature-separation task A10b, 2026-12-09).** Until A10b this section was `BrawlerHitDetectionSystem-rationale.md` §8, an untagged section of the old system, which A10b deleted with its docs. It moved here verbatim, after an R0 check of every name against the tree. Its first paragraph is the record of task 17's design, one system with two passes: since A10b the two passes are two systems, `brawlerRadial::HitDetectionSystem` and this one, listed in that order in `BrawlerComposition::Systems`, and this system walks the shooters in its own `sortedById` order (G-03). Their order still decides nothing: the two passes write disjoint slices, and A10b measured the swap (`ProjectileHitDetectionSystem-guards.md`, the paragraph on the other attack's system). Where the section says `firesBefore` pins detection before routing, this system's declared `FiresBefore` does it now (G-05). Corrections: the heading's number (8 → 3), and the guard ids: G-14 is G-04 here, G-10 is G-02.
+**Re-homed (og-brawler-feature-separation task A10b, 2026-12-09).** Until A10b this section was `BrawlerHitDetectionSystem-rationale.md` §8, an untagged section of the old system, which A10b deleted with its docs. It moved here verbatim, after an R0 check of every name against the tree. Its first paragraph is the record of task 17's design, one system with two passes: since A10b the two passes are two systems, `brawlerRadial::HitDetectionSystem` and this one, listed in that order in `BrawlerComposition::Systems`, and this system walks the shooters in its own `sortedById` order (G-03). Their order still decides nothing: the two passes write disjoint slices, and A10b measured the swap (`ProjectileHitDetectionSystem-guards.md`, the paragraph on the other attack's system). Where the section says `firesBefore` pins detection before routing, this system's declared `FiresBefore` does it now (G-05). Corrections: the heading's number (8 → 3), and the guard ids: G-14 is G-04 here, G-10 is G-02. Since og-brawler-feature-separation task A12b this system's own report, `brawlerProjectile::reportHits`, reads `detectedThisTick` in the same pass, after `detectProjectileHits`, and routing applies what it reports.

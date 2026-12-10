@@ -35,3 +35,10 @@ The routing system keeps its own `m_byRootBodyId`, filled and drained by its two
 detection system keeps its target-id map. A12 leaves both. `HitTargets` answers routing's question (which character
 owns this root body) per pass instead of from a map. The two agree whenever the registered characters have distinct
 root bodies. When two share one, the map holds the one registered last and `HitTargets` the one with the lowest id.
+
+**Since og-brawler-feature-separation task A12b (2026-12-09).** The two weapons' report functions resolve each target
+with `HitTargets`; routing keeps its map (the design's n1, `BrawlerHitRoutingSystem-guards.md` G-10) and resolves
+each event's target again through it, so the two answers meet on every event. A12b's probe looked every routed event
+up both ways in every brawler and Std `[@og]` case: 1118 events, the same character every time, and no registration
+of the 2188 landed on a root body another character held. The roster stamps each character's bindings from its own
+movement capsule (`BrawlerRoster::stampCharacterBindings`), so a shipped scene has distinct root bodies.

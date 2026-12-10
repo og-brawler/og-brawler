@@ -49,7 +49,12 @@ lifecycle. That is why `integrate3` takes it as a plain by-reference parameter r
 | `wasProjectileBlockedThisTick` (T15) — **REMOVED by og-attackstatetransition-cleanup task 4** | was 4 (a slot this character owns, found `BlockedByGuard`; `integrate` ends it with `endReason` 4, which it still does) | was `integrate3` | was any state except `GuardFlinch` → `GuardFlinch` (`DAttackMachineSimulation-guards.md` G-04, now retired). The user ruled (2026-10-03) that a blocked projectile does not recoil its shooter. The machine was the field's only reader, so the field and its routing branch were deleted |
 | `wasGuardBlockedThisTick` (og-netcode-v2-field-defects task 9) | 5 (copied from the radial `DerivedState`'s `guardBlockedThisTick`, which the detector wrote: this character's swing was blocked by another's guard in the state the previous tick left) | `integrate3`, `Attacking` case only | `Attacking` → `GuardFlinch`. Replaces the radial `State`'s `hasHitGuard`, which rode the wire |
 | `reactionKind`, `knockbackSpeed`, `flinchDuration`, `hitDirectionXY` (movement-sim task 27) | 2 and 3, through `resolveHitReaction` (`BrawlerHitRoutingSystem-rationale.md` §4) | `integrate3` (kind, dwell); movement (speed). `hitDirectionXY`'s readers since og-ground-aligned-attacks task 37 are the golden trace's `hit.inboundDirection` field and the tests; the movement reads `hitDirectionWorld` | the whole reaction, resolved where both the attack table and `launchDecel` are in hand |
-| `hitDirectionWorld` (og-ground-aligned-attacks task 9) | 2 and 3, through `resolveHitReaction` (`BrawlerHitRoutingSystem-rationale.md` §4.4): the normalised 3-D swing tangent, an authored row's swing-frame direction rotated by the attacker's radial IC, or the shot's normalised `spawnDir`; zero for a Stun | the movement's hit-tick knockback write (`writesKnockbackVelocity`, og-ground-aligned-attacks task 9b; `BrawlerMovementSimulation-rationale.md` §26.1); until the flip, task 10, the shipped knob was off and nothing read it (task 14 retired the knob) | the attacker's knockback direction in 3-D, so a hit can leave the target's ground (design OQ6). Off the wire like the rest of the slice; the whole-slice reset clears it (`BrawlerHitRoutingSystem-guards.md` G-03) |
+| `hitDirectionWorld` (og-ground-aligned-attacks task 9) | 2 and 3, through `resolveHitReaction` (`RadialHitReport-rationale.md` §4.2, `ProjectileHitReport-rationale.md` §4): the normalised 3-D swing tangent, an authored row's swing-frame direction rotated by the attacker's radial IC, or the shot's normalised `spawnDir`; zero for a Stun | the movement's hit-tick knockback write (`writesKnockbackVelocity`, og-ground-aligned-attacks task 9b; `BrawlerMovementSimulation-rationale.md` §26.1); until the flip, task 10, the shipped knob was off and nothing read it (task 14 retired the knob) | the attacker's knockback direction in 3-D, so a hit can leave the target's ground (design OQ6). Off the wire like the rest of the slice; the whole-slice reset clears it (`BrawlerHitRoutingSystem-guards.md` G-03) |
+
+Since og-brawler-feature-separation task A12b routing sets every field from the hit events the attacks report, in its
+step 4 (`BrawlerHitRoutingSystem-rationale.md` §3): branch 2 is `brawlerRadial::reportHits`' hit loop, branch 3 is
+`brawlerProjectile::reportHits`, and branch 5's copy is the radial report's flag, which routing writes after
+applying the events. The values are the branches' (A12b's equivalence, the same section).
 
 The three bools are one-shot: routing's branch 1 resets the whole slice to its value-initialised
 state every pass (`BrawlerHitRoutingSystem-guards.md` G-03), and every default above means "no
@@ -59,7 +64,8 @@ signal". ⚠ Two bools since og-attackstatetransition-cleanup task 4.
 then `GuardFlinch` (`DAttackMachineSimulation-guards.md` G-04, a task-18 finding; moot since
 og-attackstatetransition-cleanup task 4 retired G-04, so the hit stands). When two hits reach
 one target in one pass, the reaction fields hold the one routed last
-(`BrawlerHitRoutingSystem-rationale.md` §6, observed and awaiting a ruling).
+(`BrawlerHitRoutingSystem-rationale.md` §6, observed and awaiting a ruling; since A12b the order is each reaction's
+same-tick precedence, then the attacker id).
 
 ---
 

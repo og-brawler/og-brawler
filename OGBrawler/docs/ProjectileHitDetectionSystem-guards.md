@@ -93,7 +93,7 @@ no outcome. It stays, because the next cross-attacker effect may not be built th
 ## G-04 — The projectile pass is handed the step's OWN tick
 
 **Tag site:** `ProjectileHitDetectionSystem.h`, on the `detectProjectileHits(step.getDeltaSeconds(), step.getTick(), ...)`
-call at the end of `preIntegrate`.
+call after the shooter walk in `preIntegrate`, before the report loop (since og-brawler-feature-separation task A12b).
 
 **The prohibition.** ⛔ Do not pass anything but `step.getTick()`: not `step.getTick() - 1`, not a
 tick adjusted by the step kind, not a "last integrated" tick kept anywhere. The pass tests each
@@ -118,18 +118,20 @@ position move; this is a weak pin.
 
 **The prohibition.** ⛔ Do not delete this declaration, do not drop `brawlerHitRouting::System` from it, and do not
 move routing to a `FiresAfter`. Routing's `preIntegrate` reads what this system's pass wrote in the SAME pass:
-`brawlerProjectile::routeProjectileHits` (routing branches 3 and 4) reads each shooter's
-`brawlerProjectileSimulation::DerivedState::detectedThisTick`. Both systems fire in `preIntegrate`, and
+since og-brawler-feature-separation task A12b the pass ends with `brawlerProjectile::reportHits`, which reports each
+shooter's `brawlerProjectileSimulation::DerivedState::detectedThisTick` (routing's branch 3 read it until A12b)
+into the shooter's `brawlerAttack::ReportedHits`, and routing applies and clears those reports. Both systems fire in `preIntegrate`, and
 `SimulationSystemsExecutor` fires its list left to right. This declaration is what makes og-simulation refuse a list
 that names routing first: the executor asserts every declared order, `SYSTEM ORDER:` (og-brawler-feature-separation
 task S3).
 
-**What breaks if the edit is made.** A list that fires routing first then compiles. Nothing but this pass resets
-`detectedThisTick` (`BrawlerProjectileHitDetection-guards.md` G-01), so routing reads the PREVIOUS pass's
-outcomes: every projectile reaction is routed one step after the step whose `integrate` ended the shot, which is
+**What breaks if the edit is made.** A list that fires routing first then compiles. Since A12b routing then applies and clears
+every report before this pass writes it, so it applies the PREVIOUS pass's reports, and a report outlives its pass
+(`BrawlerHitRoutingSystem-guards.md` G-09); until A12b nothing but this pass reset `detectedThisTick`
+(`BrawlerProjectileHitDetection-guards.md` G-01), and routing read the previous pass's outcomes. Either way: every projectile reaction is routed one step after the step whose `integrate` ended the shot, which is
 the "reaction lands in this step" ruling G-04 keeps, broken from the other side [derived; not run]. The refusal itself was seen: og-brawler-feature-separation task A10b's arm 1, routing listed between the two detection systems in a scratch `BrawlerComposition::Systems`, stops the build at og-simulation's `SYSTEM ORDER:` assert.
 
-**No order against the other attack's detection system, and that is measured (A10b).** This system declares no order against `brawlerRadial::HitDetectionSystem`, and the brawler's list fires the radial's system first only because it is written in that order. With the two swapped in a scratch `BrawlerComposition::Systems` (og-brawler-feature-separation task A10b, 2026-12-09), the flat and slope goldens, A0's four scenarios (core, radial, projectile, interaction), all 34 golden-trace cases, the Jolt fingerprint and the drift rig's hashes for both anchors were unchanged, so nothing either pass reads is written by the other. Only the call journal differed: the two passes' query calls, interleaved in the other order within a pass, with every call and its result the same. That is the order the journal records, not an outcome. A difference in that set would be an undeclared dependency between the two attacks and would need a ruling and a declared edge, never one declared by a feature on the other.
+**No order against the other attack's detection system, and that is measured (A10b).** This system declares no order against `brawlerRadial::HitDetectionSystem`, and the brawler's list fires the radial's system first only because it is written in that order. With the two swapped in a scratch `BrawlerComposition::Systems` (og-brawler-feature-separation task A10b, 2026-12-09), the flat and slope goldens, A0's four scenarios (core, radial, projectile, interaction), all 34 golden-trace cases, the Jolt fingerprint and the drift rig's hashes for both anchors were unchanged, so nothing either pass reads is written by the other. Only the call journal differed: the two passes' query calls, interleaved in the other order within a pass, with every call and its result the same. That is the order the journal records, not an outcome. A difference in that set would be an undeclared dependency between the two attacks and would need a ruling and a declared edge, never one declared by a feature on the other. Repeated by og-brawler-feature-separation task A12b (2026-12-09), with each system ending its pass in its report: the same set equal, and the call journal's entries the same multiset on every tick of all six journalled scenes, in another order on 5 flat, 4 slope and 43 interaction ticks.
 
 ---
 
@@ -138,15 +140,19 @@ the "reaction lands in this step" ruling G-04 keeps, broken from the other side 
 **Tag site:** `ProjectileHitDetectionSystem.h`, on `using Requires = SystemList<brawlerHitRouting::System>;`.
 
 **The prohibition.** ⛔ Do not delete this declaration or drop routing from it. This system writes only each
-shooter's own `detectedThisTick`; the shooter's `integrate` ends the shot from it, but only routing turns a
-struck character into a reaction on that character's inbound-hit slice. The declaration makes og-simulation refuse
+shooter's own `detectedThisTick` and, since og-brawler-feature-separation task A12b, its
+`brawlerAttack::ReportedHits`; the shooter's `integrate` ends the shot from the first, but only routing turns a
+struck character into a reaction on that character's inbound-hit slice. Routing is also the only reader of
+`ReportedHits` and the only code that clears it (A12b, the design's row 48; `BrawlerHitRoutingSystem-guards.md`
+G-09): without it the reports only grow. The declaration makes og-simulation refuse
 a list without routing (`SYSTEM REQUIRED:`; seen in og-brawler-feature-separation task A10b's arm 2), and refuse one where routing does not fire on every role this system
 fires on (og-simulation checks the role, og-brawler-feature-separation task S3). This system is `AllRoles` (G-01)
 and so is routing (`brawlerHitRouting::System::kRoleAffinity`). ⛔ Do not narrow routing's roles below this
 system's.
 
-**What breaks if the edit is made.** A list that leaves routing out compiles and runs: shots end on contact and
-nobody reacts to them [derived; not run]. Routing narrowed to `AuthorityOnly` drops every predicted projectile
+**What breaks if the edit is made.** A list that leaves routing out compiles and runs: shots end on contact,
+nobody reacts to them, and since A12b every shooter's reports grow by each pass's hits and are never cleared
+[derived; not run]. Routing narrowed to `AuthorityOnly` drops every predicted projectile
 reaction on clients: G-01's failure, one system later [derived; not run].
 
 ---

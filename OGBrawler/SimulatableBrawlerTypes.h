@@ -31,6 +31,7 @@
 // (no SerializableFields specialization), so including it here adds no bytes to the State
 // composite — see current_state.md §D1.
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitEvent.h"
 #include "OGBrawler/Attack/HitReaction.h"
 // [Task 35, re-pointed at movement-sim task 62] THE MOVEMENT SUB-SIM HEADER. Task 35 added this
 // include for `CharacterBindings`; since movement-sim task 11 it has been LOAD-BEARING for a
@@ -155,6 +156,8 @@ using DerivedState = SimulationDerivedComposite<
     // as a plain by-ref parameter and not as an ExternalDep — see D7, and follow-on F3.
     // [og-brawler-feature-separation A28] The sub-simulations' own slices are now listed in their
     // Dependencies (OwnedDerived); this one stays a parameter, as no listed sub-simulation owns it.
+    // [og-brawler-feature-separation A12b] No longer the ONE such element: the reported-hits slice
+    // at the end of this list is the second.
     // Off-wire (see D1) — no SerializableFields entry, and the alias above now enforces it.
     brawlerInboundHit::DerivedState,
     // [ringout task 2, 2026-09-13] `diedThisTick` — the single-tick death EDGE the
@@ -162,7 +165,14 @@ using DerivedState = SimulationDerivedComposite<
     // `integrate` clears it unconditionally at the top of every step, including every
     // REPLAYED step of a resim, so it can neither arrive on a correction nor survive a tick
     // it was not recomputed on. That is what makes it safe to score from.
-    brawlerRingout::DerivedState
+    brawlerRingout::DerivedState,
+    // [og-brawler-feature-separation A12b] Per-tick reported hits: the attacker's hit events of
+    // this tick and its guard-blocked flag. The second element that is NOT a sub-simulation's own
+    // scratch. Each attack's detection system appends its events in preIntegrate; in the SAME pass
+    // brawlerHitRouting::System::preIntegrate applies them and clears every slice, so it is empty
+    // outside that pass. No integrate reads it, so it is in no Dependencies. Off-wire (see D1),
+    // held by the alias above, as the inbound slice is.
+    brawlerAttack::ReportedHits
 >;
 
 class AllState

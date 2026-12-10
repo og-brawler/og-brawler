@@ -291,8 +291,9 @@ so the correction version went 13 → 14 (`CorrectionStateBufferCodec.h`).
 ## 7. The namespace: `brawlerProjectile` (og-brawler-feature-separation task A10a)
 
 Since og-brawler-feature-separation task A10a (2026-12-09) `ProjectileShooter`, `projectileShooterOf` and
-`detectProjectileHits` are in namespace `brawlerProjectile`, the projectile feature's: its machine hooks and routing's
-`brawlerProjectile::routeProjectileHits` are there too. Until A10a they were in `brawlerHitDetection`, the hit-detection
+`detectProjectileHits` are in namespace `brawlerProjectile`, the projectile feature's: its machine hooks and the report function
+`brawlerProjectile::reportHits` (routing's branch 3, its routing function until og-brawler-feature-separation task A12b)
+are there too. Until A10a they were in `brawlerHitDetection`, the hit-detection
 system's namespace, because the pass began (og-netcode-v2-field-defects task 17) as that system's second half. The
 system that calls it now is `brawlerProjectile::HitDetectionSystem` (`ProjectileHitDetectionSystem.h`), in the same
 namespace, so it calls the pass unqualified.

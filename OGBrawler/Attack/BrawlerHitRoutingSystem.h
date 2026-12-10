@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // docs/BrawlerHitRoutingSystem-rationale.md · docs/BrawlerHitRoutingSystem-guards.md
 
-#include <algorithm>
 #include <cstdint>
 #include <unordered_map>
 #include <utility>
@@ -13,7 +12,8 @@
 #include "OGSimulation/SimulationTimeContext.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGBrawler/SimulatableBrawler.h"
-#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitEvent.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/Movement/MovementQueries.h"
 #include "OGSimulation/OGAssert.h"
@@ -26,8 +26,6 @@
 #include "glm/common.hpp"
 #include "glm/gtc/matrix_transform.hpp"
 #include "OGSimulation/SimTrig.h"
-#include "OGBrawler/Attacks/Radial/RadialHitReport.h"
-#include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
 
 namespace brawlerHitRouting
 {
@@ -49,15 +47,8 @@ namespace brawlerHitRouting
                           StorageView<SimulatableBrawler> view,
                           const simulatableBrawler::StaticData& staticData)
         {
-            std::vector<std::pair<unsigned int, SimulatableBrawler*>> ordered;
-            view.forEachSimulatable<SimulatableBrawler>(
-                [&ordered](unsigned int id, SimulatableBrawler& brawler)
-                {
-                    ordered.emplace_back(id, &brawler);
-                });
             // ⛔G-02  docs/BrawlerHitRoutingSystem-guards.md
-            std::sort(ordered.begin(), ordered.end(),
-                [](const auto& a, const auto& b) { return a.first < b.first; });
+            const auto ordered = view.sortedById<SimulatableBrawler>();
 
             for (const auto& [id, brawlerPtr] : ordered)
             {
@@ -67,11 +58,45 @@ namespace brawlerHitRouting
                 slice = brawlerInboundHit::DerivedState{};
             }
 
-            brawlerRadial::routeMeleeHits(ordered, this->m_byRootBodyId, staticData, &System::resolveHitReaction);
+            std::vector<brawlerAttack::AttackerHitEvent> events;
+            for (const auto& [id, brawlerPtr] : ordered)
+            {
+                for (const brawlerAttack::HitEvent& event :
+                     brawlerPtr->getAllState().getDerivedState().get<brawlerAttack::ReportedHits>().events)
+                    events.push_back(brawlerAttack::AttackerHitEvent{ id, event });
+            }
+            brawlerAttack::orderForApplication(events);
 
-            brawlerProjectile::routeProjectileHits(ordered, this->m_byRootBodyId, staticData, &System::resolveHitReaction);
+            for (const auto& [attackerId, event] : events)
+            {
+                const auto found = this->m_byRootBodyId.find(event.targetRootBodyId.value);
+                if (found == this->m_byRootBodyId.end())
+                    continue;
+                SimulatableBrawler* target = found->second;
+                if (target == &view.get<SimulatableBrawler>(attackerId))
+                    continue;
+                resolveHitReaction(staticData, event.spec, event.directionXY, event.directionWorld,
+                    target->editAllState().editDerivedState().edit<brawlerInboundHit::DerivedState>());
+            }
 
-            brawlerRadial::flagGuardBlockedAttackers(ordered);
+            for (const auto& [id, brawlerPtr] : ordered)
+            {
+                if (brawlerPtr->getAllState().getDerivedState().get<brawlerAttack::ReportedHits>().attackerGuardBlocked)
+                {
+                    // ⛔G-11  docs/BrawlerHitRoutingSystem-guards.md
+                    brawlerPtr->editAllState().editDerivedState()
+                        .edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;
+                }
+            }
+
+            for (const auto& [id, brawlerPtr] : ordered)
+            {
+                auto& [reportedEvents, reportedGuardBlocked] =
+                    brawlerPtr->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>();
+                // ⛔G-09  docs/BrawlerHitRoutingSystem-guards.md
+                reportedEvents.clear();
+                reportedGuardBlocked = false;
+            }
         }
 
         void onCharacterRegistered(unsigned int id,
@@ -116,6 +141,7 @@ namespace brawlerHitRouting
             slice.flinchDuration = knockback ? dwell : spec.lockoutDuration;
         }
 
+        // ⛔G-10  docs/BrawlerHitRoutingSystem-guards.md
         std::unordered_map<uint32_t, SimulatableBrawler*> m_byRootBodyId;
     };
 } // namespace brawlerHitRouting

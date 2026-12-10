@@ -65,7 +65,8 @@ read-order argument above is unchanged: `preIntegrate(T+1)` also runs after ever
 3. **The guard-block write.** `collisionCheck` set the radial State's `hasHitGuard`, which rode the
    wire. The detector sets the radial DerivedState's per-tick `guardBlockedThisTick`.
    `brawlerHitRouting::System` copies it onto the attacker's inbound slice as
-   `wasGuardBlockedThisTick` (routing branch 5), and the machine's `Attacking` case reads that on
+   `wasGuardBlockedThisTick` (routing branch 5; since og-brawler-feature-separation task A12b `brawlerRadial::reportHits`
+   reports it and routing writes it), and the machine's `Attacking` case reads that on
    T+1. A derived signal is recomputed on every replayed tick, so it never needs restoring. The
    removal took 1 B out of the MIDDLE of the state composite, so
    `correctionStateBuffer::kWireFormatVersion` went 3 -> 4.
@@ -294,7 +295,7 @@ one hit re-fires on every remaining tick (the 13 m knockback of movement-sim tas
 What is still true, and where it went: the ledger push left this header, because the ledger is
 synced and its writer is the radial's `integrate` (radial G-07). "Drop the signal push" is G-11.
 "Route from the ledger" was the old G-17 (G-11 here) until task 29 moved it to routing's branch 2, where the edit is
-typed (`BrawlerHitRoutingSystem-guards.md` G-04). The dedup key is G-10 and the cap is G-09.
+typed (`BrawlerHitRoutingSystem-guards.md` G-04; `RadialHitReport-guards.md` G-02 since og-brawler-feature-separation task A12b). The dedup key is G-10 and the cap is G-09.
 
 The retirement record of that id, as `BrawlerHitDetectionSystem-guards.md` §R held it until og-brawler-feature-separation task A10b:
 

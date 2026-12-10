@@ -119,7 +119,9 @@ detector and do not delete it. It is a separate id because it is a separate stat
 covers the first statement of the run only (§9.1 clause B).
 
 **What breaks if the edit is made.** `brawlerHitRouting::System` branch 5 copies the flag onto the
-attacker's inbound slice as `wasGuardBlockedThisTick`, and `dAttackMachineSimulation::integrate3`
+attacker's inbound slice as `wasGuardBlockedThisTick` (since og-brawler-feature-separation task A12b in two steps:
+`brawlerRadial::reportHits` reports it and routing writes it, `RadialHitReport-guards.md` G-04 and
+`BrawlerHitRoutingSystem-guards.md` G-11), and `dAttackMachineSimulation::integrate3`
 recoils into `GuardFlinch` on the next tick. A stale `true` recoils the attacker again on every
 tick until something else clears it. Verified 2026-09-23 against `BrawlerHitRoutingSystem.h`
 branch 5. ⚠ Since task 20, branch 5 runs in `preIntegrate` of T+1 and the recoil is on T+1, the

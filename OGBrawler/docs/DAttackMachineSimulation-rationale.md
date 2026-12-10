@@ -495,7 +495,8 @@ arrives the same way:
 > the wire when hit detection moved into brawlerHitDetection::System.
 
 Verified: routing branch 5 copies the radial `DerivedState`'s `guardBlockedThisTick` onto the
-attacker's inbound slice as `wasGuardBlockedThisTick`. `hasHitGuard` exists nowhere in the tree.
+attacker's inbound slice as `wasGuardBlockedThisTick` (since og-brawler-feature-separation task A12b in two steps:
+`brawlerRadial::reportHits` reports the flag and routing writes it). `hasHitGuard` exists nowhere in the tree.
 
 ⚠ **Since og-attackstatetransition-cleanup task 4 (2026-10-04) there is one recoil, not two.** The
 user ruled (2026-10-03) that a blocked projectile does not recoil its shooter. Task 4 deleted the

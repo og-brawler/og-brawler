@@ -15,6 +15,9 @@
 #include "OGSimulation/OGAssert.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Radial/RadialHitDetection.h"
+#include "OGBrawler/Attacks/Radial/RadialHitReport.h"
+#include "OGBrawler/Attack/HitEvent.h"
+#include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/SimCharacterId.h"
 
@@ -62,6 +65,11 @@ public:
 		for (const auto& [id, attacker] : ordered)
 			brawlerHitDetection::detectRadialHits(step.getDeltaSeconds(), *attacker, staticData, *m_physics, *m_queryAdapter,
 				resolveTargetId);
+
+		const brawlerAttack::HitTargets targets(ordered);
+		for (const auto& [id, attacker] : ordered)
+			brawlerRadial::reportHits(*attacker, targets, staticData,
+				attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
 	}
 
 	void postIntegrate(const SimulationTimeStep& /*step*/,

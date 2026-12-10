@@ -3,11 +3,9 @@
 
 <!-- lint-external-ref: BrawlerHitRouter.h -- RETIRED by the OGSim system-API initiative (T10): the free-function routing pass this system replaced. It must NOT resolve -->
 <!-- lint-external-ref: routeInboundHitsAll -- RETIRED with BrawlerHitRouter.h. It must NOT resolve -->
-<!-- lint-external-ref: hasHitGuard -- RETIRED by og-netcode-v2-field-defects task 9: the radial State's wire flag branch 5 replaced. It must NOT resolve -->
 <!-- lint-external-ref: ASimulationManagerUImpl::m_byRootBodyId -- RETIRED by the OGSim system-API initiative (T8): the adapter-owned map this system's map replaced. It must NOT resolve -->
-<!-- lint-external-ref: wasProjectileBlockedThisTick -- RETIRED by og-attackstatetransition-cleanup task 4: the shooter-side flag branch 4 wrote; branch 4 went with it. It must NOT resolve -->
 
-The law, the five branches, the provenance and the history of the hit-routing system. The
+The law, the pass, the provenance and the history of the hit-routing system. The
 **prohibitions** are in `BrawlerHitRoutingSystem-guards.md`, and nothing here is a fence except §6,
 which is observed behaviour recorded at the user's request, not a rule.
 
@@ -21,20 +19,27 @@ disagree, the section wins.** §A is the shipped text, including the parts task 
 ⚠ **This file is not the source of truth for any VALUE.** Where it quotes a number, the code and the
 tests win.
 
-⚠ **Pending with the user.** `brawler-movement-simulation` has an open question about a melee and a
-projectile hit on one target in one pass (§6). Its answer would edit branches 2 and 3.
+**Re-homed by og-brawler-feature-separation task A12b (2026-12-09).** Task A11 moved the attacks' branches (2, 3 and
+5's reading) and their direction helpers into the two attack report headers; A12b made this system apply the hit
+events those headers report (§3), and moved the text that describes them to their rationales: §3.2 to §3.5, §4.2,
+§4.4, §9 and rows 5 to 10 of §8, with the archive runs that name an attack. The NaN note of §4.3 and the ground-plane
+pick of §9 went to `HitDirection-rationale.md`, beside `normalisedXY`. Each moved section names its source and its
+corrections there. Since A12b this file names no attack.
+
+⚠ **Pending with the user.** `brawler-movement-simulation` has an open question about two hits on one target in one
+pass (§6). Since A12b its answer is data: each reaction row's same-tick precedence, and the order of application.
 
 ---
 
 ## 1. What the system is
 
-`brawlerHitRouting::System` is the cross-character half of combat: it turns what
-`brawlerRadial::HitDetectionSystem` and `brawlerProjectile::HitDetectionSystem` detected (one hit detection system until og-brawler-feature-separation task A10b)
-into each character's inbound-hit slice
+`brawlerHitRouting::System` is the cross-character half of combat: it applies the hit events every attack's detection
+system reported in this pass (`brawlerAttack::ReportedHits`, since og-brawler-feature-separation task A12b; until then
+it read what the detectors wrote itself) onto each character's inbound-hit slice
 (`brawlerInboundHit::DerivedState`, on the off-wire `DerivedState` composite). The struck character's
 machine reads that slice to enter `HitFlinch`, its movement sub-simulation reads it for the
-knockback, and an attacker's machine reads it to recoil into `GuardFlinch` from a blocked swing or a
-blocked projectile. It began as a free function, `routeInboundHitsAll` in `BrawlerHitRouter.h`
+knockback, and an attacker's machine reads it to recoil into `GuardFlinch` from a blocked attack. It began as a free
+function, `routeInboundHitsAll` in `BrawlerHitRouter.h`
 (hit-resolution T16), which the engine adapter called with a map it owned. It became this system
 when the OGSim system API landed (og-brawler `361b274`), and the map moved into it (§7).
 
@@ -43,13 +48,14 @@ when the OGSim system API landed (og-brawler `361b274`), and the map moved into 
 authority and resim step functions alike (`SimulationManager.h`). The slice is produced and consumed
 inside T+1, so a resim replay of T+1 recomputes it from the restored end-of-T state. Until
 og-netcode-v2-field-defects task 20 it was a post-integrate pass of T consumed by T+1, which a replay
-starting at T+1 never re-ran (`RadialHitDetectionSystem-rationale.md` §3).
+starting at T+1 never re-ran. The detection systems fire before it in the same `preIntegrate` (§2), so the reports
+it applies are this pass's.
 
 **Shape.** It satisfies og-simulation's `SimulationSystem<T, StaticDataT>` concept with
 `StaticDataT = simulatableBrawler::StaticData`: a `RequiredSimulatables` list (the executor projects
 the storage down to it before each hook), a `kRoleAffinity`, and four hooks. `postIntegrate` is
 empty and exists because the concept requires all four. `kRoleAffinity` is `AllRoles` for the same
-reason as the detectors' (`RadialHitDetectionSystem-guards.md` G-01, `ProjectileHitDetectionSystem-guards.md` G-01): clients predict the reactions
+reason as each detection system's (each one's guards G-01): clients predict the reactions
 and a resim replay re-routes through this pass. It has no guard of its own because the header never
 carried one; an `AuthorityOnly` routing would silently route nothing on a client.
 
@@ -65,51 +71,73 @@ row 2).
 ## 2. Held by the compiler, so neither a comment nor a guard
 
 Each measured by compiling a probe TU against a shadow copy of the header, under the standalone flags
-and the `OGBrawlerTests` LLT flags.
+and the `OGBrawlerTests` LLT flags, unless the row says otherwise.
 
 | property | what holds it | the edit, and the error |
 |---|---|---|
 | the four hooks (the pristine "present to satisfy the four-hook `SimulationSystem` concept") | the `SimulationSystemsExecutor` specialization's requires-clause, instantiated by `BrawlerComposition::SystemsExec` and by every rig | delete `postIntegrate` → `C2027`, use of the undefined primary template |
-| detection fires BEFORE routing in the same `preIntegrate` (branches 2-5 read what the detectors wrote in this pass) | each detection system's `using FiresBefore = SystemList<brawlerHitRouting::System>;`, asserted by og-simulation's systems executor for every executor that lists it (`SYSTEM ORDER:`, the header comment of `OGSimulation/SystemsExecutor.h`; `RadialHitDetectionSystem-guards.md` G-06, `ProjectileHitDetectionSystem-guards.md` G-05) | routing listed before a detection system fails that assert; seen to fail by og-brawler-feature-separation task A10b's arm 1. Until A10b the check was a `static_assert` on og-brawler's own order helper and a trait case, seen to fail by task 9 (`RadialHitDetectionSystem-rationale.md` §4) |
+| detection fires BEFORE routing in the same `preIntegrate` (the pass applies what the detection systems reported in this pass) | each detection system's `using FiresBefore = SystemList<brawlerHitRouting::System>;`, asserted by og-simulation's systems executor for every executor that lists it (`SYSTEM ORDER:`, the header comment of `OGSimulation/SystemsExecutor.h`; each detection system's guards on that line) | routing listed before a detection system fails that assert; seen to fail by og-brawler-feature-separation task A10b's arm 1. Until A10b the check was a `static_assert` on og-brawler's own order helper and a trait case, seen to fail by task 9 |
 | the slice stays off the wire | `SimulationDerivedComposite`'s `requires (!(Serializable<Ts> \|\| ...))`; moving it onto the `State` composite fails at the correction gate's `isSimilarTo` | a `SerializableFields` specialization → `C7602`; the slice on `simulatableBrawler::State` → `C7500` (`BrawlerInboundHit-rationale.md` §3) |
-| branch 2 iterating the per-swing ledger in place of `hitsThisTick`, literally | the element types: a ledger entry is a `SimCharacterId` | `C2228`, left of `.hitRootBodyId` must have class type. A rewrite would compile, so guards G-04 stands |
+| the reported-hits slice stays off the wire (og-brawler-feature-separation task A12b) | the same requires-clause; `DAttack.SimulatableBrawler.DerivedStateIsOffWire` pins `Serializable<brawlerAttack::ReportedHits>` false | a `SerializableFields` specialization fails the clause, as the inbound slice's does [derived from the inbound slice's row; not run] |
+| a member added to `brawlerAttack::ReportedHits` is cleared with the rest (A12b) | the clear binds the slice as `auto& [reportedEvents, reportedGuardBlocked]` (guards G-09) | a third member → `C3448`, the number of identifiers must match; measured by A12b with a scratch member in `HitEvent.h`, `OGBrawlerTests` built, restored byte-identical |
 
 ⚠ The concept's other requirements (`RequiredSimulatables`, a valid `kRoleAffinity`) are held the same
-way; they were never comments here.
+way; they were never comments here. Until A12b a fifth row held branch 2's ledger substitution (`C2228`); it moved
+with branch 2's text.
 
 ---
 
-## 3. The pass: five branches, in this order
+## 3. The pass (og-brawler-feature-separation task A12b)
 
-`preIntegrate` collects the storage view into `ordered`, sorts it (§5, guards G-02), then runs five
-loops over it. **These are the branch numbers every other document cites** ("routing branch 5"):
+`preIntegrate` takes the storage view's characters once, in ascending id (`view.sortedById<SimulatableBrawler>()`,
+§5, guards G-02), and walks them four times, with one ordering step between:
 
-⚠ **Since og-attackstatetransition-cleanup task 4 (2026-10-04) there are four loops.** Branch 4 is
-retired: a blocked projectile no longer recoils its shooter (user ruling 2026-10-03), so nothing
-read the flag it wrote, and the loop and the field were deleted. Its number is kept and never
-reused, so "branch 5" still means the melee guard block (§3.4).
+| step | what it reads | what it writes | guard |
+|---|---|---|---|
+| 1. reset (branch 1) | nothing | every character's slice := `brawlerInboundHit::DerivedState{}` | G-03 |
+| 2. gather | every attacker's `ReportedHits::events`, attackers ascending | a local list of `brawlerAttack::AttackerHitEvent` | G-02 |
+| 3. order | the gathered events | their order, `brawlerAttack::orderForApplication` (§6) | `HitEvent-guards.md` G-01 |
+| 4. apply | each event's `targetRootBodyId`, resolved through `m_byRootBodyId` (§7); a self-hit is skipped | the target's slice, through `resolveHitReaction` (§4) | G-10 |
+| 5. flag (branch 5's write) | every attacker's `ReportedHits::attackerGuardBlocked` | the attacker's own `wasGuardBlockedThisTick` | G-11 |
+| 6. clear | — | every attacker's `ReportedHits`: no events, the flag false | G-09 |
 
-| branch | what it reads (written by the detector earlier in this pass) | what it writes | lookup | self-hit filter |
-|---|---|---|---|---|
-| 1 | nothing | every character's slice := `brawlerInboundHit::DerivedState{}` (guards G-03) | — | — |
-| 2 | each attacker's radial `DerivedState::hitsThisTick` (guards G-04) | the target's slice via `resolveHitReaction` | `m_byRootBodyId[hit.hitRootBodyId]` | yes |
-| 3 | each shooter's projectile `DerivedState::detectedThisTick`, outcome `SlotOutcome::Hit` | the target's slice via `resolveHitReaction` | `m_byRootBodyId[detected.struckRootBodyId]` | yes |
-| 4 | **retired by og-attackstatetransition-cleanup task 4**; was: the same, outcome `SlotOutcome::BlockedByGuard` | was: the shooter's own `wasProjectileBlockedThisTick` | — | — |
-| 5 | each attacker's radial `DerivedState::guardBlockedThisTick` | the attacker's own `wasGuardBlockedThisTick` (guards G-07) | none (self) | no |
+**The reports.** Each attack's detection system ends its `preIntegrate` with that attack's report function, which
+turns what it detected into `brawlerAttack::HitEvent`s (the target's root body, the reaction row, both directions,
+the attack id) and the attacker's guard-block flag, in the attacker's `ReportedHits` (`HitEvent-rationale.md` §1).
+The detection systems fire before routing in the same pass (§2), and routing is the only reader of the reports and the
+only code that clears them (G-09; each detection system's `Requires` entry says so). This header includes no attack
+header and calls no attack function.
 
-**The self-hit filter** on branches 2 and 3 compares the resolved `SimulatableBrawler*` with the
-attacker's (the pristine "D5 … pointer identity, not rootBodyId"). ⚠ R0: comparing root body ids
+**The branch numbers.** Until A12b the pass ran five numbered loops, and other documents still cite them ("routing
+branch 5"). Branch 1 is step 1. Branch 2 (the swing hits), branch 3 (the shot hits) and branch 5's reading of the
+detector are the attack report functions since A11 and A12b, and their rationales keep the numbers. Branch 5's write
+onto the attacker's slice is step 5. Branch 4 was retired by og-attackstatetransition-cleanup task 4: a blocked shot
+no longer recoils its shooter (user ruling 2026-10-03), so nothing read the flag it wrote. Its number is never reused.
+
+**The same outcome as the branches (A12b).** With every swing row `Normal` and both shot rows `Overriding`, the
+order of application is: every swing event, attackers ascending, each attacker's in its detector's order; then every
+shot event, shooters ascending, each in slot order. That is the order branches 2 and 3 applied them in. The events
+carry what the branches computed, from the same inputs, because nothing between detection and routing writes a
+position or a machine `State`. Both skips stay, in the reports and here. A12b measured every golden, A0's four
+scenarios, the byte oracle, the call journal and the Jolt fingerprint equal.
+
+**The self-hit filter** compares the resolved `SimulatableBrawler*` with the attacker's (the pristine "D5 …
+pointer identity, not rootBodyId"). The reports apply the same filter through `HitTargets`, so a self-hit is never
+reported; this one stays for the line-for-line equivalence (G-10). ⚠ R0: comparing root body ids
 instead would be equivalent today. The map holds one key per character, its capsule id, so the
-resolved pointer is the attacker's exactly when the hit's root id is the attacker's capsule id.
+resolved pointer is the attacker's exactly when the event's root id is the attacker's capsule id.
 
-**What each branch's consumer does** (`BrawlerInboundHit-rationale.md` §2 for the full table): the
-machine enters `HitFlinch` from any state on `wasHitThisTick`, `GuardFlinch` from any state but
-`GuardFlinch` on `wasProjectileBlockedThisTick`, and `GuardFlinch` from `Attacking` only on
+**Step 5 after step 4.** `resolveHitReaction` (§4.1) writes `wasHitThisTick`, the reaction kind, the speed, both
+directions and the dwell, never `wasGuardBlockedThisTick`, so the flag's place among the events is not observable.
+It stays after them, where branch 5 ran after branches 2 and 3 (G-11).
+
+**What each consumer does** (`BrawlerInboundHit-rationale.md` §2 for the full table): the
+machine enters `HitFlinch` from any state on `wasHitThisTick`, and `GuardFlinch` from `Attacking` only on
 `wasGuardBlockedThisTick`. The movement sub-simulation launches a committed hit tick with
 `hitDirectionWorld * knockbackSpeed` (until og-ground-aligned-attacks task 37 the Legacy law used
-`hitDirectionXY * knockbackSpeed`). ⚠ The projectile-block transition is gone since
-og-attackstatetransition-cleanup task 4. Branches 2 and 3 also write the 3-D `hitDirectionWorld`
-(og-ground-aligned-attacks task 9, §4.4). The movement's hit-tick write reads it
+`hitDirectionXY * knockbackSpeed`). ⚠ The shooter's block-recoil transition is gone since
+og-attackstatetransition-cleanup task 4. Every event carries the 3-D `hitDirectionWorld`
+(og-ground-aligned-attacks task 9). The movement's hit-tick write reads it
 (og-ground-aligned-attacks task 9b, `BrawlerMovementSimulation-rationale.md` §26.1). Until the flip,
 task 10, the shipped build had the knob off and nothing read it; task 14 retired the knob.
 
@@ -122,84 +150,11 @@ next field added. ⚠ R0: the pristine says "beside the two bools"; there have b
 og-netcode-v2-field-defects task 9 added `wasGuardBlockedThisTick`, and two again since
 og-attackstatetransition-cleanup task 4 removed the projectile-block flag.
 
-### 3.2 Branch 2 — radial hits (T3, movement-sim tasks 83 and 86)
-
-Each entry of an attacker's `hitsThisTick` names the struck character by its root body id (the
-capsule, `SpatialQueryHit::rootBodyId`) and carries the swing tangent at the hit. Since
-og-netcode-v2-field-defects task 27 it also carries `targetId`, the peer-stable `SimCharacterId`
-the detector resolved through its own map; routing does not read it and resolves the root id through
-`m_byRootBodyId` (§7). The reaction comes from `m_hitReactions[currenSequenceId]`, guarded by an
-`OG_CHECK` whose message is the rule: a hit under the Hadouken sentinel, or a table that stopped
-matching the sequences, is a defect.
-
-**Per tick, never per swing** (guards G-04). Movement-sim task 83 found routing iterating the
-per-swing ledger. One hit then re-fired on every remaining tick of the swing: the velocity was
-re-assigned at full launch speed for the ~0.4 s left (8.0 m), then decayed (5.17 m), 13.2 m against
-an authored 5 m. The lockout restarted every tick, the stun re-entered every tick, and the direction
-was re-resolved from positions that had moved, so the throw curved. Both containers still exist and
-both are still needed. Branch 3 has had the same shape since og-netcode-v2-field-defects task 17: a
-per-pass outcome the detector resets, never the slot's persistent `endReason`. (The 8.0 / 5.17 m
-figures are task 83's; they were not re-measured here. 5.17 m is the explicit per-tick decay from
-20 m/s at 40 m/s² and 60 Hz.)
-
-⚠ R0: the pristine says each hit "fires exactly once". It fires once per DETECTION. Since task 27 a
-mid-swing attacker that a resim does not integrate (NoSlot) re-detects its target on each skipped
-pass, and each of those detections is routed (accepted by the user 2026-09-26,
-`DAttackRadialSimulation-rationale.md` §4.4).
-
-### 3.3 Branch 3 — projectile hits (T3, movement-sim task 88)
-
-A slot the detector found `Hit` in this pass routes a hit to the struck character. It is one-shot
-because the detector resets `detectedThisTick` at the top of every pass
-(`BrawlerProjectileHitDetection-guards.md` G-01) and the shooter's own `integrate` ends the slot in
-the same step. ⚠ R0: "once" needs the shooter to be integrated. A NoSlot shooter on a resim replay is
-detected and routed again on each skipped pass, the accepted residual of
-`BrawlerProjectileHitDetection-rationale.md` §4. Until task 17 the branch matched the wire slot's
-`endTick` (and `endReason` 2) against the tick integrated last.
-
-**Stun, or launch a target already flinching** (movement-sim task 88; guards G-06). The spec is
-`m_projectileHitReaction` (a Stun), or `m_projectileHitOnFlinchReaction` (a Knockback) when the target
-is in `HitFlinch`, whatever its reaction kind (user ruling 2026-09-21); the machine's cross-kind
-rules do the rest. The direction is the shot's `spawnDir` projected to the ground plane, falling back to forward (`(1, 0)`); a Stun
-discards it. The 3-D `hitDirectionWorld` is the normalised `spawnDir` (§4.4); a projectile row has no direction
-source (design OQ15; since og-brawler-feature-separation task A12a, OQ6, the source is a member of the melee row only). The target's machine state is read in THIS pass, before any `integrate`, so a melee hit
-routed in the same pass has not reached the target's machine yet and a same-pass projectile sees the
-pre-hit state and stays a Stun (pinned by `HitRouting.ProjectileOnFlinchSameTickStaysAStun`). Both
-inputs are on the wire, so a resim reproduces the choice. See §6 for what that pass does to the
-melee hit's reaction.
-
-### 3.4 Branch 4 — projectile guard-blocks (T15)
-
-A slot the detector found `BlockedByGuard` routes a recoil to its own shooter: the slot's owner is
-the character being iterated, so there is no lookup and no self-hit filter (self is the target). The
-machine turns it into `GuardFlinch` from any state but `GuardFlinch`, because a projectile can be
-blocked long after its shooter's Hadouken commitment has ended (`DAttackMachineSimulation-guards.md`
-G-04). The pristine's "T14's blockedByGuard" is `endReason` 4, which `integrate` still writes from
-the outcome.
-
-⚠ **Retired by og-attackstatetransition-cleanup task 4 (2026-10-04).** The user ruled (2026-10-03)
-that a blocked projectile does not recoil its shooter; the punish window comes from the shooter's
-longer Hadouken commitment instead (`DAttackMachineSimulation-rationale.md` §15). The machine was
-the flag's only reader, so the loop, the flag and machine guard G-04 were deleted together. The
-detector still reports `BlockedByGuard`, and the projectile integrate still ends the slot with
-`endReason` 4 and places the block indicator. Pinned by `HitRouting.ProjectileOutcomeIsRoutedWhateverTheStepKind`
-(a block leaves its shooter's slice untouched on every step kind) and
-`DAttack.AttackTransitions.ProjectileBlockDoesNotFlinchShooter`.
-
-### 3.5 Branch 5 — melee guard-blocks (og-netcode-v2-field-defects task 9)
-
-An attacker whose swing the detector found blocked by a guard (the radial `DerivedState`'s
-`guardBlockedThisTick`) gets a recoil routed to itself, exactly as branch 4 did for a projectile
-until og-attackstatetransition-cleanup task 4.
-The flag is derived and recomputed on every replayed tick, including the first one after a restore,
-since task 20 put this pass inside the consuming tick. It replaces the radial `State`'s
-`hasHitGuard`, which rode the wire. It must be copied here rather than written by the detector:
-guards G-07. ⚠ R0: the pristine says blocked "in the produced tick". There is no produced-tick
-notion since task 17; the detector reads the state `integrate(T)` left.
+**§3.2 to §3.5** (branches 2 to 5) moved with A12b to the attack report rationales; step 5 above is branch 5's write.
 
 ---
 
-## 4. The reaction: direction and dwell
+## 4. The reaction
 
 ### 4.1 `resolveHitReaction`
 
@@ -214,83 +169,9 @@ dwell and its `OG_CHECK` are `brawlerMovement::knockbackDwell` (`MovementQueries
 `resolveHitReaction` calls it as its first statement for every reaction, so the check still runs for a Stun, and only a
 Knockback writes the value.
 
-### 4.2 Branch 2's direction: the swing tangent, falling back to away-from-attacker (movement-sim task 83)
-
-The direction is the swing tangent: the way the weapon was travelling through the hit, the user's
-"orthogonal to the weapon at the moment of the hit". The detector computes it where the projection
-onto the swing plane and the authored angular velocity are already in hand, and routing does not
-re-derive it. Movement-sim task 27's away-from-attacker rule (target minus attacker position, in the
-ground plane, falling back to the attacker's initial aim) is the fallback when the tangent's ground-plane projection is
-degenerate (guards G-05). Both arguments are always evaluated; that buys a rule that cannot be
-reached with a half-initialised fallback.
-
-⚠ R0 (task 29):
-* the pristine says the fallback costs "two wire reads". It reads three `State` values: both
-  characters' movement `bodyState.position` and the attacker's radial `InitialConditions` (for the
-  aim fallback).
-* the pristine says the fallback "is still load-bearing" because a horizontal-axis swing has a
-  vertical tangent. That mechanism is real but no shipped Knockback row reaches it: rows 0-3 rotate
-  about local Z, the aim rotation axis is ±Z (`dAttackMachineSimulation::setRadialSimulationInitialConditions`;
-  in the frame's terms both are vertical: the rows turn about `simFrame::kTurnAxis` and the aim axis is
-  ± it, `aimFallbackAxis` `(0, -1, 0)` inside the near-pole band, §9),
-  so their tangent is a horizontal unit vector (the detector normalises the centre's in-plane direction, and
-  skips a centre that has none: `RadialHitDetection-guards.md` G-13; until og-ground-aligned-attacks task 20
-  the annulus gate kept that radius above the 0.9 m inner radius). Row 4, the only local-Y sequence, is a Stun, and its direction is discarded.
-  The fallback is reached today only by a planted vertical tangent
-  (`HitRouting.KnockbackDirectionIsTheSwingTangentWithFallback`, section 3, whose own comment says
-  the geometry is not reachable through the shipped table) or a NaN tangent (§4.3). A re-tune of row 4
-  to a Knockback makes it load-bearing at once, so the guard stays.
-
-### 4.3 `normalisedXY` and a NaN (moved from the hit detection guards' G-06, task 29)
-
-The detector's G-06 carried this note about this header's code. Task 29 moved it here, verbatim:
-
-> ⚠ **R0, 2026-09-23, read from `BrawlerHitRoutingSystem.h`.** Routing would survive a NaN TODAY,
-> by accident: `normalisedXY` returns its fallback unless `lengthSq > 0.f`, and that comparison is
-> false for a NaN. The equivalent rewrite `lengthSq <= 0.f ? fallback : ...` would not fall back,
-> and the NaN would reach the target's knockback velocity. The fence is what keeps routing's
-> comparison direction from mattering.
-
-Re-verified by task 29 against the header. `attackerAimXY` ends in the same `normalisedXY`, so a NaN
-aim angle there falls back to the chart's forward, `(1, 0)` (`simFrame::kForward`, −Z in the shipped frame), the same way.
-
-### 4.4 The 3-D direction `hitDirectionWorld` and the authored row source (og-ground-aligned-attacks task 9)
-
-The og-ground-aligned-attacks design, §3.6 (user rulings OQ6 and OQ15, 2026-10-28):
-a knockback goes along the ATTACKER's swing tangent in 3-D, so a hit across a crease can launch the
-target. Routing resolves that direction beside `hitDirectionXY`; since task 9b the movement reads it
-(`BrawlerMovementSimulation-rationale.md` §26.1). Until the flip, task 10, the shipped build had the
-knob off and nothing read it, so task 9 was bit-identical by construction (both goldens exact); task 14
-retired the knob.
-
-| source | `hitDirectionWorld` |
-|---|---|
-| melee, `HitDirectionSource::SwingTangent` (every shipped row) | `glm::normalize(hit.swingTangent)`; when the tangent's ground-plane projection is zero, `simFrame::compose(<the away-from-attacker fallback>, 0.f)` (guards G-08) |
-| melee, `HitDirectionSource::AuthoredInSwingFrame` | `glm::normalize(glm::mat3(attackerAimRotation(attacker)) * spec.authoredDirection)` |
-| projectile (either row) | `glm::normalize(slot.spawnDir)`; a zero `spawnDir` gives `simFrame::compose(glm::vec2(1.f, 0.f), 0.f)`, the 3-D form of the XY fallback |
-
-* **The authored direction is in swing-frame coordinates**: `simFrame::kForward` is the attacker's aim
-  and `simFrame::kUp` its ground normal, because `attackerAimRotation` is the rotation the radial IC
-  stores (off flat ground, the machine's tilt times its local turn: og-ground-aligned-attacks task 5,
-  switched on by task 10's flip). It shares
-  the empty-axis fallback `attackerAimXY` uses (§9), so a value-initialised IC gives the identity, not
-  a NaN. A zero `authoredDirection` on an authored row fails an `OG_CHECK` whose message is the rule and
-  falls back to the tangent. It is the overhead's "possibility to launch" seam (OQ6): the overhead row
-  stays `{ HitReactionKind::Stun, 0.f, 0.72f }`, a Stun writes a zero direction, and no shipped row uses
-  the authored source (`GroundAlignedHitRouting.ShippedRowsKeepTheSwingTangentSource`).
-* **`hitDirectionXY` is computed exactly as before**: the two `resolveHitReaction` calls keep their
-  `normalisedXY(…)` arguments verbatim, and the extraction of `attackerAimRotation` out of `attackerAimXY`
-  keeps its operations. Measured by task 9: eleven routed hits (tangent, vertical tangent, every aim
-  fallback, Stuns, projectiles incl. a vertical and a zero `spawnDir`) printed `hitDirectionXY`, speed and
-  dwell bits before and after the change, identical; `GroundAlignedHitRouting.DirectionXYIsTodaysOnEveryFallbackPath`
-  compares them with a copy of the pre-task-9 formula.
-* **The melee row's two direction members have defaults**, so a row that authors only its core reaction keeps
-  the tangent. Task 9 appended them to the core reaction row; og-brawler-feature-separation task A12a (OQ6) moved them
-  to the radial's melee row, which holds the core row. They live in StaticData and are never serialized.
-* **Pinned** by `GroundAlignedHitRoutingTest.cpp`: the authored `{ { Knockback, 20, 0 }, AuthoredInSwingFrame,
-  normalize(kForward + kUp) }` row on a 30° attacker writes `R_ic · dir`, 45° forward-up in the attacker's
-  ground frame, within 1e-6. Measured by poison (task 9, `directionSource` ignored): that case goes RED with
-  12 failed assertions, `|world - R_ic dir| = 0.965926` at heading 0.
+Since A12b its inputs are an event's `spec`, `directionXY` and `directionWorld`, which a report computed; the dwell
+and the slice write are unchanged. §4.2 to §4.4 (the swing's direction, the NaN note and the 3-D direction) moved with
+A12b: the directions are the reports', and the NaN note is `normalisedXY`'s (`HitDirection-rationale.md` §3).
 
 ---
 
@@ -298,8 +179,10 @@ retired the knob.
 
 `StorageView` walks unordered-map order, unspecified and machine-varying (the `SimulationSystemsExecutor`
 library contract: a system whose per-character effects do not commute must impose its own order). The
-pass sorts `ordered` by the storage key (the pristine's "D4"; guards G-02), and that sort, not the
-hash-map iteration, is the per-tick order the outcome depends on (§6).
+pass walks `view.sortedById<SimulatableBrawler>()`, ascending storage key (until og-brawler-feature-separation task
+A12b its own sort of `ordered` by the same key, the pristine's "D4"; guards G-02). Until A12b that walk was the order
+the outcome depended on; since A12b the order of application is `orderForApplication`'s (§6), whose keys include the
+attacker id, and the walk orders only the gather.
 
 ⚠ R0: the pristine says the sort makes the outcome "byte-identical across machines". That became true
 only with og-netcode-v2-field-defects task 25 (2026-09-26), when the storage key became the
@@ -308,22 +191,28 @@ two peers could sort the same two characters in opposite orders.
 
 ---
 
-## 6. Observed: the last writer wins (awaiting a user ruling)
+## 6. Observed: the last event applied wins (awaiting a user ruling)
 
 **This section records behaviour. It is not a guard, and it forbids nothing.** The user has not ruled
-on it; `brawler-movement-simulation` holds the open question.
+on the rule itself; `brawler-movement-simulation` holds the open question. The og-brawler-feature-separation design
+(its question Q22) ruled only its form: a named precedence on the reaction row, with two levels.
 
-`resolveHitReaction` assigns the whole reaction, so when more than one hit reaches the same target in
-one pass, the slice holds the one routed last:
-* **melee then projectile.** Branch 3 runs after branch 2 for every character, so a projectile hit
-  overwrites a same-pass melee hit's reaction: a knockback becomes the projectile's Stun (0.65 s),
-  because the projectile reads the pre-hit machine state (§3.3). Measured and pinned as observed in
-  `HitRouting.ProjectileOnFlinchSameTickStaysAStun`, section 2 (kind Stun, speed 0, dwell 0.65).
-* **two melee attackers.** Within branch 2 the attacker with the higher id is routed last.
-* **two projectiles.** Within branch 3, the higher shooter id, then the higher slot index.
+`resolveHitReaction` assigns the whole reaction, so when more than one event reaches the same target in
+one pass, the slice holds the one applied last. Since og-brawler-feature-separation task A12b the order is
+`brawlerAttack::orderForApplication`'s (`HitEvent-rationale.md` §3): ascending same-tick precedence, then attacker id,
+then attack id, stable. So:
+* an `Overriding` event replaces every `Normal` one on the same target;
+* among events of one precedence, the higher attacker id's is applied last;
+* one attacker's events of one precedence and one attack keep the order its report gave them.
+
+The shipped rows make that the outcome the branches had (§3), and each attack report's rationale has its measured
+cases. `SameTickPrecedenceTest.cpp` pins the rule across the attacks: a shot and a swing on one tick take the shot;
+two swings take the higher attacker id; a shot on a target flinching at the start of the tick takes the on-flinch
+row; either order of the detection systems gives the same reactions; every report is empty after the pass.
 
 `wasHitThisTick` is set either way, so the target flinches once; only which reaction it gets is
-decided by order.
+decided by order. Until A12b the order was the branches': every swing hit (branch 2) before every shot (branch 3),
+each in attacker id order.
 
 ---
 
@@ -332,12 +221,12 @@ decided by order.
 `m_byRootBodyId` maps a character's capsule `BodyId` value (`CharacterBindings::capsuleBodyId`) to
 the storage-stable pointer of its `SimulatableBrawler`. The capsule id is what the query adapter
 reports as `SpatialQueryHit::rootBodyId` for a hit on any of the character's shapes (hurtbox or
-guard), so it is what `hitsThisTick[].hitRootBodyId` and `detectedThisTick[].struckRootBodyId`
-carry. The pointer is stable because the storage holds each simulatable in a `unique_ptr`. The map is
+guard), so it is what each event's `targetRootBodyId` carries (a report copies it from its detector's output). The
+pointer is stable because the storage holds each simulatable in a `unique_ptr`. The map is
 per-process and never on the wire: a `BodyId` is an engine handle, which is why it can be
 system-owned (the OGSim system-API design's §3.9 and its parent initiative's D8: non-rollback-affecting,
-per-machine). It moved here from `ASimulationManagerUImpl::m_byRootBodyId`. The detector keeps a
-map with the same key and a `SimCharacterId` value (`RadialHitDetectionSystem-guards.md` G-05).
+per-machine). It moved here from `ASimulationManagerUImpl::m_byRootBodyId`. One detection system keeps a
+map with the same key and a `SimCharacterId` value (its guards G-05).
 
 * **`onCharacterRegistered`** fires after the character is inserted into storage (`tryRegister`, the session's since
   og-ue-simulationcomponentandmanagersplit task 28, `UESimulationSession-guards.md` G-25; the manager's G-69 before), so the
@@ -347,6 +236,16 @@ map with the same key and a `SimCharacterId` value (`RadialHitDetectionSystem-gu
   recomputed key, so no stale entry survives however the key was derived. ⚠ R0: the capsule id does
   not change over a registered lifetime, so a keyed erase would be equivalent today; the pointer walk
   is the defensive choice, not a fix.
+
+**The map and `HitTargets` (og-brawler-feature-separation task A12b, the design's n1; guards G-10).** The reports find
+each target with `brawlerAttack::HitTargets`, built per pass from the sorted list: the same question, answered from
+the live bindings, lowest id first. Routing keeps its map and its two hooks, so the character an event reaches here is,
+line for line, the one the branches reached before A12b; merging the two is a later, separate change. The answers
+differ only when two registered characters share a root body (`HitTargets-rationale.md` §3). No shipped scene can:
+the roster stamps each character's bindings from its own movement capsule when it registers
+(`BrawlerRoster::stampCharacterBindings`). A12b's probe looked every routed event up both ways in every brawler and
+Std `[@og]` case: 1118 events, the same character every time, and no registration of the 2188 landed on a root body
+another character held.
 
 ---
 
@@ -358,14 +257,11 @@ map with the same key and a `SimCharacterId` value (`RadialHitDetectionSystem-gu
 | 2 | 34-42 | "16 of the 45 files in this directory carry the pair (this file is one of the 29 that don't)" | a count that goes stale on the next file. On 2026-09-26: 21 of 46 headers. The only lasting fact is that this header has no pair |
 | 3 | 44-46, 144-147 | the sort makes routing "byte-identical across machines" | only since task 25 made the key peer-stable (§5) |
 | 4 | 109-110, 161-162 | the slice holds "the two one-shot bools" | three since task 9 (§3.1) |
-| 5 | 112-113 | a radial hit "fires exactly once per hit" | once per detection; the NoSlot residual re-detects (§3.2) |
-| 6 | 115-116, 247-249 | a projectile hit "fires once" | only when the shooter is integrated on the step (§3.3) |
-| 7 | 122-123, 173-174, 318 | "the produced tick" | no such tick since task 17; the detector reads the end state `integrate(T)` left (§3.5) |
-| 8 | 172 | hitsThisTick carries "the stable root body id" | a per-process `BodyId`, stable over a registered lifetime only; the peer-stable id is `targetId`, which routing does not read (§3.2) |
-| 9 | 232-234 | the fallback "is still load-bearing" for a horizontal swing axis | no shipped Knockback row has one; a re-tune of row 4 would (§4.2) |
-| 10 | 235 | the fallback "costs two wire reads" | three (§4.2) |
 | 11 | 224 | the self-hit filter must be pointer identity, "not rootBodyId" | the two are equivalent today (§3) |
 | 12 | 24-27 | the header "Depends on" four headers and three primitives | also `SystemRoleAffinity.h`, `HitReaction.h`, `OGAssert.h` and glm; the list is not needed (§1) |
+
+Rows 5 to 10 describe the attacks' branches and moved with A12b to the attack report rationales, under the same
+numbers. Row 12's pristine lines 24-27 are split in §A: line 25 names an attack's simulation header and moved with it.
 
 The companion header's own findings are in `BrawlerInboundHit-rationale.md` §4.
 
@@ -376,46 +272,8 @@ recorded here for the rule's next revision.
 
 **Checked and true, among others:** the move history (the adapter's free function, `BrawlerHitRouter.h`
 at T16, the system at the OGSim system-API initiative, og-brawler `361b274`); the registration timing
-(§7); the storage's `unique_ptr`; the executor's projection; detection before routing; the
-task-83 arithmetic (8.0 + 5.17 = 13.17 m); `HitRouting.ProjectileOnFlinchSameTickStaysAStun`; the
-Stun discarding the direction; `m_projectileHitReaction` being a Stun; branch 4 needing no lookup;
-`hasHitGuard` having ridden the wire.
-
-## 9. The frame routing through `simFrame`
-
-The direction picks and the aim fallback go through og-simulation's frame vocabulary, `simFrame`
-(`OGSimulation/SimulationFrame.h`). In the Z-up, centimetre frame they were routed in (the frame the simulation shipped in until og-sim-metres-yup tasks 17 and 19) each routed expression gave the same
-bits as the literal it replaced.
-
-* **`normalisedXY` picks the ground-plane coordinates with `simFrame::planar(v)`**, the shipped
-  `(-v.z, -v.x)`. `hitDirectionXY` is a 2-D chart value, (forward, left) since og-sim-metres-yup task 26
-  ((forward, right) under chart P before it). The movement sub-simulation
-  writes it into its tangent basis, and that basis carries the chart orientation
-  (`BrawlerMovementSimulation-rationale.md` §18), so the two stay aligned when the frame changes.
-  The fallback `glm::vec2(1.f, 0.f)` is the chart's forward and is not a frame literal.
-* **`attackerAimXY`** rotates `forward4`, `simFrame::kForward` with a zero w, by the attacker's
-  initial aim, `attackerAimRotation` (extracted by og-ground-aligned-attacks task 9 so the authored
-  direction of §4.4 shares it). When the stored axis is zero that rotation falls back to `aimFallbackAxis`, `(0, -1, 0)`, the
-  same constant the machine turns about inside its near-pole band (`DAttackMachineSimulation-rationale.md` §16): the turn axis of
-  chart P, kept when og-sim-metres-yup task 26 made `simFrame::kTurnAxis` `+Y`. It is not always the stored
-  axis: since og-ground-aligned-attacks task 14b the machine stores the axis of its swing-frame round trip
-  on every ground, which is `(0, -1, 0)` inside the band but `+Y` on an exact ±forward aim. A `static_assert` after
-  the declaration pins its bits (`simFrameDetail::sameBits` against `glm::vec3(0.f, -1.f, 0.f)`):
-  `simFrame::kTurnAxis` there fails to compile (error C2338, measured by the task 26 rework). Both are
-  `constexpr` locals, the constant-folding form for a vocabulary constant that enters arithmetic.
-  The same section says what that form does not fix: the zero signs of the stored aim axis this
-  branch reads, which depend on how the compiler optimises the machine, not on its source.
-* **What a different fallback would break, and when it is reached.** `simTrig::rotate(angle, +Y)` is
-  `simTrig::rotate(-angle, -Y)`, so for any non-zero stored angle a `+Y` fallback mirrors the aim that
-  `directionAwayFromAttacker` falls back to, and a knockback on that path goes the other way. A negated
-  axis (`-simFrame::kUp`) has `-0` components where this one has `+0` (the signed-zero rule). With the
-  shipped machine the branch is never taken with a non-zero angle: the machine writes `initialAimAngle`
-  and `initialAimRotationAxis` together, and `surfaceFrame::toAngleAxis` never returns a zero axis (when
-  its `s > 0.f` test fails it returns `simFrame::kUp`), so a zero axis comes only from a value-initialised
-  `InitialConditions`, whose angle is also 0, and a rotation by 0 is the identity about either axis (up to
-  the signs of zeros). The value becomes load-bearing the day anything stores an angle without its axis.
-  Measured by poison (task 26, this axis re-pointed at `kTurnAxis` together with the machine's and the
-  guard's, restored byte-identical): no hit-routing case and no golden field changed, as expected.
+(§7); the storage's `unique_ptr`; the executor's projection; detection before routing; the Stun discarding the
+direction. The items that describe an attack's branch moved with A12b to its report's rationale.
 
 ---
 
@@ -424,7 +282,12 @@ bits as the literal it replaced.
 Each run is the shipped bytes of the header at md5 `db7ce95d…`, with the section its content now
 lives in. ⚠ Several are false: read the section, not the archive (§8).
 
-<!-- pristine lines 4-46 --> → §1 and §5 (corrected: §8 rows 1, 2, 3, 12)
+**Moved by og-brawler-feature-separation task A12b (2026-12-09).** The runs, or parts of runs, that name an attack
+moved verbatim to the attack report rationales' §A, under their pristine line numbers: 25, 111-113, 114-120, 121-124,
+171-193, 226-236, 246-251, 271-280, 285-286, 297-302 and 317-327. A run split by the move keeps its other lines here,
+one block per part.
+
+<!-- pristine lines 4-24 --> → §1 and §5 (corrected: §8 rows 1, 2, 3, 12). Part of the run 4-46; line 25 moved (above).
 ```
 // brawlerHitRouting::System — the OGSim-system-api "system" form of the
 // cross-character combat-event routing pass (formerly a free function in an
@@ -447,7 +310,10 @@ lives in. ⚠ Several are false: read the section, not the archive (§8).
 // peer fires its hooks; the manager wires the peer around integrateAll.
 //
 // Layer: OGBrawler core — engine-agnostic, game-specific. Depends on
-// SimulatableBrawler, BrawlerProjectileSimulation, brawlerInboundHit, and the
+```
+
+<!-- pristine lines 26-46 --> → §1 and §5 (corrected: §8 rows 1, 2, 3, 12). Part of the run 4-46.
+```
 // engine-agnostic OGSim primitives (SimulatableList, StorageView,
 // SimulationTimeStep). NO UE or Godot symbols.
 //
@@ -531,7 +397,7 @@ lives in. ⚠ Several are false: read the section, not the archive (§8).
         // four-hook SimulationSystem concept.
 ```
 
-<!-- pristine lines 105-139 --> → §3 (corrected: §8 rows 4-7)
+<!-- pristine lines 105-110 --> → §3 (corrected: §8 row 4). Part of the run 105-139; lines 111-124 moved (above).
 ```
         // preIntegrate — the per-tick routing pass (T16 logic, relocated; moved from
         // postIntegrate of T to preIntegrate of T+1 by og-netcode-v2-field-defects
@@ -539,20 +405,10 @@ lives in. ⚠ Several are false: read the section, not the archive (§8).
         // pass onto the slice that this step's integrate reads. Five branches:
         //   1. Reset every character's whole inboundHit slice — the two one-shot
         //      bools and the resolved reaction beside them are owned here.
-        //   2. Radial swing hits (T3): route HitFlinch to the struck character.
-        //      [movement-sim task 83] Fires exactly once per hit — the per-TICK
-        //      hitsThisTick[], never the per-SWING hit ledger.
-        //   3. Projectile damage hits (T3; SlotOutcome::Hit): route HitFlinch to the
-        //      struck character. Fires once: the detector resets the outcome every
-        //      pass, and the shooter's integrate ends the slot in the same step.
-        //      [movement-sim task 88] The spec is m_projectileHitReaction (Stun), or
-        //      m_projectileHitOnFlinchReaction (Knockback) when the target is in HitFlinch.
-        //   4. Projectile guard-blocks (T15; SlotOutcome::BlockedByGuard): route
-        //      GuardFlinch to the shooter (self-flag; no map lookup).
-        //   5. Radial guard-blocks (og-netcode-v2-field-defects task 9): route
-        //      GuardFlinch to the attacker whose swing was blocked in the produced tick
-        //      (self-flag; no map lookup). The block itself is DETECTED by
-        //      brawlerHitDetection::System, which fires before this system.
+```
+
+<!-- pristine lines 125-139 --> → §3 (the self-hit filter, and the firing order of the old detection system). Part of the run 105-139.
+```
         //
         // D5 self-hit filter (SimulatableBrawler* pointer identity — NOT
         // rootBodyId) applies on the target-routing branches (2, 3) only; branches 4
@@ -589,106 +445,9 @@ lives in. ⚠ Several are false: read the section, not the archive (§8).
             //    the next field added is silently missing from.
 ```
 
-<!-- pristine lines 171-193 --> → §3.2 and guards G-04 (corrected: §8 rows 7, 8)
-```
-            // 2. Radial swing hits — each attacker's hitsThisTick[] (written by the
-            //    detector earlier in this pass) carries the stable root body id of
-            //    every character its weapon registered a hit on in the PRODUCED
-            //    tick, and the direction the weapon was
-            //    travelling through each of those hits.
-            //
-            // ⭐⭐ [movement-sim task 83] hitsThisTick, NOT THE PER-SWING LEDGER, AND
-            //    THE DIFFERENCE IS THE WHOLE OF THE USER'S 12 METRES. The ledger (a
-            //    derived vector then; the synced State::hitTargets of target ids since
-            //    og-netcode-v2-field-defects task 27) accumulates for the whole swing
-            //    and is cleared only in deactivate(). Iterating it here meant
-            //    ONE hit re-fired on EVERY remaining tick of the swing — the target's
-            //    velocity was re-assigned at full launch speed with no decay for the
-            //    ~0.4 s the swing had left (8.0 m of constant travel, then 5.17 m of
-            //    decay = 13.2 m against an authored 5 m), the lockout timer restarted
-            //    every tick, a stun re-entered every tick, and the direction was
-            //    re-resolved from positions that had MOVED, so the throw curved.
-            //    ⛔ The bug was not that the container was wrong; it was that the
-            //    per-SWING container was being read as a per-TICK signal. Both still
-            //    exist and both are still needed.
-            //    ⭐ Branch 3 below has the same shape since og-netcode-v2-field-defects
-            //    task 17: a per-pass outcome the detector resets, never the slot's
-            //    persistent endReason.
-```
-
 <!-- pristine lines 224-224 --> → §3, the self-hit filter (corrected: §8 row 11)
 ```
                     if (target == attackerPtr)   // D5 self-hit filter (pointer identity, not rootBodyId)
-```
-
-<!-- pristine lines 226-236 --> → §4.2 and guards G-05 (corrected: §8 rows 9, 10)
-```
-                    // ⭐ [movement-sim task 83] THE DIRECTION IS THE SWING TANGENT — the way
-                    // the weapon was travelling through the hit, which is the user's "orthogonal
-                    // to the weapon at the moment of the hit". It is computed at the push site,
-                    // where the projection onto the swing plane and the sequence's authored
-                    // angular velocity are both already in hand; nothing here re-derives it.
-                    // ⛔ The away-from-attacker rule task 27 shipped is now the FALLBACK, and it
-                    // is still load-bearing: a swing whose axis is horizontal has a VERTICAL
-                    // tangent whose XY projection is degenerate, and normalisedXY would otherwise
-                    // hand a NaN straight into a velocity that never leaves the body. Both
-                    // arguments are evaluated, which costs two wire reads and buys a rule that
-                    // cannot be reached with a half-initialised fallback.
-```
-
-<!-- pristine lines 246-251 --> → §3.3 (corrected: §8 row 6)
-```
-            // 3. Projectile damage hits — a slot the detector found HIT in this pass
-            //    routes a one-shot inbound hit to the struck character. One-shot
-            //    because the detector resets detectedThisTick at the top of every pass
-            //    and the shooter's integrate ends the slot in this same step.
-            //    [og-netcode-v2-field-defects task 17] It used to match the wire slot's
-            //    endTick (and endReason 2) against the tick integrated last.
-```
-
-<!-- pristine lines 271-280 --> → §3.3 and guards G-06
-```
-                    // [movement-sim task 88] A target ALREADY in HitFlinch (either reaction
-                    // kind, user ruling 2026-09-21) is LAUNCHED rather than re-stunned; the
-                    // machine's cross-kind rules (design_hit_reactions.md §3) do the rest.
-                    // ⛔ m_currentState ONLY: GuardFlinch is a separate enumerator, so a
-                    // guard-flinching target still takes the authored Stun.
-                    // ⭐ Read in THIS pass, before any integrate: a melee hit routed in the same
-                    // pass has not reached the target's machine yet, so a same-pass projectile
-                    // still sees the pre-hit state and stays a Stun (pinned in
-                    // HitRouting.ProjectileOnFlinchSameTickStaysAStun). Both inputs are on the
-                    // wire, so a resim reproduces the choice.
-```
-
-<!-- pristine lines 285-286 --> → §3.3
-```
-                    // The direction below is the projectile's travel direction; a Stun
-                    // discards it, a Knockback launches along it.
-```
-
-<!-- pristine lines 297-302 --> → §3.4
-```
-            // 4. [T15] Shooter-side projectile-blocked routing — any projectile
-            //    slot the detector found BLOCKED by a guard in this pass (T14's
-            //    blockedByGuard) routes a GuardFlinch trigger to the slot's OWNING
-            //    character (the shooter). No map lookup — the shooter IS the
-            //    attacker whose sim is being iterated. No self-hit filter: self is
-            //    exactly the right target here.
-```
-
-<!-- pristine lines 317-327 --> → §3.5 and guards G-07 (corrected: §8 row 7)
-```
-            // 5. [og-netcode-v2-field-defects task 9] Radial guard-blocks — an attacker whose
-            //    swing brawlerHitDetection::System found blocked by a guard in the produced tick (the
-            //    radial DerivedState's per-tick guardBlockedThisTick) gets GuardFlinch routed
-            //    to itself, exactly as branch 4 does for a blocked projectile. Self-directed,
-            //    so no map lookup and no self-hit filter. The flag it copies is derived and
-            //    is recomputed on every replayed tick — including the first one after a
-            //    restore, since task 20 put this pass inside the consuming tick; the radial
-            //    State's hasHitGuard, which this replaces, rode the wire.
-            //    ⛔ It must be COPIED here, not written onto the slice by the detector: branch
-            //    1 above resets the whole slice every tick, and detection fires before routing,
-            //    so a bit the detector set on the slice would be wiped before anyone read it.
 ```
 
 <!-- pristine lines 339-347 --> → §7

@@ -188,7 +188,7 @@ They are spread across three namespaces and the global scope. **No one sub-simul
 contains them**, which is exactly why the type belongs in the shared, composite-level
 `simulatableBrawler` — where OGBrawlerHadouken T33 originally declared it
 (`SimulatableBrawlerTypes.h`, before T35 moved it out) and where the rest of the composite-level
-vocabulary lives: `SimulatableBrawlerTypes.h:59`, `BrawlerInputPackaging.h:13`,
+vocabulary lives: `SimulatableBrawlerTypes.h:60`, `BrawlerInputPackaging.h:13`,
 `BrawlerMotionMatching.h:82`, `BrawlerVisualizationInputSource.h:65`.
 
 ⚠ **A sentence in `BrawlerMovementSimulation.h` still carries the false form of this
@@ -287,7 +287,7 @@ The only specification is one prose paragraph, in the OGBrawlerHadouken initiati
 `:962` reads *"Open architectural note (parked, not in T33 scope) — T34"*); and the host initiative
 is itself parked, at *"PHASE 2 COMPLETE — AWAITING USER APPROVAL FOR PHASE 3"* — which is stated in
 that initiative's current_state.md, not its backlog. It is an **UNFILED, PARKED** task, not
-scheduled work. `SimulatableBrawlerTypes.h:41` says the same thing in the tree.
+scheduled work. `SimulatableBrawlerTypes.h:42` says the same thing in the tree.
 
 ⚠ The pre-conversion header said *"every other mention tags it 'T34 parked'"*. **Three of eight
 do.** The conclusion is unaffected — a section heading that calls the whole note parked is better

@@ -221,7 +221,8 @@ positions that had moved, so the throw curved.
 
 `guardBlockedThisTick` (task 9) replaced `hasHitGuard`, a `State` member that rode the wire.
 `brawlerHitRouting::System` branch 5 copies it onto the attacker's inbound slice
-(`brawlerInboundHit::DerivedState::wasGuardBlockedThisTick`), and the machine recoils into
+(`brawlerInboundHit::DerivedState::wasGuardBlockedThisTick`; since og-brawler-feature-separation task A12b the radial
+report reports it and routing writes it), and the machine recoils into
 `GuardFlinch` on the next tick. A derived signal is recomputed on every replayed tick, so it never
 needs restoring. The limit on that is in task 9's notes: a replay anchored AFTER the detection tick
 does not recompute it. ⭐ **Closed by task 20:** the pass now runs in `preIntegrate` of the consuming

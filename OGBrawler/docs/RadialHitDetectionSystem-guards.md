@@ -156,19 +156,23 @@ that the key fits in the 1-byte id.
 
 **The prohibition.** ⛔ Do not delete this declaration, do not drop `brawlerHitRouting::System` from it, and do not
 move routing to a `FiresAfter`. Routing's `preIntegrate` reads what this system's pass wrote in the SAME pass:
-`brawlerRadial::routeMeleeHits` (routing branch 2) reads each attacker's `hitsThisTick`, and
-`brawlerRadial::flagGuardBlockedAttackers` (branch 5) reads its `guardBlockedThisTick`. Both systems fire in
+since og-brawler-feature-separation task A12b the pass ends with `brawlerRadial::reportHits`, which reports each attacker's
+`hitsThisTick` and `guardBlockedThisTick` (routing's branches 2 and 5 read them until A12b) into the attacker's
+`brawlerAttack::ReportedHits`, and routing applies and clears those reports. Both systems fire in
 `preIntegrate`, and `SimulationSystemsExecutor` fires its list left to right. This declaration is what makes
 og-simulation refuse a list that names routing first: the executor asserts every declared order, `SYSTEM ORDER:`
 (og-brawler-feature-separation task S3).
 
-**What breaks if the edit is made.** A list that fires routing first then compiles. Routing reads each attacker's
-slices before this pass writes them, and the radial's `integrate` clears both at its top
+**What breaks if the edit is made.** A list that fires routing first then compiles. Since A12b routing then applies and clears
+every report before this pass writes it, so each report waits a whole step, through the `integrate` it was meant
+for, and is applied on the next pass: every melee hit and guard block lands one step late, and a report outlives
+its pass (`BrawlerHitRoutingSystem-guards.md` G-09) [derived; not run]. Until A12b routing read each attacker's
+slices before this pass wrote them, and the radial's `integrate` clears both at its top
 (`DAttackRadialSimulation-guards.md` G-04, G-05), so for every character the step integrated they read empty: NO
 melee hit and NO guard block is ever routed. That is the failure the old system's order `static_assert` in
 `BrawlerComposition.h` named until og-brawler-feature-separation task A10b deleted it (og-netcode-v2-field-defects tasks 9 and 20) [derived; not run].
 
-**No order against the other attack's detection system, and that is measured (A10b).** This system declares no order against `brawlerProjectile::HitDetectionSystem`, and the brawler's list fires the radial's system first only because it is written in that order. With the two swapped in a scratch `BrawlerComposition::Systems` (og-brawler-feature-separation task A10b, 2026-12-09), the flat and slope goldens, A0's four scenarios (core, radial, projectile, interaction), all 34 golden-trace cases, the Jolt fingerprint and the drift rig's hashes for both anchors were unchanged, so nothing either pass reads is written by the other. Only the call journal differed: the two passes' query calls, interleaved in the other order within a pass, with every call and its result the same. That is the order the journal records, not an outcome. A difference in that set would be an undeclared dependency between the two attacks and would need a ruling and a declared edge, never one declared by a feature on the other.
+**No order against the other attack's detection system, and that is measured (A10b).** This system declares no order against `brawlerProjectile::HitDetectionSystem`, and the brawler's list fires the radial's system first only because it is written in that order. With the two swapped in a scratch `BrawlerComposition::Systems` (og-brawler-feature-separation task A10b, 2026-12-09), the flat and slope goldens, A0's four scenarios (core, radial, projectile, interaction), all 34 golden-trace cases, the Jolt fingerprint and the drift rig's hashes for both anchors were unchanged, so nothing either pass reads is written by the other. Only the call journal differed: the two passes' query calls, interleaved in the other order within a pass, with every call and its result the same. That is the order the journal records, not an outcome. A difference in that set would be an undeclared dependency between the two attacks and would need a ruling and a declared edge, never one declared by a feature on the other. Repeated by og-brawler-feature-separation task A12b (2026-12-09), with each system ending its pass in its report: the same set equal, and the call journal's entries the same multiset on every tick of all six journalled scenes, in another order on 5 flat, 4 slope and 43 interaction ticks.
 
 ---
 
@@ -177,14 +181,17 @@ melee hit and NO guard block is ever routed. That is the failure the old system'
 **Tag site:** `RadialHitDetectionSystem.h`, on `using Requires = SystemList<brawlerHitRouting::System>;`.
 
 **The prohibition.** ⛔ Do not delete this declaration or drop routing from it. This system writes only each
-attacker's own `dAttackRadialSimulation::DerivedState`; routing is what turns those signals into the inbound-hit
-slices a target and the attacker read on their next `integrate`. The declaration makes og-simulation refuse a list
+attacker's own `dAttackRadialSimulation::DerivedState` and, since og-brawler-feature-separation task A12b, its
+`brawlerAttack::ReportedHits`; routing is what turns those reports into the inbound-hit slices a target and the
+attacker read on their next `integrate`. Routing is also the only reader of `ReportedHits` and the only code that
+clears it (A12b, the design's row 48; `BrawlerHitRoutingSystem-guards.md` G-09): without it the reports only grow. The declaration makes og-simulation refuse a list
 without routing (`SYSTEM REQUIRED:`), and refuse one where routing does not fire on every role this system fires on
 (og-simulation checks the role, og-brawler-feature-separation task S3). This system is `AllRoles` (G-01) and so is
 routing (`brawlerHitRouting::System::kRoleAffinity`). ⛔ Do not narrow routing's roles below this system's.
 
 **What breaks if the edit is made.** A list that leaves routing out compiles and runs: every pass detects and
-nothing is routed, so no swing ever hits or is blocked on that list's peers [derived; not run]. Routing narrowed
+nothing is routed, so no swing ever hits or is blocked on that list's peers, and since A12b every attacker's
+reports grow by each pass's hits and are never cleared [derived; not run]. Routing narrowed
 to `AuthorityOnly` drops every predicted hit on clients: G-01's failure, one system later [derived; not run].
 
 ---

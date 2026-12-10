@@ -5,9 +5,9 @@ Source: `OGBrawler/Attack/HitEvent.h`. The **prohibitions** are in `HitEvent-gua
 
 **Provenance.** og-brawler-feature-separation task A12a (2026-12-09), the first half of task A12 ("Hit events: routing
 names no weapon"). The design is that initiative's Revision 3, §5.6 ("Routing: one core system that names no weapon"),
-in its workspace outside this repository. A12a adds the core pieces with no reader. Task A12b makes the two weapons
-report events from their detection systems, puts `ReportedHits` in the DerivedState composite and makes the routing
-system apply them.
+in its workspace outside this repository. A12a adds the core pieces with no reader. Task A12b (2026-12-09) made the
+two weapons report events from their detection systems, put `ReportedHits` in the DerivedState composite and made
+the routing system apply them.
 
 ⚠ **This file is not the source of truth for any VALUE.** Where it quotes a number, the code and the tests win.
 
@@ -22,7 +22,7 @@ system apply them.
   * `attackId`: the id the machine's `m_activeAttackSequence` uses for the attack, from the reporting feature's own
     id range.
   Every member has a default, so a value-initialised event is all zeros with a `Normal`, `Stun` row.
-* **`brawlerAttack::ReportedHits`**: one attacker's events of this tick, and `attackerGuardBlocked`. A12b makes it a
+* **`brawlerAttack::ReportedHits`**: one attacker's events of this tick, and `attackerGuardBlocked`. Since A12b it is a
   core DerivedState slice, off the wire, that no `integrate` reads.
 * **`brawlerAttack::AttackerHitEvent`**: an event and the id of the attacker that reported it. The routing system gathers
   every attacker's events into these, because the order (§3) needs the attacker id and the event does not carry it.
@@ -64,12 +64,15 @@ event applied to a target is the reaction it takes (`resolveHitReaction` assigns
 | reported order (stability) | one attack's events with equal keys (for example two projectile slots of one shooter that hit one target) keep their weapon's order: today the higher slot index is routed last |
 
 The keys are total across weapons and do not read the order of the `Systems` list, so swapping two detection systems
-cannot change the outcome. With the projectile's two rows at `Overriding` (A12b), the order reproduces today's routing
-exactly: every radial event in attacker order, then every projectile event in attacker and slot order
-(`BrawlerHitRoutingSystem.h`'s `preIntegrate` applies every swing hit before every shot hit).
+cannot change the outcome. With the projectile's two rows at `Overriding` (A12b), the order reproduces the routing of
+before A12b exactly: every radial event in attacker order, then every projectile event in attacker and slot order
+(until A12b `BrawlerHitRoutingSystem.h`'s `preIntegrate` applied every swing hit before every shot hit;
+`BrawlerHitRoutingSystem-rationale.md` §3 has the equivalence). A12b measured the swap of the two detection
+systems: every outcome equal, and only the call journal's order differs.
 
 It keeps today's outcome; it does not rule on it. `BrawlerHitRoutingSystem-rationale.md` §6 records "the last writer wins"
 as observed and awaiting a user ruling. The design's question Q22 ruled only the form: a named precedence on the
 reaction row, with two levels.
 
-`HitEventOrderTest.cpp` pins each key and the stability. In A12a nothing calls the function outside that test.
+`HitEventOrderTest.cpp` pins each key and the stability. In A12a nothing called the function outside that test; since A12b the routing system
+calls it once per pass, and `SameTickPrecedenceTest.cpp` pins the outcome across the two weapons.

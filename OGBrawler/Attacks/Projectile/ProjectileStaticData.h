@@ -10,9 +10,12 @@ OGSIM_OPTIMIZE_OFF
 namespace brawlerProjectile
 {
 
+// [og-brawler-feature-separation A12b] Both projectile rows are SameTickPrecedence::Overriding: on a
+// tick a swing and a shot land on one target, the shot's reaction is applied last and wins, which is
+// what routing's order of application gave before A12b (every shot after every swing).
 inline HitReactionSpec authoredHitReaction()
 {
-    return HitReactionSpec{ HitReactionKind::Stun, 0.f, 0.65f };
+    return HitReactionSpec{ HitReactionKind::Stun, 0.f, 0.65f, SameTickPrecedence::Overriding };
 }
 
 inline HitReactionSpec authoredHitOnFlinchReaction()
@@ -22,7 +25,8 @@ inline HitReactionSpec authoredHitOnFlinchReaction()
         // speed 17.89, the user's re-tune of task 88's 20 (the melee knockback's): 17.89^2 / (2 * 40)
         // = 4 m, and the dwell resolves to max(0, 17.89 / launchDecel) = 0.44725 s. Selected in
         // brawlerHitRouting::System branch 3; pinned absolutely in BrawlerHitRoutingTest.cpp.
-    return HitReactionSpec{ HitReactionKind::Knockback, 17.89f, 0.f };
+        // [og-brawler-feature-separation A12b] Selected in brawlerProjectile::reportHits now.
+    return HitReactionSpec{ HitReactionKind::Knockback, 17.89f, 0.f, SameTickPrecedence::Overriding };
 }
 
 inline brawlerProjectileSimulation::StaticData authoredStaticData()

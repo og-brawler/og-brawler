@@ -305,7 +305,8 @@ which since task 20 may lie inside the inner radius or beyond the outer one.
 ```
 
 **What breaks if the edit is made.** `DAttackHit::swingTangent`'s declaration promises the field
-is never a NaN, and its one reader (routing branch 2) relies on that promise.
+is never a NaN, and its one reader (routing branch 2; `brawlerRadial::reportHits` since og-brawler-feature-separation task A12b)
+relies on that promise.
 
 ⚠ **R0, og-ground-aligned-attacks task 20 (2026-11-03).** The report loop now skips every hit whose
 centre has no on-plane direction (G-13), and its projection is the same expression as this lambda's on
@@ -316,7 +317,8 @@ the loop's gate or projection ever changes.
 ⚠ **R0, 2026-09-23, read from `BrawlerHitRoutingSystem.h`.** Routing would survive a NaN today,
 because of how its comparison is written, and the fence is what keeps that comparison's direction
 from mattering. The note describes routing's code, so task 29 moved it, verbatim, to
-`BrawlerHitRoutingSystem-rationale.md` §4.3.
+`BrawlerHitRoutingSystem-rationale.md` §4.3 (og-brawler-feature-separation task A12b moved it on to
+`HitDirection-rationale.md` §3).
 
 **Re-homed (og-brawler-feature-separation task A10a, 2026-12-09).** Until A10a this entry was `BrawlerHitDetectionSystem-guards.md` G-06. og-brawler-feature-separation task A9 moved its tagged statement into this header verbatim; A10a moved the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The early return inside `swingTangentAt` and the report loop's zero gate (G-13 here) are as written. Corrections: G-20 is G-13 here.
 
@@ -451,7 +453,8 @@ which records `hitsThisTick[].targetId` on the attacker's next integrate.
 
 ⚠ **Moved by task 29.** This entry also said "⛔ Do not route from the ledger either". That edit is
 typed in routing's branch 2, not at this tag (§9.1 `no (elsewhere)`), so it is now
-`BrawlerHitRoutingSystem-guards.md` G-04, at the loop it forbids. This id keeps its own edit.
+`BrawlerHitRoutingSystem-guards.md` G-04, at the loop it forbids (`RadialHitReport-guards.md` G-02 since
+og-brawler-feature-separation task A12b, with the loop). This id keeps its own edit.
 
 **What breaks if the edit is made.** A second writer here would record the target a tick early and
 twice. The radial's `recordHitTargets` would then `OG_CHECK` on the duplicate ("the detector

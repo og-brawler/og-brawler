@@ -2458,7 +2458,8 @@ when this was written; (forward, left) since og-sim-metres-yup task 26), resolve
 once by `brawlerHitRouting::System` as `normalise(XY(target position − attacker position))`. *(⚠ R0, og-netcode-v2-field-defects task 29:
 that was task 27's rule. Since movement-sim task 83 a melee knockback's direction is the swing
 tangent's XY, with this rule as the fallback, and a projectile's is its `spawnDir`
-(`BrawlerHitRoutingSystem-rationale.md` §4). It is still a unit vector in the chart, which is all this
+(`BrawlerHitRoutingSystem-rationale.md` §4; since og-brawler-feature-separation task A12b `RadialHitReport-rationale.md`
+§4.1 and `ProjectileHitReport-rationale.md` §2). It is still a unit vector in the chart, which is all this
 derivation uses.)* `velocityUV` is a pair of **tangent-frame
 channels**, `(a, b)` such that step 5 composes `a·u + b·v + c·up`. Writing `d.x` into `a` and
 `d.y` into `b` therefore looks like a type error, and it is not — it is exact, and it is exact
@@ -2564,8 +2565,9 @@ existing law resolves it. There is no launch or slide branch.
 **The write.** Step 2 computes `face` (§30), then
 `writesKnockbackVelocity(inboundHit, face, walkable, committed)`, and if it holds sets
 `state.velocity = inboundHit.hitDirectionWorld * inboundHit.knockbackSpeed;`. `hitDirectionWorld` is the
-routing's `d` (`BrawlerHitRoutingSystem-rationale.md` §4.4: the normalised swing tangent, an authored
-row direction, or the shot's `spawnDir`). The predicate is false, and the tick is today's, when the tick
+routing's `d`, a report's `directionWorld` since og-brawler-feature-separation task A12b (`RadialHitReport-rationale.md` §4.2
+and `ProjectileHitReport-rationale.md` §4: the normalised swing tangent, an authored row direction, or the shot's
+`spawnDir`). The predicate is false, and the tick is today's, when the tick
 is not a committed hit tick (`committed && inboundHit.wasHitThisTick`), when `d` is
 zero, or under the **flat rule**: `g` (the face when `walkable`, else `simFrame::kUp`) is flat and
 `simFrame::height(d) == 0.f`. A flat attacker's tangent and every `spawnDir` from flat ground are exactly

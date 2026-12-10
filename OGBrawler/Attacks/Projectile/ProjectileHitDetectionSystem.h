@@ -11,6 +11,9 @@
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileHitDetection.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
+#include "OGBrawler/Attack/HitEvent.h"
+#include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 
 #include "OGSimulation/CompilerControl.h"
@@ -56,6 +59,11 @@ public:
 		// ⛔G-04  docs/ProjectileHitDetectionSystem-guards.md
 		detectProjectileHits(step.getDeltaSeconds(), step.getTick(), staticData.m_projectileStaticData,
 			shooters, *m_physics, *m_queryAdapter);
+
+		const brawlerAttack::HitTargets targets(ordered);
+		for (const auto& [id, shooter] : ordered)
+			brawlerProjectile::reportHits(*shooter, targets, staticData,
+				shooter->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
 	}
 
 	void postIntegrate(const SimulationTimeStep& /*step*/,
