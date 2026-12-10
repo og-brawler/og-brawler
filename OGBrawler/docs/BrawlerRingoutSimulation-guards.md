@@ -65,6 +65,23 @@ would leave nothing — which is exactly the gap this id exists to close.
 > accumulator would land on a different tick after a resim replayed the same interval
 > with a different number of steps; `tick >= respawnAtTick` cannot.
 
+The same prohibition stood at ring-out's call in `SimulatableBrawler::integrate` until
+og-brawler-feature-separation task A22 moved that call into `brawlerRingout::SubSimulation::integrate(ctx)`, and joined
+this entry then:
+
+> ⚠ THIS CALL IS SHAPED UNLIKE EVERY OTHER BLOCK IN THIS FUNCTION, deliberately. There is no `dt`
+> first argument and no `IntegrationUtils` built beside the others at the top, because
+> `brawlerRingout::IntegrationUtils` carries the TICK AND NOTHING ELSE — no `getDeltaTime()` exists on
+> it. That is the enforcement of "ticks, never float seconds" for the respawn countdown: a seconds
+> accumulator would land on a different tick after a resim replayed the same interval with a different
+> number of steps. The absence is the guard; do not "restore the symmetry" by handing it a delta.
+
+**R0 (A22).** True in what it forbids: `SubSimulation::integrate(ctx)` builds `IntegrationUtils(ctx.game.tick)` and
+calls `brawlerRingout::integrate` with no `dt`, though every context carries `ctx.game.dt`. Two clauses no longer
+describe the code: since A22 every sub-simulation builds its utils in its own `SubSimulation`, so "built beside the
+others at the top" distinguishes nothing; and "the absence is the guard" is the first sentence's claim again, which
+this entry's R0 below already corrects: the two assertions at the site are the guard.
+
 ⛔ **R0 — the first sentence was FALSE as written, and this entry exists because of it.** *An
 absence enforces nothing.* Nothing stopped anyone adding the accessor; the header simply asserted
 that nobody had. The two `static_assert`s at the site are what make the sentence true, and the

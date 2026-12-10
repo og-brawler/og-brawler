@@ -12,6 +12,7 @@
 #include "glm/mat4x4.hpp"
 #include "glm/geometric.hpp"      // dot
 #include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationFieldDescriptors.h"
 #include "OGSimulation/PhysicsBodyState.h"
 #include "OGSimulation/PhysicsBodyAdapter.h"
@@ -618,6 +619,30 @@ void integrate(float dt,
         ic.spawnRequestPending = 0;
     }
 }
+
+// [og-brawler-feature-separation A22] What is left of the projectile's block in SimulatableBrawler::integrate:
+// og-simulation's integrateSubSimulation builds the dependencies, the input view and the static data from the
+// declarations below; integrate(ctx) builds the utils (a named local: SimulationAllInput refuses a temporary),
+// the array of the three pool slots' bindings, one per declaration in slot order, and makes the one call,
+// qualified, with the block's arguments.
+struct SubSimulation
+{
+    using Dependencies        = brawlerProjectileSimulation::Dependencies;
+    using PhysicsDeclarations = PhysicsDeclarationList<PhysicsDeclaration<0>, PhysicsDeclaration<1>, PhysicsDeclaration<2>>;
+
+    template <typename CtxT>
+    static void integrate(CtxT& ctx)
+    {
+        const IntegrationUtils<typename CtxT::Game::PhysicsAdapter> utils(ctx.game.dt, ctx.game.tick, ctx.game.physics);
+        const std::array<RuntimeBindings, kMaxProjectilePoolSize> projectileBindings = {
+            ctx.template bindings<PhysicsDeclaration<0>>(),
+            ctx.template bindings<PhysicsDeclaration<1>>(),
+            ctx.template bindings<PhysicsDeclaration<2>>()
+        };
+        brawlerProjectileSimulation::integrate(ctx.game.dt, AllInput<typename CtxT::Game::PhysicsAdapter>(ctx.input, utils),
+            ctx.staticData(), ctx.deps, projectileBindings);
+    }
+};
 
 } // namespace brawlerProjectileSimulation
 

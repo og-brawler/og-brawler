@@ -13,6 +13,7 @@
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationComparisonGlm.h"
 #include "OGSimulation/SimulationFieldDescriptors.h"
 #include "OGSimulation/PhysicsBodyState.h"
@@ -351,6 +352,26 @@ void integrate(float deltaSeconds,
 			queryAdapter.enableShape(shapeId);
 	}
 }
+
+// [og-brawler-feature-separation A22] What is left of the guard's block in SimulatableBrawler::integrate:
+// og-simulation's integrateSubSimulation builds the dependencies, the input view, the static data and
+// the one body's bindings from the declarations below; integrate(ctx) builds the utils (a named local:
+// SimulationAllInput refuses a temporary) and makes the one call, qualified, with the block's arguments.
+struct SubSimulation
+{
+	using Dependencies        = dAttackGuardSimulation::Dependencies;
+	using PhysicsDeclarations = PhysicsDeclarationList<dAttackGuardSimulation::PhysicsDeclaration>;
+
+	template <typename CtxT>
+	static void integrate(CtxT& ctx)
+	{
+		const IntegrationUtils<typename CtxT::Game::PhysicsAdapter, typename CtxT::Game::QueryAdapter> utils(ctx.game.dt,
+			ctx.game.physics, ctx.game.query);
+		dAttackGuardSimulation::integrate(ctx.game.dt,
+			AllInput<typename CtxT::Game::PhysicsAdapter, typename CtxT::Game::QueryAdapter>(ctx.input, utils),
+			ctx.staticData(), ctx.deps, ctx.bindings(), ctx.game.ground);
+	}
+};
 
 }
 

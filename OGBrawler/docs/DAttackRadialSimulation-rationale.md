@@ -361,7 +361,8 @@ two rigs whose engine handles differ byte for byte. Planting the per-process roo
 * **`Dependencies`** uses the `OwnedDeps`/`ExternalDeps` layout (task 62).
 * **`Dependencies` lists the radial's own `DerivedState`** (og-brawler-feature-separation task A28): `OwnedDerived`
   holds it and `ExternalDerived` is empty, so `integrate` takes the slice from `deps.ownedDerived` instead of a
-  parameter, and `SimulatableBrawler::integrate` builds the dependencies from the state and the derived composite.
+  parameter. The dependencies are built from the state and the derived composite: by `SimulatableBrawler::integrate`
+  until task A22, by og-simulation's `integrateSubSimulation` since (§11).
 * **`network()`** has no callers (grep, task 19). `State` is a plain aggregate, so no getter/setter
   registration is needed (task 44).
 * The `SerializableFields` specializations (task 39) define the wire layout of the three types.
@@ -625,6 +626,18 @@ bullet). They also stay right when the frame changes.
   diagonal (its `y` in the shipped frame, `z` in the Z-up one).
 * **Logs.** The `[Radial.*]` lines print no length. `[Radial.setInitialConditions]` prints the aim
   rotation axis as stored, which is its og components.
+
+---
+
+## 11. `SubSimulation` (og-brawler-feature-separation task A22)
+
+`struct SubSimulation`, at the end of the namespace, is what is left of the radial's block in
+`SimulatableBrawler::integrate`. og-simulation's `integrateSubSimulation` (`SubSimulationList.h`) builds `ctx.deps`
+from `Dependencies` and the two composites, `ctx.input` from `PlayerInputView::from`, and `ctx.staticData()` and
+`ctx.bindings()` from the one `PhysicsDeclarations` entry (§2); `integrate(ctx)` builds the utils as a named `const`
+local (`SimulationAllInput` refuses a temporary) and calls `dAttackRadialSimulation::integrate`, qualified (an
+unqualified `integrate` finds the struct's own first), with the block's five arguments in the block's order. Its
+context is the brawler's `TickContext` (`TickContext-rationale.md`).
 
 ---
 

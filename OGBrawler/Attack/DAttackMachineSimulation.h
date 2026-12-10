@@ -208,6 +208,21 @@ void integrate3(float deltaTime,
 	}
 }
 
+struct SubSimulation
+{
+	using Dependencies = dAttackMachineSimulation::Dependencies;
+
+	template <typename CtxT>
+	static void integrate(CtxT& ctx)
+	{
+		const IntegrationUtils<typename CtxT::Game::PhysicsAdapter> utils(ctx.game.dt, ctx.game.tick,
+			ctx.game.staticData.m_attackSequences, ctx.game.physics, ctx.game.staticData.m_projectileStaticData);
+		dAttackMachineSimulation::integrate3(ctx.game.dt, AllInput<typename CtxT::Game::PhysicsAdapter>(ctx.input, utils),
+			ctx.deps, ctx.game.characterBindings, ctx.game.derived.template edit<brawlerInboundHit::DerivedState>(),
+			ctx.game.ground);
+	}
+};
+
 }
 
 template <>

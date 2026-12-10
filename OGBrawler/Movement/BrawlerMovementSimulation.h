@@ -15,6 +15,7 @@
 #include "glm/trigonometric.hpp"
 #include "glm/exponential.hpp"
 #include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationComparisonGlm.h"
 #include "OGSimulation/SimulationFieldDescriptors.h"
 #include "OGSimulation/PhysicsBodyState.h"
@@ -924,6 +925,23 @@ void integrate(float deltaSeconds,
         physics.setBodyLinearVelocity(bindings.ownBodyId, state.velocity);
     }
 }
+
+struct SubSimulation
+{
+    using Dependencies        = brawlerMovementSimulation::Dependencies;
+    using PhysicsDeclarations = PhysicsDeclarationList<brawlerMovementSimulation::PhysicsDeclaration>;
+
+    template <typename CtxT>
+    static void integrate(CtxT& ctx)
+    {
+        const IntegrationUtils<typename CtxT::Game::PhysicsAdapter, typename CtxT::Game::QueryAdapter> utils(ctx.game.dt,
+            ctx.game.tick, ctx.game.physics, ctx.game.query);
+        brawlerMovementSimulation::integrate(ctx.game.dt,
+            AllInput<typename CtxT::Game::PhysicsAdapter, typename CtxT::Game::QueryAdapter>(ctx.input, utils),
+            ctx.staticData(), ctx.deps, ctx.bindings(), ctx.game.derived.template get<brawlerInboundHit::DerivedState>(),
+            ctx.game.rooted);
+    }
+};
 
 }
 

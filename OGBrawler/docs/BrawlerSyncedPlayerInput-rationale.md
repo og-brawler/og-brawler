@@ -169,8 +169,9 @@ aim `simFrame::kUp` was `(0,0,1)` and "XY" was the ground plane; since og-sim-me
    `InputType` as owned by its sub-simulation. `SimulatableBrawlerTypes.h` asserts the
    `BrawlerInputView` contract over every `Dependencies` entry of `ExecutionOrder`, so a view
    without `from()`, or one made `Serializable`, fails the build there.
-5. `SimulatableBrawler::integrate` (`SimulatableBrawler.h`) builds your view once per tick with
-   `from()` and hands it to your `integrate` through `AllInput`.
+5. og-simulation's `integrateSubSimulation`, which `SimulatableBrawler::integrate` (`SimulatableBrawler.h`) calls for
+   each sub-simulation, builds your view once per tick with `from()` as `ctx.input`; your `SubSimulation::integrate(ctx)`
+   hands it to your `integrate` through `AllInput` (since og-brawler-feature-separation task A22).
 
 Nothing in a second file is yours to edit.
 

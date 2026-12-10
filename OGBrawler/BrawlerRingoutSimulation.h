@@ -290,6 +290,21 @@ inline void integrate(const AllInput& input,
     }
 }
 
+struct SubSimulation
+{
+    using Dependencies = brawlerRingout::Dependencies;
+
+    template <typename GameStaticDataT>
+    static const StaticData& staticDataOf(const GameStaticDataT& gsd) { return gsd.m_ringoutStaticData; }
+
+    template <typename CtxT>
+    static void integrate(CtxT& ctx)
+    {
+        const IntegrationUtils utils(ctx.game.tick);
+        brawlerRingout::integrate(AllInput(ctx.input, utils), ctx.staticData(), ctx.deps);
+    }
+};
+
 class SpawnSlotAllocator
 {
 public:

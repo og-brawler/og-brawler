@@ -1109,3 +1109,36 @@ changed.
 **Pins.** `DAttack.StartPrecedence.HeldProjectilePressAtIdleLaunchesAndDoesNotSwing` and
 `DAttack.StartPrecedence.GuardBlockWhileTheRadialIsIdleFallsThroughToIdle` (`StartPrecedenceTest-rationale.md`), both
 written and seen green on the code before A14; and the machine differential, bit-equal in both loops.
+
+---
+
+## 19. `SubSimulation` (og-brawler-feature-separation task A22)
+
+`struct SubSimulation`, at the end of the namespace, is what is left of the machine's block in
+`SimulatableBrawler::integrate`. og-simulation's `integrateSubSimulation` (`SubSimulationList.h`) builds `ctx.deps`
+from `Dependencies` and the state composite, and `ctx.input` from `PlayerInputView::from`; `integrate(ctx)` builds the
+utils as a named `const` local (`SimulationAllInput` refuses a temporary) and makes the one call,
+`dAttackMachineSimulation::integrate3`, qualified (an unqualified `integrate3` would be looked up in the struct first),
+with the block's six arguments in the block's order. It declares no `PhysicsDeclarations`: the machine owns no body.
+Its context is the brawler's `TickContext` (`TickContext-rationale.md`).
+
+| the block's argument (og-brawler `536f40e`) | now |
+|---|---|
+| `dt` | `ctx.game.dt` |
+| `AllInput<PhysAdapterT>(machineInput, machineUtils)` | `AllInput<…>(ctx.input, utils)` |
+| `deps` | `ctx.deps` |
+| `m_characterBindings` | `ctx.game.characterBindings` |
+| `derivedState.edit<brawlerInboundHit::DerivedState>()` | `ctx.game.derived.template edit<brawlerInboundHit::DerivedState>()` |
+| `ground` | `ctx.game.ground` |
+
+Two comments of the old block move here with it:
+
+* **The tick in the utils.** [movement-sim task 84] The tick joins `dt` in the machine's utils, the projectile's and the
+  movement sub-simulation's shape: the machine writes `State::m_attackEndTick`, an absolute tick, on every radial edge
+  (`brawlerRadial::start` and `brawlerRadial::chain` in `RadialMachine.h`), and on every Hadouken launch
+  (`launchHadouken` in `ProjectileMachine.h`). §4's entry on `IntegrationUtils::m_currentTick` says why only the machine can compute it.
+* **The inbound-hit slice.** [hit-resolution T2] The inbound-hit slice is a plain by-reference argument, as the
+  character bindings are, not an `ExternalDeps` entry. The routing system (`brawlerHitRouting::System::preIntegrate`,
+  hit-resolution T3) resets and writes it this step, before any character integrates; `integrate3` reads it to drive
+  `HitFlinch` and takes it by `const&`. The context still hands it through `edit<>()`, as the block did
+  (`TickContext-rationale.md` §2).

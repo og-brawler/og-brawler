@@ -17,6 +17,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Guard/HoldGuard.h"
 #include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationComparisonGlm.h"
 #include "OGSimulation/SimulationFieldDescriptors.h"
 #include "OGSimulation/PhysicsBodyState.h"
@@ -502,6 +503,20 @@ template <typename StateReplicator>
 void network(StateReplicator& replicator)
 {
 }
+
+struct SubSimulation
+{
+	using Dependencies        = dAttackRadialSimulation::Dependencies;
+	using PhysicsDeclarations = PhysicsDeclarationList<dAttackRadialSimulation::PhysicsDeclaration>;
+
+	template <typename CtxT>
+	static void integrate(CtxT& ctx)
+	{
+		const IntegrationUtils<typename CtxT::Game::PhysicsAdapter> utils(ctx.game.dt, ctx.game.physics);
+		dAttackRadialSimulation::integrate(ctx.game.dt, AllInput<typename CtxT::Game::PhysicsAdapter>(ctx.input, utils),
+			ctx.staticData(), ctx.deps, ctx.bindings());
+	}
+};
 
 }
 

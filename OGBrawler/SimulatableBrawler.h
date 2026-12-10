@@ -12,7 +12,7 @@
 #include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGSimulation/SimulationTimeContext.h"
-#include "OGSimulation/SimulationDependencies.h"
+#include "OGBrawler/Character/TickContext.h"
 #include "OGSimulation/PhysicsBodyAdapter.h"
 #include "OGSimulation/SpatialQueryAdapter.h"
 #include "OGBrawler.h"
@@ -97,22 +97,8 @@ void SimulatableBrawler::integrate(
     QueryAdapterT& queryAdapter,
     const simulatableBrawler::StaticData& staticData)
 {
-    const float dt = step.getDeltaSeconds();
-    const uint32_t currentTick = step.getTick();
-    dAttackRadialSimulation::IntegrationUtils<PhysAdapterT>                    radialUtils    (dt, physAdapter);
-    dAttackGuardSimulation::IntegrationUtils<PhysAdapterT, QueryAdapterT>      guardUtils     (dt, physAdapter, queryAdapter);
-    brawlerProjectileSimulation::IntegrationUtils<PhysAdapterT>                projectileUtils(dt, currentTick, physAdapter);
-    // [movement-sim task 84] The tick joins dt here, the projectile's and the movement sub-sim's
-    // shape: the machine writes State::m_attackEndTick, an ABSOLUTE tick, on every radial edge.
-    dAttackMachineSimulation::IntegrationUtils<PhysAdapterT> machineUtils(dt, currentTick, staticData.m_attackSequences, physAdapter, staticData.m_projectileStaticData);
-    // [movement-sim task 11] The tick joins dt here (the projectile's shape): the Cadence
-    // model commits a direction on a period boundary and the teleport seed stamps it.
-    brawlerMovementSimulation::IntegrationUtils<PhysAdapterT, QueryAdapterT>   movementUtils  (dt, currentTick, physAdapter, queryAdapter);
-
     auto& state        = m_allState.editState();
     auto& derivedState = m_allState.editDerivedState();
-    const auto& attackBindings = m_physics.get<dAttackRadialSimulation::PhysicsDeclaration>().bindings;
-    const auto& guardBindings  = m_physics.get<dAttackGuardSimulation::PhysicsDeclaration>().bindings;
     const auto& movementBindings = m_physics.get<brawlerMovementSimulation::PhysicsDeclaration>().bindings;
 
     // [og-ground-aligned-attacks task 4] THE PER-TICK GROUND SAMPLE, taken before the machine from the
@@ -122,53 +108,28 @@ void SimulatableBrawler::integrate(
         state.get<brawlerMovementSimulation::State>(), staticData.m_movementStaticData, movementBindings, queryAdapter);
     const bool rooted = brawlerGuard::rootsCharacter(input);
 
-    {
-        auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(state);
-        const dAttackMachineSimulation::PlayerInputView machineInput = dAttackMachineSimulation::PlayerInputView::from(input);
-        dAttackMachineSimulation::integrate3(dt,
-            dAttackMachineSimulation::AllInput<PhysAdapterT>(
-                machineInput, machineUtils),
-            deps, m_characterBindings,
-            // [hit-resolution T2] Plain by-ref inbound-hit slice (mirrors CharacterBindings).
-            // Populated by brawlerHitRouting::System::preIntegrate this step (T3); read here to drive HitFlinch.
-            derivedState.edit<brawlerInboundHit::DerivedState>(),
-            ground);
-    }
+    // [og-brawler-feature-separation A22] The tick context, built once: og-simulation's
+    // integrateSubSimulation builds each sub-simulation's dependencies, input view, static data
+    // and bindings from it, and each SubSimulation::integrate(ctx) in its own header builds its
+    // utils and makes its one call. dt, tick, ground and rooted are const members.
+    brawlerCharacter::TickContext<PhysAdapterT, QueryAdapterT, simulatableBrawler::StaticData, decltype(m_physics)> tickContext{
+        .state             = state,
+        .input             = input,
+        .derived           = derivedState,
+        .staticData        = staticData,
+        .bodies            = m_physics,
+        .dt                = step.getDeltaSeconds(),
+        .tick              = step.getTick(),
+        .physics           = physAdapter,
+        .query             = queryAdapter,
+        .characterBindings = m_characterBindings,
+        .ground            = ground,
+        .rooted            = rooted };
 
-    {
-        auto deps = makeDependencies<dAttackGuardSimulation::Dependencies>(state, derivedState);
-        const dAttackGuardSimulation::PlayerInputView guardInput = dAttackGuardSimulation::PlayerInputView::from(input);
-        dAttackGuardSimulation::integrate(dt,
-            dAttackGuardSimulation::AllInput<PhysAdapterT, QueryAdapterT>(
-                guardInput, guardUtils),
-            staticData.m_guardSimulationStaticData, deps,
-            guardBindings, ground);
-    }
-    
-    {
-        auto deps = makeDependencies<brawlerProjectileSimulation::Dependencies>(state, derivedState);
-        const brawlerProjectileSimulation::PlayerInputView projectileInput = brawlerProjectileSimulation::PlayerInputView::from(input);
-        const std::array<brawlerProjectileSimulation::RuntimeBindings, brawlerProjectileSimulation::kMaxProjectilePoolSize> projectileBindings = {
-            m_physics.get<brawlerProjectileSimulation::PhysicsDeclaration<0>>().bindings,
-            m_physics.get<brawlerProjectileSimulation::PhysicsDeclaration<1>>().bindings,
-            m_physics.get<brawlerProjectileSimulation::PhysicsDeclaration<2>>().bindings
-        };
-        brawlerProjectileSimulation::integrate(dt,
-            brawlerProjectileSimulation::AllInput<PhysAdapterT>(
-                projectileInput, projectileUtils),
-            staticData.m_projectileStaticData, deps,
-            projectileBindings);
-    }
-
-    {
-        auto deps = makeDependencies<dAttackRadialSimulation::Dependencies>(state, derivedState);
-        const dAttackRadialSimulation::PlayerInputView radialInput = dAttackRadialSimulation::PlayerInputView::from(input);
-        dAttackRadialSimulation::integrate(dt,
-            dAttackRadialSimulation::AllInput<PhysAdapterT>(
-                radialInput, radialUtils),
-            staticData.m_attackSimulationStaticData, deps,
-            attackBindings);
-    }
+    integrateSubSimulation<dAttackMachineSimulation::SubSimulation>(tickContext);
+    integrateSubSimulation<dAttackGuardSimulation::SubSimulation>(tickContext);
+    integrateSubSimulation<brawlerProjectileSimulation::SubSimulation>(tickContext);
+    integrateSubSimulation<dAttackRadialSimulation::SubSimulation>(tickContext);
 
     // ⛔⛔ [ringout task 2, 2026-09-13] THE RING-OUT SUB-SIM, AND IT RUNS **IMMEDIATELY BEFORE
     // MOVEMENT** BECAUSE `simulatableBrawler::ExecutionOrder` SAYS SO. THE TWO MUST AGREE.
@@ -187,46 +148,14 @@ void SimulatableBrawler::integrate(
     // LATER IN THE SAME TICK. Reversed, the seed waits until T+1, ring-out reads a
     // still-below-plane position with the dead bit already clear, and the character RE-DIES
     // FOREVER. `Ringout.ExecutionOrder.RingoutIntegratesBeforeMovement` pins both arms.
-    //
-    // ⚠ THIS CALL IS SHAPED UNLIKE EVERY OTHER BLOCK IN THIS FUNCTION, deliberately. There is
-    // no `dt` first argument and no `IntegrationUtils` built beside the others at the top,
-    // because `brawlerRingout::IntegrationUtils` carries the TICK AND NOTHING ELSE — no
-    // `getDeltaTime()` exists on it. That is the enforcement of "ticks, never float seconds"
-    // for the respawn countdown: a seconds accumulator would land on a different tick after a
-    // resim replayed the same interval with a different number of steps. The absence is the
-    // guard; do not "restore the symmetry" by handing it a delta.
-    //
-    // ⚠ And no bindings argument: ring-out owns no physics body and is handed no adapter, so
-    // `integrate` is not a template. It reads the body position through the movement sub-sim's
-    // State and writes position through the movement sub-sim's teleport seed — never through
-    // the adapter.
-    {
-        auto deps = makeDependencies<brawlerRingout::Dependencies>(state, derivedState);
-        const brawlerRingout::PlayerInputView ringoutInput = brawlerRingout::PlayerInputView::from(input);
-        const brawlerRingout::IntegrationUtils ringoutUtils(currentTick);
-        brawlerRingout::integrate(
-            brawlerRingout::AllInput(
-                ringoutInput,
-                ringoutUtils),
-            staticData.m_ringoutStaticData, deps);
-    }
+    integrateSubSimulation<brawlerRingout::SubSimulation>(tickContext);
 
     // [movement-sim task 11] THE MOVEMENT SUB-SIM. Runs LAST, matching ExecutionOrder — and
     // its position is no longer free: it takes `ExternalDeps<const dAttackMachineSimulation::
     // State&>` to read the flinch (and, from tasks 27/31, the committed Dashing/Launched
     // states), so the machine sub-sim MUST integrate first. That edge is declared, so
     // `findFirstViolation` above enforces it rather than this comment.
-    {
-        auto deps = makeDependencies<brawlerMovementSimulation::Dependencies>(state, derivedState);
-        const brawlerMovementSimulation::PlayerInputView movementInput = brawlerMovementSimulation::PlayerInputView::from(input);
-        brawlerMovementSimulation::integrate(dt,
-            brawlerMovementSimulation::AllInput<PhysAdapterT, QueryAdapterT>(
-                movementInput, movementUtils),
-            staticData.m_movementStaticData, deps,
-            movementBindings,
-            derivedState.get<brawlerInboundHit::DerivedState>(),
-            rooted);
-    }
+    integrateSubSimulation<brawlerMovementSimulation::SubSimulation>(tickContext);
 }
 
 template <PhysicsBodyAdapter PhysAdapterT>

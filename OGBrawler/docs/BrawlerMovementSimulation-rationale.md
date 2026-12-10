@@ -3373,6 +3373,25 @@ change of outcome under either expression.
 
 ---
 
+## 38. `SubSimulation` (og-brawler-feature-separation task A22)
+
+`struct SubSimulation`, after `integrate`, is what is left of movement's block in `SimulatableBrawler::integrate`.
+og-simulation's `integrateSubSimulation` (`SubSimulationList.h`) builds `ctx.deps` from `Dependencies` and the two
+composites, `ctx.input` from `PlayerInputView::from`, and `ctx.staticData()` and `ctx.bindings()` from the one
+`PhysicsDeclarations` entry; `integrate(ctx)` builds the utils as a named `const` local (`SimulationAllInput` refuses a
+temporary) and calls `brawlerMovementSimulation::integrate`, qualified, with the block's seven arguments in the block's
+order: `ctx.game.dt`, the `AllInput`, the static data, `ctx.deps`, the bindings,
+`ctx.game.derived.template get<brawlerInboundHit::DerivedState>()` and `ctx.game.rooted`. Its context is the brawler's
+`TickContext` (`TickContext-rationale.md`). Movement still runs last, and the comment that says why stays at its call in
+`SimulatableBrawler::integrate`.
+
+**The tick in the utils.** The block's comment on its utils moves here: [movement-sim task 11] the tick joins `dt` in
+movement's utils, the projectile's shape, because the Cadence model commits a direction on a period boundary and the
+teleport seed stamps it (`state.stepStartTick = tick`). The utils' tick entry above (§14) says the same
+from the declaration's side.
+
+---
+
 ## §X — Coverage
 
 This document carries **every** comment line that left `BrawlerMovementSimulation.h`, except:
