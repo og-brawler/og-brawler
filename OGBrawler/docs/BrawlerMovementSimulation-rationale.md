@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: MatchesTheRecordedTrace -- a RETIRED Catch2 case name -- og-brawler-feature-separation task A25b split each golden's case by owner (MatchesTheRecordedCoreTrace and its siblings); task 32's measurement records it -->
 <!-- lint-external-ref: SimulationManagerUImpl.cpp -- RENAMED by og-ue-simulationcomponentandmanagersplit task 30 to OGBrawlerSimulationManager.cpp; kept in §7's verbatim carried comment -->
 <!-- ------------------------------------------------------------------ -->
 <!-- LINT ESCAPES for `tools/lint/doc_anchor_lint.ps1`.                  -->
@@ -3340,7 +3341,7 @@ apply to the shipped law's separation row too, which is guard G-31's site:
 
 **`inboundHit.hitDirectionXY` is kept.** The movement no longer reads it, but it has readers outside this header:
 - the routing's write (`BrawlerHitRoutingSystem.h`, `slice.hitDirectionXY = knockback ? directionXY : glm::vec2(0.f);`);
-- the golden trace's `hit.inboundDirection` field (`GoldenTraceScene.h`). Deleting the member changes the golden
+- the golden trace's `hit.inboundDirection` field (`CoreGoldenFields.h`). Deleting the member changes the golden
   format, and task 37 is bit-identical with no re-recording;
 - the routing tests and the slope golden's measurement print.
 
