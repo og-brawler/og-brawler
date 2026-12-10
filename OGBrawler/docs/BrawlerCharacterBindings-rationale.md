@@ -273,7 +273,7 @@ that same body for the root declaration, so the identity holds by construction t
 ## 6. The unfiled OGBrawlerHadouken T34 migration, and why its case is weaker than it looks
 
 **The fact is still true.** Radial (`dAttackRadialSimulation::integrate`'s attachment block), guard
-(`DAttackGuardSimulation.h:268`) and projectile (`BrawlerProjectileSimulation.h:480`) still read a
+(`DAttackGuardSimulation.h:261`) and projectile (`BrawlerProjectileSimulation.h:480`) still read a
 bare `bindings.parentBodyId`, while the machine sub-simulation takes a `CharacterBindings`. Folding
 a bindings field into every sub-simulation's `RuntimeBindings` would remove that duplication.
 

@@ -29,10 +29,12 @@ more of it).
 
 It is a struct and not a namespace so that the whole composition passes as **one template argument**: a session's traits type
 names it as its `Composition`, and og-sim-session's `SessionRuntime` reads `Simulatables`, `Systems` and the core aliases through
-it (§3). Only the template's name reaches file scope (`⛔G-01`).
+it (§3). Of the composition, only the template's name reaches file scope (`⛔G-01`); beside it, since og-brawler-feature-separation
+task A23, is the namespace `brawlerComposition` with the two traits that count the bodies per slot (§2).
 
-The header includes og-simulation's and og-brawler's own headers only: no engine, og-simulation-jolt, og-tickdriver, og-sim-net or
-og-net header. Nothing in it is a function, so it has no `OGSIM_OPTIMIZE_OFF` pair.
+The header includes og-simulation's and og-brawler's own headers and three standard headers (`<cstddef>`, `<type_traits>`,
+`<utility>`, for those traits) only: no engine, og-simulation-jolt, og-tickdriver, og-sim-net or og-net header. Nothing in it is a
+function, so it has no `OGSIM_OPTIMIZE_OFF` pair.
 
 ## §2 What it holds
 
@@ -43,7 +45,7 @@ no `static_assert` (§3; the one it held went in og-brawler-feature-separation t
 |---|---|
 | `Simulatables` | `SimulatableList<SimulatableBrawler>`, the pack |
 | `Storage`, `NetSync`, `InputResolution`, `Reconciliation` | og-simulation's storage and three peers, `apply_t` of the pack |
-| `RenderSnapshot` | `RenderSnapshotT<kMaxSimulatableSlots * 6>` |
+| `RenderSnapshot` | `RenderSnapshotT<kMaxSimulatableSlots * apply_t<brawlerComposition::BodiesPerSlotOf, Simulatables>::value>`: 6 bodies per slot |
 | `IntegrationExecFor`, `IntegrationExec` | the integration executor's bind wrapper and the executor over the pack |
 | `Systems` | the five systems in firing order (§4) |
 | `SystemsExecFor`, `SystemsExec` | the systems executor's bind wrapper and the executor over `Systems` |
@@ -63,9 +65,15 @@ parameter order), and that order is the order of the `Systems` list it is built 
 the same `preIntegrate` pass; og-simulation's assert of the order each declares holds that (§3). The roles each system fires on are not set here: each
 system declares its own role affinity (`kRoleAffinity`), and the executor gates every hook on the role the manager hands it.
 
-**The 6 in `RenderSnapshot`** is the number of bodies in the brawler's physics composite. The class-scope `static_assert` in
-og-tickdriver's `TickDriverPresenter` checks it: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots` times the presenter's
-`kDeclarationsPerSlot` (`declarationCountOf` the source's `PhysicsComposite`, the brawler's physics composite).
+**The bodies per slot in `RenderSnapshot`** are the number of declarations in the physics composite of the one simulatable in
+`Simulatables`, today 6. Until og-brawler-feature-separation task A23 the alias spelled it as the literal 6; since A23,
+`brawlerComposition::BodiesPerSlotOf`, above the struct, derives it as og-simulation-jolt's `JoltTickWorldHost` sizes its shadow
+state slots: the size of the `SimulationComposite` that the simulatable's `getPhysicsComposite()` returns. It is applied to
+`Simulatables` with `apply_t`, so the pack is still spelled only there (`⛔G-01`), and a pack of more than one simulatable fails
+its `static_assert` until it is given its own body count. The class-scope `static_assert` in og-tickdriver's `TickDriverPresenter`
+checks the result: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots` times the presenter's `kDeclarationsPerSlot`
+(`declarationCountOf` the source's `PhysicsComposite`, the brawler's physics composite). og-brawler-tests'
+`SubSimulationOrderTest.cpp` pins the value, 6, and that it equals the bodies the sub-simulation list declares.
 
 ## §3 The compile-time checks
 

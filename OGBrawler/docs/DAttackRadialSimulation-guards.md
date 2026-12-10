@@ -24,6 +24,9 @@ on ([§R](#r-retired-ids)).
 **Re-homed by og-brawler-feature-separation task A5:** G-03, the block predicate's outer gate, to `HoldGuard-guards.md`
 G-01, with the predicate ([§R](#r-retired-ids)).
 
+**Added by og-brawler-feature-separation task A23 (2026-12-10):** G-08, the declaration that the radial integrates
+before movement (`IntegratesBefore`, in `SubSimulation`).
+
 **Not here, because a check holds them now** (rationale §6): `StaticData` non-copyable
 (`static_assert`), `DerivedState` reserve-not-resize (`OG_CHECK`), and the Hadouken-sentinel
 return staying ahead of `setInitialConditions` (`OG_CHECK`). Two more were already compiler-held
@@ -180,6 +183,34 @@ is recorded in rationale §4.4.
 
 **Score (§9.1):** deletion → `yes`; move into a system → a cut at the tag (clause E, destination) →
 `yes`.
+
+---
+
+## G-08 — The radial integrates before movement: `IntegratesBefore` names the weapon's capsule read
+
+**Tag site:** `DAttackRadialSimulation.h`, `struct SubSimulation`, on
+`using IntegratesBefore    = SubSimulationList<brawlerMovementSimulation::SubSimulation>;`.
+
+Added by og-brawler-feature-separation task A23 (2026-12-10). It replaces no comment: the edge was hidden (that
+initiative's design, Revision 3, §5.9, edge E3).
+
+**The adapter read.** `integrate`'s attachment block reads the weapon's parent, the capsule, through the physics
+adapter (`physics.getBodyTransform(bindings.parentBodyId)`) and writes the weapon at the capsule's translation plus
+`bindings.attachmentOffset`. Movement writes the capsule's transform, and on a teleport it moves it: the teleport's
+`setBodyTransform` in `brawlerMovementSimulation::integrate`, on the first tick after `BrawlerRoster::writeSpawnTeleport`
+and on a respawn tick. The radial's `Dependencies` name nothing of movement, so
+this declaration is the edge's only statement; og-simulation's `integrateSubSimulations` refuses a list that runs
+movement first, with `SUB-SIMULATION ORDER`.
+
+**The prohibition.** Do not delete this declaration.
+
+**What breaks if the edit is made.** A list with the radial after movement then builds, and on a teleport tick the weapon
+attaches at the teleport's target instead of at the capsule's position before it. Seen in og-brawler-feature-separation
+task A23 (the radial moved last and this declaration deleted): the six Jolt golden traces fail at tick 1, on
+`A.body0.WeaponAxis.position`; the six call journals and the flat and slope byte oracles fail; and
+`SimulatableBrawler.RespawnAttachment.TheRespawnTickAttachesAtThePreTeleportCapsule` fails.
+
+**Score (§9.1):** deletion of the tagged statement → `yes`.
 
 ---
 

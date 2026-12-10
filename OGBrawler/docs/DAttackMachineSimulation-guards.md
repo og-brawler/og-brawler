@@ -26,6 +26,9 @@ This header is the core since A14: what it still guards is the input to the mach
 accounting (G-02, in `DAttackMachineTypes.h`), the claim one feature's press puts on the other's (G-09)
 and the order the features are asked to start in (G-11).
 
+**Added by og-brawler-feature-separation task A23 (2026-12-10):** G-12, the declaration that the machine integrates
+before movement (`IntegratesBefore`, in `SubSimulation`).
+
 **Provenance.** Converted by og-netcode-v2-field-defects task 18 (2026-09-23). The pre-conversion file
 is og-brawler `b572456` plus task 9's four uncommitted hunks (907 lines, 210 comment lines). Every
 entry opens with the comment it replaces, **verbatim**, marked `<!-- header lines A-B -->` with the
@@ -180,6 +183,34 @@ projectile and interaction scenes' journals and golden traces: 20 cases.
 
 **Placement.** A substitution on the tagged statement. The reorder is typed elsewhere, but it brings the radial's test
 onto this line.
+
+---
+
+## G-12 — The machine integrates before movement: `IntegratesBefore` names the Hadouken's capsule read
+
+**Tag site:** `DAttackMachineSimulation.h`, `struct SubSimulation`, on
+`using IntegratesBefore = SubSimulationList<brawlerMovementSimulation::SubSimulation>;`.
+
+Added by og-brawler-feature-separation task A23 (2026-12-10). It replaces no comment: the edge was hidden (that
+initiative's design, Revision 3, §5.9, edge E1).
+
+**The adapter read.** `launchHadouken` (`ProjectileMachine.h`) reads the capsule's transform through the physics
+adapter, `brawlerMovement::rootTransformOf(characterBindings, …)` (`MovementRootQuery.h`), and spawns the projectile from
+its translation. Movement writes the capsule's transform, and on a teleport it moves it: the teleport's
+`setBodyTransform` in `brawlerMovementSimulation::integrate`, on the first tick after `BrawlerRoster::writeSpawnTeleport`
+and on a respawn tick. No `Dependencies` entry names a body, so this declaration
+is the edge's only statement; og-simulation's `integrateSubSimulations` refuses a list that runs movement first, with
+`SUB-SIMULATION ORDER`.
+
+**The prohibition.** Do not delete this declaration.
+
+**What breaks if the edit is made.** Nothing today, and that is why it is a guard: the machine's `Dependencies` order it
+before movement too (movement's `External` reads the machine's `State`; `MovementDirective.MovementStillDeclaresTheMachineEdge`
+pins that movement before the owner of that `State` is an execution-order violation). A later change that drops that `State` edge would leave the
+capsule read unordered, and a list with movement first would build: a Hadouken launched on a teleport tick would then
+spawn from the teleport's target instead of from where the capsule began the tick.
+
+**Score (§9.1):** deletion of the tagged statement → `yes`.
 
 ---
 

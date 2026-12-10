@@ -639,6 +639,15 @@ local (`SimulationAllInput` refuses a temporary) and calls `dAttackRadialSimulat
 unqualified `integrate` finds the struct's own first), with the block's five arguments in the block's order. Its
 context is the brawler's `TickContext` (`TickContext-rationale.md`).
 
+**`IntegratesBefore` (og-brawler-feature-separation task A23).** `SubSimulation` also declares
+`IntegratesBefore = SubSimulationList<brawlerMovementSimulation::SubSimulation>`; guard G-08 says why. The header names
+movement's `SubSimulation` through a forward declaration beside `class DAttackRadialSequence;`, not through an include:
+movement includes the machine (its `External` names the machine's `State`), and the machine includes this header, so an
+include here would cycle. og-simulation's order check compares the list's types with `std::is_same`, so the declared
+type is never completed here. Since A23 the composite runs the six `SubSimulation`s as one list,
+`simulatableBrawler::SubSimulations`, through og-simulation's `integrateSubSimulations`, which calls
+`integrateSubSimulation` for each in list order.
+
 ---
 
 ## §A The removed comments, VERBATIM

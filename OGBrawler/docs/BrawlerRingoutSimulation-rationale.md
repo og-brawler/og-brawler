@@ -516,6 +516,15 @@ validator resolves them the way it resolves every read/write pair: the HARD edge
 `validateOneExternalRef` drops a soft edge whenever `hasHardEdge` holds between the same two sims.
 The declared order that survives is ringout → movement.
 
+**One list since og-brawler-feature-separation task A23.** Until A23 the order was written twice: in
+`simulatableBrawler::ExecutionOrder`, a hand-written tuple that `findFirstViolation` checked at compile time, and in the
+order of the calls in `SimulatableBrawler::integrate`, which is what ran. A comment at each said the two must agree,
+because reordering only the calls compiled silently. Since A23 the brawler's list `simulatableBrawler::SubSimulations`
+is both: `SimulatableBrawler::integrate` hands it to og-simulation's `integrateSubSimulations`, which runs it in list
+order and checks the same edges, so ring-out placed after movement in the list fails the build with
+`EXECUTION ORDER VIOLATION` (seen failing in A23). `ExecutionOrder` is derived from the list, and the test above
+still checks it.
+
 ---
 
 ## 8. The death arm's condition — the three terms are NOT independent ∴D-01

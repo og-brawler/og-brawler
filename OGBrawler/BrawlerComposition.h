@@ -5,6 +5,7 @@
 #include "OGSimulation/BodySlotOccupancy.h"
 #include "OGSimulation/RenderSnapshot.h"
 #include "OGSimulation/SimulatableList.h"
+#include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationObjectStorage.h"
 #include "OGSimulation/SimulationReconciliation.h"
 #include "OGSimulation/SimulationInputResolution.h"
@@ -20,6 +21,36 @@
 #include "OGBrawler/BrawlerRingoutRespawnSystem.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
 
+#include <cstddef>
+#include <type_traits>
+#include <utility>
+
+namespace brawlerComposition
+{
+template <typename PhysicsCompositeT>
+struct DeclarationCountOf;
+
+template <typename... DeclarationTs>
+struct DeclarationCountOf<SimulationComposite<DeclarationTs...>>
+	: std::integral_constant<std::size_t, sizeof...(DeclarationTs)>
+{
+};
+
+template <typename... SimulatableTs>
+struct BodiesPerSlotOf
+{
+	static_assert(sizeof...(SimulatableTs) == 1,
+		"BrawlerComposition::RenderSnapshot sizes each slot by the one simulatable's physics composite; a pack of more "
+		"than one simulatable needs its own body count (was the literal 6, og-brawler-feature-separation A23)");
+};
+
+template <typename SimulatableT>
+struct BodiesPerSlotOf<SimulatableT>
+	: DeclarationCountOf<std::remove_cvref_t<decltype(std::declval<const SimulatableT&>().getPhysicsComposite())>>
+{
+};
+} // namespace brawlerComposition
+
 template <typename EngineTraitsT>
 struct BrawlerComposition
 {
@@ -29,7 +60,7 @@ struct BrawlerComposition
 	using NetSync         = apply_t<SimulationNetSync,           Simulatables>;
 	using InputResolution = apply_t<SimulationInputResolution,   Simulatables>;
 	using Reconciliation  = apply_t<SimulationReconciliation,    Simulatables>;
-	using RenderSnapshot  = RenderSnapshotT<kMaxSimulatableSlots * 6>;
+	using RenderSnapshot  = RenderSnapshotT<kMaxSimulatableSlots * apply_t<brawlerComposition::BodiesPerSlotOf, Simulatables>::value>;
 
 	template <typename... SimulatableTs>
 	using IntegrationExecFor = SimulationIntegrationExecutor<

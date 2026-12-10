@@ -108,10 +108,10 @@ void SimulatableBrawler::integrate(
         state.get<brawlerMovementSimulation::State>(), staticData.m_movementStaticData, movementBindings, queryAdapter);
     const bool rooted = brawlerGuard::rootsCharacter(input);
 
-    // [og-brawler-feature-separation A22] The tick context, built once: og-simulation's
-    // integrateSubSimulation builds each sub-simulation's dependencies, input view, static data
-    // and bindings from it, and each SubSimulation::integrate(ctx) in its own header builds its
-    // utils and makes its one call. dt, tick, ground and rooted are const members.
+    // [og-brawler-feature-separation A22, A23] The tick context, built once: og-simulation's
+    // integrateSubSimulations runs simulatableBrawler::SubSimulations in list order and, for each, builds
+    // its dependencies, input view, static data and bindings from it; each SubSimulation::integrate(ctx)
+    // builds its utils and makes its one call. dt, tick, ground and rooted are const members.
     brawlerCharacter::TickContext<PhysAdapterT, QueryAdapterT, simulatableBrawler::StaticData, decltype(m_physics)> tickContext{
         .state             = state,
         .input             = input,
@@ -126,36 +126,7 @@ void SimulatableBrawler::integrate(
         .ground            = ground,
         .rooted            = rooted };
 
-    integrateSubSimulation<dAttackMachineSimulation::SubSimulation>(tickContext);
-    integrateSubSimulation<dAttackGuardSimulation::SubSimulation>(tickContext);
-    integrateSubSimulation<brawlerProjectileSimulation::SubSimulation>(tickContext);
-    integrateSubSimulation<dAttackRadialSimulation::SubSimulation>(tickContext);
-
-    // ⛔⛔ [ringout task 2, 2026-09-13] THE RING-OUT SUB-SIM, AND IT RUNS **IMMEDIATELY BEFORE
-    // MOVEMENT** BECAUSE `simulatableBrawler::ExecutionOrder` SAYS SO. THE TWO MUST AGREE.
-    // This block's position and ring-out's slot in that tuple are ONE decision written in two
-    // places, and moving either alone is the bug: the tuple is what `findFirstViolation`
-    // checks at compile time, and THIS ORDER is what actually runs. Reordering the tuple
-    // fails the build; reordering only this block compiles silently.
-    //
-    // WHY BEFORE MOVEMENT, derived and machine-checked by task 1, not re-derived here.
-    // `brawlerRingout::Dependencies` declares two edges to the same neighbour — a const READ
-    // of `brawlerMovementSimulation::State` (soft) and a non-const WRITE of its
-    // `InitialConditions` (hard). `validateOneExternalRef` drops the soft edge when a hard
-    // edge exists between the same pair, so ringout -> movement is the only order the
-    // validator accepts. Concretely: on the respawn tick T ring-out clears the dead bit and
-    // writes the movement teleport seed, and the movement block below consumes that seed
-    // LATER IN THE SAME TICK. Reversed, the seed waits until T+1, ring-out reads a
-    // still-below-plane position with the dead bit already clear, and the character RE-DIES
-    // FOREVER. `Ringout.ExecutionOrder.RingoutIntegratesBeforeMovement` pins both arms.
-    integrateSubSimulation<brawlerRingout::SubSimulation>(tickContext);
-
-    // [movement-sim task 11] THE MOVEMENT SUB-SIM. Runs LAST, matching ExecutionOrder — and
-    // its position is no longer free: it takes `ExternalDeps<const dAttackMachineSimulation::
-    // State&>` to read the flinch (and, from tasks 27/31, the committed Dashing/Launched
-    // states), so the machine sub-sim MUST integrate first. That edge is declared, so
-    // `findFirstViolation` above enforces it rather than this comment.
-    integrateSubSimulation<brawlerMovementSimulation::SubSimulation>(tickContext);
+    integrateSubSimulations(simulatableBrawler::SubSimulations{}, tickContext);
 }
 
 template <PhysicsBodyAdapter PhysAdapterT>

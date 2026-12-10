@@ -29,6 +29,7 @@ OGSIM_OPTIMIZE_OFF
 
 
 class DAttackRadialSequence;
+namespace brawlerMovementSimulation { struct SubSimulation; } // [og-brawler-feature-separation A23] for IntegratesBefore below: an include would cycle (movement includes the machine)
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -361,6 +362,15 @@ struct SubSimulation
 {
 	using Dependencies        = dAttackGuardSimulation::Dependencies;
 	using PhysicsDeclarations = PhysicsDeclarationList<dAttackGuardSimulation::PhysicsDeclaration>;
+	// ⛔ [og-brawler-feature-separation A23] DO NOT REMOVE: the hidden edge E2. integrate reads its parent, the
+	// capsule, through the physics adapter (physics.getBodyTransform(bindings.parentBodyId)), and movement moves
+	// the capsule on a teleport: the first tick after BrawlerRoster::writeSpawnTeleport, and a respawn tick. Run
+	// after movement, the guard would attach at the teleport's target on those ticks instead of where the capsule
+	// was. No Dependencies entry names a body, so this declaration is the edge, and og-simulation's
+	// integrateSubSimulations refuses a list that breaks it ("SUB-SIMULATION ORDER"). Without it, moving the guard
+	// after movement builds, and (seen in A23) the six Jolt golden traces fail at tick 1, the six call journals
+	// fail, and SimulatableBrawler.RespawnAttachment.TheRespawnTickAttachesAtThePreTeleportCapsule fails.
+	using IntegratesBefore    = SubSimulationList<brawlerMovementSimulation::SubSimulation>;
 
 	template <typename CtxT>
 	static void integrate(CtxT& ctx)

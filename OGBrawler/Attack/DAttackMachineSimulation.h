@@ -22,6 +22,7 @@
 #include "OGBrawler/InputSequence/InputSequence.h"
 #include "OGBrawler/InputSequence/GameMotions.h"
 #include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationComparisonGlm.h"
 #include "OGSimulation/SimulationFieldDescriptors.h"
 #include "OGSimulation/OGAssert.h"
@@ -38,6 +39,7 @@
 OGSIM_OPTIMIZE_OFF
 
 class DAttackRadialSequence;
+namespace brawlerMovementSimulation { struct SubSimulation; }
 
 namespace dAttackMachineSimulation
 {
@@ -211,6 +213,8 @@ void integrate3(float deltaTime,
 struct SubSimulation
 {
 	using Dependencies = dAttackMachineSimulation::Dependencies;
+	// ⛔G-12  docs/DAttackMachineSimulation-guards.md
+	using IntegratesBefore = SubSimulationList<brawlerMovementSimulation::SubSimulation>;
 
 	template <typename CtxT>
 	static void integrate(CtxT& ctx)

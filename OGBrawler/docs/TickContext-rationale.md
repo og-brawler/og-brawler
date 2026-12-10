@@ -11,9 +11,9 @@ What the header must keep is held by its two `static_assert`s (§3).
 
 `brawlerCharacter::TickContext<PhysT, QueryT, GameStaticDataT, PhysicsCompositeT>` is the brawler's context for one
 character's tick. `SimulatableBrawler::integrate` builds one, as a named local, after its two pre-steps (the ground
-sample and `rooted`), and runs each of the six sub-simulations through og-simulation's
-`integrateSubSimulation<…::SubSimulation>(tickContext)`, in the order machine, guard, projectile, radial, ring-out,
-movement.
+sample and `rooted`), and hands it with the list `simulatableBrawler::SubSimulations` to og-simulation's
+`integrateSubSimulations`, which runs each of the six sub-simulations through `integrateSubSimulation` in list order:
+machine, guard, projectile, radial, ring-out, movement.
 
 * **Five members are og-simulation's, by name:** `state`, `input`, `derived`, `staticData` and `bodies`. og-simulation's
   `SubSimulationContext` (`SubSimulationList.h`) reads them to build each sub-simulation's `ctx.deps`, `ctx.input`,
@@ -65,9 +65,9 @@ blocks of that function (og-brawler `536f40e`). The context hands a sub-simulati
 
 ## 4. What the context does not do
 
-* **It runs nothing.** The six `integrateSubSimulation` calls are in `SimulatableBrawler::integrate`, by name, in the
-  order the six blocks ran. og-brawler-feature-separation task A23 replaces them with one list and og-simulation's
-  validating loop.
+* **It runs nothing.** `SimulatableBrawler::integrate` makes one call, `integrateSubSimulations`, over the list
+  `simulatableBrawler::SubSimulations` in `SimulatableBrawlerTypes.h`, in the order the six blocks ran. Until
+  og-brawler-feature-separation task A23 it made six `integrateSubSimulation` calls, by name, in that order.
 * **It builds no dependencies, view or bindings.** og-simulation does, per sub-simulation, from the declarations on its
   `SubSimulation` (`Dependencies`, `PhysicsDeclarations`, ring-out's own `staticDataOf`). Each
   `SubSimulation::integrate(ctx)` builds only its utils, as a named `const` local, and makes its one call.

@@ -38,6 +38,7 @@ OGSIM_OPTIMIZE_OFF
 
 
 class DAttackRadialSequence;
+namespace brawlerMovementSimulation { struct SubSimulation; }
 
 
 namespace dAttackRadialSimulation
@@ -508,6 +509,8 @@ struct SubSimulation
 {
 	using Dependencies        = dAttackRadialSimulation::Dependencies;
 	using PhysicsDeclarations = PhysicsDeclarationList<dAttackRadialSimulation::PhysicsDeclaration>;
+	// ⛔G-08  docs/DAttackRadialSimulation-guards.md
+	using IntegratesBefore    = SubSimulationList<brawlerMovementSimulation::SubSimulation>;
 
 	template <typename CtxT>
 	static void integrate(CtxT& ctx)

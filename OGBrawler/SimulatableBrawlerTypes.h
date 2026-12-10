@@ -4,9 +4,9 @@
 #include "OGSimulation/OGTypes.h"
 // Canonical home for the brawler composite simulation: type aggregates
 // (State, DerivedState, AllState, PlayerInput, StaticData) plus the
-// composite's compile-time dependency-graph validation.
+// list of its sub-simulations, SubSimulations, in the order they run.
 //
-// The integrate flow itself lives in SimulatableBrawler::integrate.
+// SimulatableBrawler::integrate runs that list through og-simulation's validating loop.
 
 #include <type_traits>
 #include <utility>
@@ -56,7 +56,7 @@
 // adds no new external dependency to this file beyond the one already above it.
 #include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
-#include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationStateVersion.h"
 
 #include "OGSimulation/CompilerControl.h"
@@ -383,48 +383,38 @@ static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<Sta
 static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<StaticData&>().m_projectileStaticData))>>,
     "StaticData::m_projectileStaticData is a read-only view: write through m_projectile [og-brawler-feature-separation A8b]");
 
-// [Task 55/60] Execution order validation — declared order must satisfy dependency edges.
-// The actual sub-sim integrate calls live in SimulatableBrawler::integrate; this
-// assertion is a structural check on the composite's dependency graph.
+// [og-brawler-feature-separation A23] THE BRAWLER'S SUB-SIMULATIONS, IN THE ORDER THEY RUN. This one
+// list is both the declared order and the run order: SimulatableBrawler::integrate hands it to
+// og-simulation's integrateSubSimulations (OGSimulation/SubSimulationList.h), which runs the entries
+// in list order and refuses to compile a list that breaks an edge:
+//   * a Dependencies edge ("EXECUTION ORDER VIOLATION"): the machine before the radial and the
+//     projectile (it writes their initial conditions), before the guard and before movement (both
+//     read its State); ring-out before movement (it writes movement's teleport seed, which movement
+//     consumes in the same tick: BrawlerRingoutSimulation-rationale.md §7);
+//   * an IntegratesBefore edge ("SUB-SIMULATION ORDER"): the machine, the guard and the radial read
+//     the capsule's transform through the physics adapter, and movement moves the capsule on a
+//     teleport (spawn or respawn), so each declares IntegratesBefore = movement in its own
+//     SubSimulation.
+// Nothing sorts the list: two entries with no edge between them run in the order written.
 //
-// ⛔⛔ [ringout task 2, 2026-09-13] RING-OUT IS PLACED **BEFORE** MOVEMENT, AND THAT ORDER IS
-// CORRECTNESS, NOT TASTE. It was DERIVED AND MACHINE-CHECKED BY TASK 1 — do not re-derive it
-// and do not reverse it. `brawlerRingout::Dependencies` declares two edges to the same
-// neighbour: a const READ of `brawlerMovementSimulation::State` (soft edge, would want
-// movement first) and a non-const WRITE of `brawlerMovementSimulation::InitialConditions`
-// (hard edge, wants ring-out first). `validateOneExternalRef` DROPS the soft edge when a hard
-// edge exists between the same pair, so ringout -> movement is the only order the validator
-// below accepts.
+// NO ORDER IS DECLARED BETWEEN THE PROJECTILE AND THE RADIAL: neither names the other's slices or
+// reads the other's bodies, and their order changes no result. Measured by task A23 on a scratch
+// swap of the two entries: it builds; the flat and slope goldens, the four reference scenes, all 34
+// [GoldenTrace] cases and the Jolt fingerprint are unchanged. Only the call journal differs: every
+// tick holds the same calls, and on 254 of 3590 journalled ticks their order (first at flat tick 462:
+// the projectile's body write against the radial's capsule read).
 //
-// WHAT IT BUYS. On the respawn tick T ring-out clears the dead bit and writes the movement
-// teleport seed; movement consumes that seed LATER IN THE SAME TICK T and puts the body on
-// the spawn point. Reversed, the seed sits unconsumed until T+1, ring-out reads a
-// still-below-plane position at T+1 with the dead bit already clear, and the character
-// RE-DIES FOREVER — compiling cleanly and breaking no existing test. That silence is why the
-// reversal is pinned by a POISON ARM rather than by this comment:
-// `Ringout.ExecutionOrder.RingoutIntegratesBeforeMovement` (BrawlerRingoutSimulationTest.cpp)
-// asserts both arms — the good order yields `ViolationKind::None`, the reversed one
-// `ViolationKind::ExecutionOrderViolation`.
-//
-// WHAT IT COSTS, accepted at task 1: ring-out reads the body position as movement left it at
-// the END of tick T-1, so a death is detected one tick after the crossing. Fixed,
-// deterministic, identical on every peer and through every replay.
-//
-// ⚠ THIS IS NOT THE SERIALIZATION ORDER. The ring-out slices are appended LAST in `State`
-// above (an append, so no offsets moved); the two orders are independent and always have been
-// — the machine writes `projectileIC` while the projectile slices serialize last.
-using ExecutionOrder = std::tuple<
-    dAttackMachineSimulation::Dependencies,
-    dAttackGuardSimulation::Dependencies,
-    dAttackRadialSimulation::Dependencies,
-    brawlerProjectileSimulation::Dependencies,
-    brawlerRingout::Dependencies,
-    brawlerMovementSimulation::Dependencies>;
-inline constexpr auto executionViolation_ =
-    compositeDetail::findFirstViolation<ExecutionOrder>();
-using ExecutionOrderDiagnostic_ =
-    compositeDetail::DecodeViolation<ExecutionOrder, executionViolation_>;
-static_assert(sizeof(ExecutionOrderDiagnostic_) >= 0);
+// ⚠ This is not the serialization order: State above serializes in its own declaration order, with
+// the ring-out slices appended last. The two orders are independent.
+using SubSimulations = SubSimulationList<
+    dAttackMachineSimulation::SubSimulation,
+    dAttackGuardSimulation::SubSimulation,
+    brawlerProjectileSimulation::SubSimulation,
+
+    dAttackRadialSimulation::SubSimulation,
+    brawlerRingout::SubSimulation,
+    brawlerMovementSimulation::SubSimulation>;
+using ExecutionOrder = SubSimulationDependencies_t<SubSimulations>;
 
 template <typename Tuple> struct EveryInputTypeIsAView_;
 template <typename... Deps>
@@ -435,56 +425,6 @@ static_assert(EveryInputTypeIsAView_<ExecutionOrder>::value,
     "(simulatableBrawler::BrawlerInputView): the view must provide static PlayerInputView from(const "
     "simulatableBrawler::SyncedPlayerInput&) in that sub-simulation's own header, must NOT be Serializable "
     "(only SyncedPlayerInput goes on the wire), and must be trivially copyable.");
-
-// ---------------------------------------------------------------------------
-// [movement-sim task 29, F-G6a] THE ORDERING EDGE THE VALIDATOR ABOVE CANNOT SEE.
-//
-// findFirstViolation walks `Dependencies`, and a dependency is only visible to it
-// when it is DECLARED there. The guard declares only
-// `External<const machine::State&>` — yet the projectile and radial sub-sims read
-// the guard's POSE THIS TICK, and they read it through the physics adapter
-// (`getBodyTransform(hit.bodyId)[0]` is the guard forward in the projectile block
-// test; DAttackRadialSimulation does the same for the radial block test). An edge
-// that flows through the adapter is invisible to a graph built from types, so
-// reordering the integrate blocks would silently make both of them read LAST
-// tick's guard facing, with nothing failing to compile and no test failing except
-// by luck.
-//
-// Hence this: the same edge, restated as an index comparison, in the one place
-// the declared order lives. It is deliberately a SEPARATE assertion from the
-// generic one above rather than an entry in `Dependencies` — declaring a
-// dependency the sub-sim does not actually take through the type system would be
-// a lie the ownership validator then has to be taught to tolerate.
-template <typename T, typename Tuple> struct ExecutionIndexOf_;
-template <typename T, typename... Ts>
-struct ExecutionIndexOf_<T, std::tuple<Ts...>>
-    : std::integral_constant<std::size_t, compositeDetail::indexOfBareType<T, Ts...>()> {};
-
-template <typename T>
-inline constexpr std::size_t executionIndexOf_ = ExecutionIndexOf_<T, ExecutionOrder>::value;
-
-static_assert(executionIndexOf_<dAttackGuardSimulation::Dependencies>
-            < executionIndexOf_<brawlerProjectileSimulation::Dependencies>,
-    "The guard sub-simulation must integrate BEFORE the projectile sub-simulation: the "
-    "projectile block test reads the guard's pose off the physics body in the same tick. "
-    "This edge flows through the physics adapter, not through Dependencies, so the "
-    "generic execution-order validator above cannot see it.");
-
-static_assert(executionIndexOf_<dAttackGuardSimulation::Dependencies>
-            < executionIndexOf_<dAttackRadialSimulation::Dependencies>,
-    "The guard sub-simulation must integrate BEFORE the radial sub-simulation: the radial "
-    "block test reads the guard's pose off the physics body in the same tick. This edge "
-    "flows through the physics adapter, not through Dependencies, so the generic "
-    "execution-order validator above cannot see it.");
-
-// ⚠ [ringout task 2, 2026-09-13] AND RING-OUT DELIBERATELY GETS NO `executionIndexOf_`
-// ASSERTION OF ITS OWN. The two above exist for exactly one reason — their edge flows through
-// the physics adapter and is therefore INVISIBLE to `findFirstViolation`. Ring-out's
-// ringout-before-movement edge is the opposite case: it is DECLARED, as
-// `External<brawlerMovementSimulation::InitialConditions&>`, so the generic validator already
-// rejects the reversal at compile time. Restating it here would blur the one distinction this
-// block exists to draw, and would leave a future reader unable to tell which of the three
-// edges the type system actually knows about.
 
 } // namespace simulatableBrawler
 

@@ -1142,3 +1142,12 @@ Two comments of the old block move here with it:
   hit-resolution T3) resets and writes it this step, before any character integrates; `integrate3` reads it to drive
   `HitFlinch` and takes it by `const&`. The context still hands it through `edit<>()`, as the block did
   (`TickContext-rationale.md` §2).
+
+**`IntegratesBefore` (og-brawler-feature-separation task A23).** `SubSimulation` also declares
+`IntegratesBefore = SubSimulationList<brawlerMovementSimulation::SubSimulation>`; guard G-12 says why. The header names
+movement's `SubSimulation` through a forward declaration beside `class DAttackRadialSequence;`, not through an include:
+the movement header includes this one, so including it here would cycle (§1). og-simulation's order check compares the
+list's types with `std::is_same`, so the declared type is never completed here. The header includes
+`OGSimulation/SubSimulationList.h` for `SubSimulationList`. Since A23 the composite runs the six `SubSimulation`s as one
+list, `simulatableBrawler::SubSimulations`, through og-simulation's `integrateSubSimulations`, which calls
+`integrateSubSimulation` for each in list order.

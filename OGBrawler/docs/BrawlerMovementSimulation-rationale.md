@@ -3382,8 +3382,14 @@ composites, `ctx.input` from `PlayerInputView::from`, and `ctx.staticData()` and
 temporary) and calls `brawlerMovementSimulation::integrate`, qualified, with the block's seven arguments in the block's
 order: `ctx.game.dt`, the `AllInput`, the static data, `ctx.deps`, the bindings,
 `ctx.game.derived.template get<brawlerInboundHit::DerivedState>()` and `ctx.game.rooted`. Its context is the brawler's
-`TickContext` (`TickContext-rationale.md`). Movement still runs last, and the comment that says why stays at its call in
-`SimulatableBrawler::integrate`.
+`TickContext` (`TickContext-rationale.md`). Movement still runs last. Until task A23 the comment that said why stood at its
+call in `SimulatableBrawler::integrate`; A23 replaced the six calls with og-simulation's `integrateSubSimulations` over
+the list `simulatableBrawler::SubSimulations`, and the comment's content moves here: [movement-sim task 11] movement's
+position is not free, because its `Dependencies` take `ExternalDeps<const dAttackMachineSimulation::State&>` to read the
+flinch and the committed states, so the machine must integrate first. That edge is declared, so og-simulation's check
+enforces it, not a comment. Since A23 movement is also the target of the `IntegratesBefore` that the machine, the guard
+and the radial declare: each reads the capsule through the physics adapter, which movement moves on a teleport (the
+first tick after `BrawlerRoster::writeSpawnTeleport`, and a respawn tick).
 
 **The tick in the utils.** The block's comment on its utils moves here: [movement-sim task 11] the tick joins `dt` in
 movement's utils, the projectile's shape, because the Cadence model commits a direction on a period boundary and the
