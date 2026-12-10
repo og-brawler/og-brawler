@@ -30,9 +30,9 @@ movement, made from what the attacks and the guard decided, and it belongs to ne
 
 `machineFreezesMovement`, `machineLaunchesMovement` and `machineLocksMovement` moved verbatim from
 `BrawlerMovementSimulation.h`, with their names and their namespace `brawlerMovementSimulation` (the initiative keeps
-names and namespaces on a move). They are not private to the directive because two tests outside the movement call one
-of them by name: `PlatformEdgeTest.cpp` and `SupportLawScorecardTest.cpp` use
-`brawlerMovementSimulation::machineLaunchesMovement`. `BrawlerMovementSimulation.h` includes this header, so every file
+names and namespaces on a move). They are not private to the directive because three tests outside the movement call
+one of them by name: `PlatformEdgeTest.cpp`, `RadialSupportLawScorecardTest.cpp` and
+`InteractionSupportLawScorecardTest.cpp` use `brawlerMovementSimulation::machineLaunchesMovement`. `BrawlerMovementSimulation.h` includes this header, so every file
 that reached the predicates through it still does.
 
 Their history (why the freeze and the launch are two whole predicates, why `HitFlinch` alone stopped freezing, why the
