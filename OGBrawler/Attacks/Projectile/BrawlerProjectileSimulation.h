@@ -698,4 +698,16 @@ struct SerializableFields<brawlerProjectileSimulation::InitialConditions>
 static_assert(SimulationState<brawlerProjectileSimulation::State>);
 static_assert(SimulationInitialConditions<brawlerProjectileSimulation::InitialConditions>);
 
+// [og-brawler-feature-separation A24c] The projectile's bytes on the wire: og-simulation's compositeSyncSize of the two
+// slices the brawler's state composite carries for it, its InitialConditions and its State. It holds no number. The
+// expected size is pinned in the projectile's test folder (ProjectileWireSizeTest.cpp); the composite's size pins add
+// it to the core's kCoreBytes and to the other feature's wireSyncSize().
+namespace brawlerProjectileSimulation
+{
+constexpr std::uint32_t wireSyncSize()
+{
+    return compositeSyncSize<InitialConditions, State>();
+}
+} // namespace brawlerProjectileSimulation
+
 OGSIM_OPTIMIZE_ON

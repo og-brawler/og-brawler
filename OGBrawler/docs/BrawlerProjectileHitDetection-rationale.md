@@ -298,10 +298,10 @@ system's namespace, because the pass began (og-netcode-v2-field-defects task 17)
 system that calls it now is `brawlerProjectile::HitDetectionSystem` (`ProjectileHitDetectionSystem.h`), in the same
 namespace, so it calls the pass unqualified.
 
-The header ends with three using-declarations in `brawlerHitDetection`, one per name. They kept every caller that
-names the old namespace building unedited: the old hit detection system, which called the three unqualified from inside
-that namespace, and the og-brawler-tests files that name `brawlerHitDetection::detectProjectileHits`. A
-using-declaration names the same entity, so the old and the new name reach one function. og-brawler-feature-separation task A10b
-deleted the old system; the three test files that name `brawlerHitDetection::detectProjectileHits`
-(`BrawlerProjectileHitDetectionTest.cpp`, `BrawlerProjectileSimulationTest.cpp`, `GroundAlignedProjectileBlockTest.cpp`)
-still do, and A10b's brief did not move them, so the declarations stay until a task does.
+Until og-brawler-feature-separation task A24c the header ended with three using-declarations in `brawlerHitDetection`,
+one per name. They kept every caller that named the old namespace building unedited: the old hit detection system, which
+called the three unqualified from inside that namespace, and three og-brawler-tests files that called the pass through
+the old namespace (`BrawlerProjectileHitDetectionTest.cpp`, `BrawlerProjectileSimulationTest.cpp`,
+`GroundAlignedProjectileBlockTest.cpp`). og-brawler-feature-separation task A10b deleted the old system. A24c re-spelled
+the three test calls `brawlerProjectile::detectProjectileHits` and removed the declarations, so the three names are
+reached only through `brawlerProjectile`.

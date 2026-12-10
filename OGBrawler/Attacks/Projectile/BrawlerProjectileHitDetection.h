@@ -201,11 +201,4 @@ void detectProjectileHits(float deltaSeconds, std::uint32_t tick,
 
 } // namespace brawlerProjectile
 
-namespace brawlerHitDetection
-{
-using brawlerProjectile::ProjectileShooter;
-using brawlerProjectile::projectileShooterOf;
-using brawlerProjectile::detectProjectileHits;
-} // namespace brawlerHitDetection
-
 OGSIM_OPTIMIZE_ON

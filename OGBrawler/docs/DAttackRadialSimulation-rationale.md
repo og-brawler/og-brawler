@@ -366,6 +366,12 @@ two rigs whose engine handles differ byte for byte. Planting the per-process roo
 * **`network()`** has no callers (grep, task 19). `State` is a plain aggregate, so no getter/setter
   registration is needed (task 44).
 * The `SerializableFields` specializations (task 39) define the wire layout of the three types.
+* **`wireSyncSize()`** (og-brawler-feature-separation task A24c) is the radial's size on the wire: og-simulation's
+  `compositeSyncSize` of `InitialConditions` and `State`, the two slices that `simulatableBrawler::State` carries for the
+  radial. It holds no number, and it is defined after the two `SerializableFields` specializations. The expected size,
+  83 B (20 + 63), is pinned in the radial's test folder, in `RadialWireSizeTest.cpp`, beside the two slices' own pins.
+  The composite's size pins in og-brawler-tests add it to the core's `kCoreBytes` and to the other feature's
+  `wireSyncSize()`.
 
 ## 6. Fences that are CHECKS, not comments
 

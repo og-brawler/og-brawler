@@ -554,6 +554,14 @@ struct SerializableFields<dAttackRadialSimulation::State>
 static_assert(SimulationState<dAttackRadialSimulation::State>);
 static_assert(SimulationInitialConditions<dAttackRadialSimulation::InitialConditions>);
 
+namespace dAttackRadialSimulation
+{
+constexpr std::uint32_t wireSyncSize()
+{
+	return compositeSyncSize<InitialConditions, State>();
+}
+}
+
 OGSIM_OPTIMIZE_ON
 
 

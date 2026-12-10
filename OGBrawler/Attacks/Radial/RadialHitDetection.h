@@ -33,8 +33,6 @@ OGSIM_OPTIMIZE_OFF
 namespace brawlerHitDetection
 {
 
-using brawlerMovement::TargetCapsule;
-
 inline constexpr int kCapsuleBandSamples = 17;
 static_assert(kCapsuleBandSamples % 2 == 1 && kCapsuleBandSamples >= 3,
 	"brawlerHitDetection::kCapsuleBandSamples must be odd and at least 3: the middle sample is the capsule centre "
@@ -54,7 +52,7 @@ static_assert(capsuleBandSampleFraction(kCapsuleBandSamples / 2) == 0.f
 
 // ∴D-05  docs/RadialHitDetection-rationale.md
 inline bool capsuleOverlapsAttackBand(const glm::vec3& pivot, const glm::vec3& axis, const DAttackCircle& circle,
-	const glm::vec3& centre, const TargetCapsule& capsule)
+	const glm::vec3& centre, const brawlerMovement::TargetCapsule& capsule)
 {
 	const float h = capsule.halfHeight - capsule.radius;
 	OG_CHECK(h >= 0.f,
@@ -85,7 +83,7 @@ inline bool capsuleOverlapsAttackBand(const glm::vec3& pivot, const glm::vec3& a
 template <typename PhysicsReaderType, typename SpatialQueryAdapterType, typename TargetIdResolverType>
 void detectRadialHits(float deltaSeconds,
 	const dAttackRadialSimulation::StaticData& staticData,
-	const TargetCapsule& targetCapsule,
+	const brawlerMovement::TargetCapsule& targetCapsule,
 	const dAttackRadialSimulation::InitialConditions& initialConditions,
 	const dAttackRadialSimulation::State& state,
 	const dAttackRadialSimulation::RuntimeBindings& bindings,

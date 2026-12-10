@@ -25,10 +25,10 @@ before A6, the same expression, so every caller gets the bits it got before (§2
 
 `brawlerMovement::TargetCapsule` holds `radius` and `halfHeight`, where `halfHeight` is the total half height including the
 caps (the paragraph "The capsule" in `RadialHitDetection-rationale.md` §5). It was declared in `brawlerHitDetection` until
-A6. `brawlerHitDetection::TargetCapsule` is now a using-declaration of it in `RadialHitDetection.h` (in
-`BrawlerHitDetectionSystem.h` too from A6 until og-brawler-feature-separation task A10b deleted that header; A9
-repeated it in the detector's header), kept for the
-five test files that spell it that way.
+A6. A using-declaration of it then stayed in that namespace (in `BrawlerHitDetectionSystem.h` from A6 until
+og-brawler-feature-separation task A10b deleted that header; A9 repeated it in the detector's header,
+`RadialHitDetection.h`) for the five test files that spelled the old name. og-brawler-feature-separation task A24c
+re-spelled them `brawlerMovement::TargetCapsule` and removed the declaration.
 
 ## 2. Bit-exact with what it replaced
 
