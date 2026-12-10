@@ -4,7 +4,8 @@
 Source: `OGBrawler/Presentation/BrawlerPresentation.h`. Guards: `BrawlerPresentation-guards.md` (G-01 … G-03). Tests:
 og-brawler-tests' `PresentationDrawListTest.cpp` (the pass, against a copy of the pass's sequence and through the draw
 list; with `RadialDrawPinsTest.cpp` and `ProjectileDrawPinsTest.cpp`, each group's calls, §3), `PresentationConceptTest.cpp` (the concept the pass reads the session through, the facing rule, `poseFrameOf`) and
-`PresentationRegistrationTest.cpp` (`registerVizVolumes`, and the pose's active attack sequence).
+`RadialPresentationRegistrationTest.cpp` (`registerVizVolumes`) and `InteractionPresentationRegistrationTest.cpp` (the
+pose's active attack sequence).
 
 ## 1. What it is for
 

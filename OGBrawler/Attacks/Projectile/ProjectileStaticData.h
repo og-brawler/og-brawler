@@ -24,7 +24,7 @@ inline HitReactionSpec authoredHitOnFlinchReaction()
         // reaction kind — user ruling 2026-09-21) launches it instead of stunning it. HAND-AUTHORED:
         // speed 17.89, the user's re-tune of task 88's 20 (the melee knockback's): 17.89^2 / (2 * 40)
         // = 4 m, and the dwell resolves to max(0, 17.89 / launchDecel) = 0.44725 s. Selected in
-        // brawlerHitRouting::System branch 3; pinned absolutely in BrawlerHitRoutingTest.cpp.
+        // brawlerHitRouting::System branch 3; pinned absolutely in ProjectileHitRoutingTest.cpp.
         // [og-brawler-feature-separation A12b] Selected in brawlerProjectile::reportHits now.
     return HitReactionSpec{ HitReactionKind::Knockback, 17.89f, 0.f, SameTickPrecedence::Overriding };
 }

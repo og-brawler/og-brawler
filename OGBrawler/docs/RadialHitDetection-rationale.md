@@ -6,6 +6,7 @@
 <!-- lint-external-ref: BrawlerHitDetectionSystem-rationale.md -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's rationale doc, deleted with it after every section was re-homed; named where a section says where it came from. It must NOT resolve -->
 <!-- lint-external-ref: brawlerHitDetection::System -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system, split into brawlerRadial::HitDetectionSystem and brawlerProjectile::HitDetectionSystem; named in history. It must NOT resolve -->
 <!-- lint-external-ref: brawlerHitDetection::System::postIntegrate -- RETIRED by og-brawler-feature-separation task A10b with the old hit detection system (its pass ran in postIntegrate until og-netcode-v2-field-defects task 20); named in history. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerHitDetectionSystemTest.cpp -- DELETED by og-brawler-feature-separation task A24b: its cases are in Attacks/Radial/RadialHitDetectionSystemTest.cpp and Attacks/Interaction/InteractionHitDetectionSystemTest.cpp. Named in a dated record, kept as it stood. It must NOT resolve -->
 # `RadialHitDetection.h` — rationale
 
 The law, the provenance and the derivations of the melee detector. The **prohibitions** are in
@@ -100,7 +101,7 @@ directly, after `integrate`, which is the production tick's order.
 				// longer load-bearing but is kept correct for standalone-body cases.
 ```
 
-The order-swap rig in `BrawlerHitDetectionSystemTest.cpp` reports the target's body and guard
+The order-swap rig in `RadialHitDetectionSystemTest.cpp` reports the target's body and guard
 with the same root id, which is this merge's precondition.
 
 **Re-homed (og-brawler-feature-separation task A10a, 2026-12-09).** Until A10a this section was `BrawlerHitDetectionSystem-rationale.md` §2, with id D-02. og-brawler-feature-separation task A9 moved the code it describes into this header verbatim; A10a moved the section here verbatim after an R0 check of every sentence against the tree. The order-swap rig in `BrawlerHitDetectionSystemTest.cpp` still reports body and guard with one root id. No sentence needed a correction.

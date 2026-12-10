@@ -107,7 +107,7 @@ rotation to compose; the smoother checks that of every root.
   member as `Smooth`, so a misspelling would silently restore the blend. The `static_assert` right
   after the declaration requires `SnapInRootFrame`; its message names the circling. A misspelt
   member was seen to fail it with C2338.
-* **Tests:** `DAttackRenderCorrectionPolicyTest.cpp` in og-brawler-tests runs the real
+* **Tests:** `InteractionRenderCorrectionPolicyTest.cpp` in og-brawler-tests runs the real
   `fillRenderSnapshot`, `RenderCorrectionCapture` and `RenderCorrectionSmoother` on a one-brawler
   storage.
   `DAttack.RenderCorrection.ASwingLearnedFromACorrectionDrawsTheBladeInItsSwingPlaneOnEveryFrame`
@@ -234,7 +234,7 @@ those is a path out of the function, and a tick that leaves by any of them regis
 detector's gate reads the `currenSequenceId` `integrate` left, which each of them leaves Invalid). So
 the tick must publish none. Until task 20 this was the only production clear site; the detector now
 clears the same two signals first thing in each pass (its G-13). Test rigs also clear by hand
-(`BrawlerHitRoutingTest.cpp`). The tags are G-04 and G-05.
+(`RadialHitRoutingTest.cpp`, `InteractionHitRoutingTest.cpp`). The tags are G-04 and G-05.
 
 ### 4.3 ⛔ The ledger is NOT cleared in `integrate` or `setInitialConditions` (untagged)
 

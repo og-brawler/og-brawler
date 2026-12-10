@@ -878,13 +878,14 @@ follow-up. Both were measured by deleting the gate (the guard's R0).
 
 ### 14.4 Pins
 
-All in `AttackStateTransitionTest.cpp`, tags `[DAttack][AttackTransitions]`:
-`LeftSwingFollowUpWithAttack1`, `RightSwingFollowUpWithAttack2`, `PreviouslyWorkingFollowUpsStillChain`,
-`OppositeOrForwardPressIsNotAFollowUp`, `FirstSwingAfterProjectileIsNormal`,
-`ProjectileInputMidSwingIsNotAFollowUp`, `DualPressCannotHijackProjectile`,
-`FollowUpPressIsTheClassifiedSideWithoutProjectileIntent` and
-`DualPressOnAGuardBlockTickQueuesNothing`. Each one's pre-change result is in
-`AttackStateTransitionTest-rationale.md` §4.
+Tags `[DAttack][AttackTransitions]`, in og-brawler-tests' feature folders since og-brawler-feature-separation task A24b:
+`LeftSwingFollowUpWithAttack1`, `RightSwingFollowUpWithAttack2`, `PreviouslyWorkingFollowUpsStillChain` and
+`OppositeOrForwardPressIsNotAFollowUp` in `RadialAttackStateTransitionTest.cpp`;
+`DualPressCannotHijackProjectile` in `ProjectileAttackStateTransitionTest.cpp`; `FirstSwingAfterProjectileIsNormal`,
+`ProjectileInputMidSwingIsNotAFollowUp`, `FollowUpPressIsTheClassifiedSideWithoutProjectileIntent` and
+`DualPressOnAGuardBlockTickQueuesNothing` in `InteractionAttackStateTransitionTest.cpp`. Each one's pre-change result
+is in §4 of its file's rationale (`RadialAttackStateTransitionTest-rationale.md`,
+`ProjectileAttackStateTransitionTest-rationale.md`, `InteractionAttackStateTransitionTest-rationale.md`).
 
 ---
 
@@ -1010,7 +1011,7 @@ aim rotation axis (the second bullet).
       is unchanged (0 at angle 0, 6.4e-8 at π). Since og-input-latency task 22 the difference at π is 1.75e-7, twice
       `|sin(π)|` of the float π: `simTrig::atan2(1, 4.37e-8)` rounds the half angle to the float π/2 (0x3fc90fdb) where
       `std::atan2` gave the float below it (0x3fc90fda), so the stored angle is the float π itself (derived from
-      those two results; `GroundAlignedMachineTest.cpp`'s pole check, 2e-7 since then).
+      those two results; `InteractionGroundAlignedMachineTest.cpp`'s pole check, 2e-7 since then).
     * **Why it is acceptable.** Every consumer rebuilds the rotation from the pair (`simTrig::rotate(angle, axis)`
       in the radial body, hit detection, the routing and the `up=` log; `glm::rotate` in the visualization), so
       none reads the axis's sign alone. The slope path has always stored whatever `toAngleAxis` returns, and one path replaces two.

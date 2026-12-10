@@ -7,6 +7,8 @@
 <!-- lint-external-ref: HitDetection.FiresBeforeTraitSeesTheExecutorOrder -- RENAMED by og-brawler-feature-separation task A10b to HitDetection.TheShippedSystemsOrderBuilds (its reversed and missing sections became seen-failing arms); named in a quoted retired section. It must NOT resolve -->
 <!-- lint-external-ref: wasProjectileBlockedThisTick -- RETIRED by og-attackstatetransition-cleanup task 4: named here as one of the three signals task 20 moved. It must NOT resolve -->
 <!-- lint-external-ref: ActorInstanceHandle.cpp -- Unreal Engine 5.6 source (Engine/Source/Runtime/Engine/Private/Engine/), outside every scan root; read with gh api at commit cdda65ce -->
+<!-- lint-external-ref: HitDetectionSystemsTest.cpp -- DELETED by og-brawler-feature-separation task A24b: its cases are in Attacks/Radial/RadialHitDetectionSystemsTest.cpp and Attacks/Interaction/InteractionHitDetectionSystemsTest.cpp. Named in a dated record, kept as it stood. It must NOT resolve -->
+<!-- lint-external-ref: HitDetectionSystemsTest-rationale.md -- DELETED by og-brawler-feature-separation task A24b: split with its source into the two feature files' rationale docs; the record of A10b's deleted comparison cases is in InteractionHitDetectionSystemsTest-rationale.md. Named in a dated record, kept as it stood. It must NOT resolve -->
 # `RadialHitDetectionSystem.h` — rationale
 
 `brawlerRadial::HitDetectionSystem`: the og-simulation system that runs the melee detection pass. The **prohibitions** are in

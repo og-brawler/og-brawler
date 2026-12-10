@@ -184,7 +184,7 @@ retired the knob.
 * **The melee row's two direction members have defaults**, so a row that authors only its core reaction keeps
   the tangent. Task 9 appended them to the core reaction row; og-brawler-feature-separation task A12a (OQ6) moved them
   to the radial's melee row, which holds the core row. They live in StaticData and are never serialized.
-* **Pinned** by `GroundAlignedHitRoutingTest.cpp`: the authored `{ { Knockback, 20, 0 }, AuthoredInSwingFrame,
+* **Pinned** by `RadialGroundAlignedHitRoutingTest.cpp`: the authored `{ { Knockback, 20, 0 }, AuthoredInSwingFrame,
   normalize(kForward + kUp) }` row on a 30° attacker writes `R_ic · dir`, 45° forward-up in the attacker's
   ground frame, within 1e-6. Measured by poison (task 9, `directionSource` ignored): that case goes RED with
   12 failed assertions, `|world - R_ic dir| = 0.965926` at heading 0.
