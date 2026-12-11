@@ -101,9 +101,9 @@ void integrate3(float deltaTime,
 	const AllInput<PhysicsAdapterType>& input,
 	Dependencies deps,
 	const simulatableBrawler::CharacterBindings& characterBindings,
-	const brawlerInboundHit::DerivedState& inboundHit,
-	const brawlerGround::GroundSample& ground)
+	const brawlerInboundHit::DerivedState& inboundHit)
 {
+	const brawlerGround::GroundSample& ground = deps.externalDerived.get<brawlerGround::GroundSample>();
 	const dAttackRadialSimulation::State& attackState = deps.external.get<dAttackRadialSimulation::State>();
 	dAttackRadialSimulation::InitialConditions& attackIntialConditions = deps.external.edit<dAttackRadialSimulation::InitialConditions>();
 	brawlerProjectileSimulation::InitialConditions& projectileIC = deps.external.edit<brawlerProjectileSimulation::InitialConditions>();
@@ -222,8 +222,7 @@ struct SubSimulation
 		const IntegrationUtils<typename CtxT::Game::PhysicsAdapter> utils(ctx.game.dt, ctx.game.tick,
 			ctx.game.staticData.m_attackSequences, ctx.game.physics, ctx.game.staticData.m_projectileStaticData);
 		dAttackMachineSimulation::integrate3(ctx.game.dt, AllInput<typename CtxT::Game::PhysicsAdapter>(ctx.input, utils),
-			ctx.deps, ctx.game.characterBindings, ctx.game.derived.template edit<brawlerInboundHit::DerivedState>(),
-			ctx.game.ground);
+			ctx.deps, ctx.game.characterBindings, ctx.game.derived.template edit<brawlerInboundHit::DerivedState>());
 	}
 };
 

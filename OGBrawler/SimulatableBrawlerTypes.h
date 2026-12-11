@@ -55,6 +55,9 @@
 // movement header (it reads that State and writes that InitialConditions), so this include
 // adds no new external dependency to this file beyond the one already above it.
 #include "OGBrawler/BrawlerRingoutSimulation.h"
+// [og-brawler-feature-separation P3] THE GROUND SAMPLE'S SUB-SIM: it owns the GroundSample slice of
+// DerivedState below and is the first entry of SubSimulations.
+#include "OGBrawler/Movement/GroundSampleSubSimulation.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationStateVersion.h"
@@ -172,7 +175,13 @@ using DerivedState = SimulationDerivedComposite<
     // brawlerHitRouting::System::preIntegrate applies them and clears every slice, so it is empty
     // outside that pass. No integrate reads it, so it is in no Dependencies. Off-wire (see D1),
     // held by the alias above, as the inbound slice is.
-    brawlerAttack::ReportedHits
+    brawlerAttack::ReportedHits,
+    // [og-brawler-feature-separation P3] The per-tick ground sample, APPENDED. Owned by the ground
+    // sub-simulation (brawlerGround::SubSimulation, the first entry of SubSimulations below), which
+    // writes it from the start-of-tick movement State; the machine and the guard read it through
+    // their ExternalDerived. Until P3 it was computed in SimulatableBrawler::integrate and held in
+    // the tick context. Off-wire (see D1), held by the alias above.
+    brawlerGround::GroundSample
 >;
 
 class AllState
@@ -391,10 +400,17 @@ static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<Sta
 //     projectile (it writes their initial conditions), before the guard and before movement (both
 //     read its State); ring-out before movement (it writes movement's teleport seed, which movement
 //     consumes in the same tick: BrawlerRingoutSimulation-rationale.md §7);
+//     [og-brawler-feature-separation P3] the ground sample before the machine and the guard (it owns
+//     the GroundSample slice of DerivedState, which both read);
 //   * an IntegratesBefore edge ("SUB-SIMULATION ORDER"): the machine, the guard and the radial read
 //     the capsule's transform through the physics adapter, and movement moves the capsule on a
 //     teleport (spawn or respawn), so each declares IntegratesBefore = movement in its own
 //     SubSimulation.
+//     [og-brawler-feature-separation P3] The ground sample reads movement's State before movement
+//     integrates (the start-of-tick value the sample was always taken from), and declares
+//     IntegratesBefore = movement too: og-simulation accepts that read only from a reader that lists
+//     the State's owner in IntegratesBefore, and refuses the list without it ("EXECUTION ORDER
+//     VIOLATION" naming movement's State).
 // Nothing sorts the list: two entries with no edge between them run in the order written.
 //
 // NO ORDER IS DECLARED BETWEEN THE PROJECTILE AND THE RADIAL: neither names the other's slices or
@@ -407,6 +423,7 @@ static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<Sta
 // ⚠ This is not the serialization order: State above serializes in its own declaration order, with
 // the ring-out slices appended last. The two orders are independent.
 using SubSimulations = SubSimulationList<
+    brawlerGround::SubSimulation,
     dAttackMachineSimulation::SubSimulation,
     dAttackGuardSimulation::SubSimulation,
     brawlerProjectileSimulation::SubSimulation,

@@ -752,7 +752,8 @@ the block's three arguments in the block's order. Its context is the brawler's `
 
 * **Its own `staticDataOf`.** Ring-out declares no `PhysicsDeclarations` (§4), so og-simulation has no declaration to
   read static data from; `SubSimulation::staticDataOf` returns the game's `m_ringoutStaticData`, which is what the
-  block passed. It is the only one of the six that declares one.
+  block passed. It is the only one of the brawler's sub-simulations that declares one (P3's ground sample reads
+  movement's declaration's).
 * **Still no `dt`.** Every context carries `ctx.game.dt`; this `integrate(ctx)` does not read it. Guard G-02 holds why,
   and since A22 also quotes the call site's prohibition.
 <!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->

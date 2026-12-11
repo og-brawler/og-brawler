@@ -103,7 +103,7 @@ composite and this slice lives on the `DerivedState` composite.
 ```
 
 The machine header also includes the leaf `BrawlerGroundFrame.h` (og-ground-aligned-attacks task 4) for
-`brawlerGround::GroundSample`, the type of `integrate3`'s ground parameter (§17). It is a leaf for the same
+`brawlerGround::GroundSample`, the type of the ground sample `integrate3` reads (§17). It is a leaf for the same
 reason as `BrawlerCharacterBindings.h`: the movement header, which produces the sample, includes this one.
 og-ground-aligned-attacks task 5 added og-simulation's `OGSimulation/SurfaceFrame.h` for the ground-frame
 helpers the two attack writers use (§16), and glm's matrix-transform and 3×3-matrix headers for the
@@ -1037,13 +1037,17 @@ aim rotation axis (the second bullet).
 
 ## 17. The ground sample parameter (og-ground-aligned-attacks task 4)
 
-`integrate3` takes a last parameter `const brawlerGround::GroundSample& ground` (`BrawlerGroundFrame.h`),
-the brawler's ground normal for this tick. `SimulatableBrawler::integrate` computes it once per tick,
-before this call, with `brawlerMovementSimulation::sampleAttackGround` (through `brawlerMovement::attackGroundOf` since
-og-brawler-feature-separation task A6), and passes the same sample to the
-guard sub-simulation. Like the inbound slice it is a plain by-reference parameter, not an `ExternalDeps`
-entry: it is not state and has no owner, it is re-sampled from wire-restored movement state every tick
-(`BrawlerGroundFrame-rationale.md` §2).
+`integrate3` reads the brawler's ground normal for this tick, a `const brawlerGround::GroundSample&`
+(`BrawlerGroundFrame.h`), from its dependencies: the first line of its body binds
+`deps.externalDerived.get<brawlerGround::GroundSample>()` to the local `ground`. The sample is the `GroundSample` slice
+of the composite's `DerivedState`, written once per tick, before the machine, by the ground sample's sub-simulation
+`brawlerGround::SubSimulation` (`GroundSampleSubSimulation-rationale.md`) with
+`brawlerMovementSimulation::sampleAttackGround` (through `brawlerMovement::attackGroundOf` since
+og-brawler-feature-separation task A6); the guard reads the same slice. It is off the wire and re-sampled from
+wire-restored movement state every tick (`BrawlerGroundFrame-rationale.md` §2). Until og-brawler-feature-separation task
+P3 it was `integrate3`'s last parameter, `const brawlerGround::GroundSample& ground`, a plain by-reference parameter
+like the inbound slice: `SimulatableBrawler::integrate` computed it before the sub-simulations ran, and the tick context
+carried it.
 
 `integrate3` forwards it to every `launchHadouken` and `setRadialSimulationInitialConditions` call it
 makes, because those are the two places an attack's frame is fixed: the Hadouken launch writes the
@@ -1118,10 +1122,11 @@ written and seen green on the code before A14; and the machine differential, bit
 
 `struct SubSimulation`, at the end of the namespace, is what is left of the machine's block in
 `SimulatableBrawler::integrate`. og-simulation's `integrateSubSimulation` (`SubSimulationList.h`) builds `ctx.deps`
-from `Dependencies` and the state composite, and `ctx.input` from `PlayerInputView::from`; `integrate(ctx)` builds the
-utils as a named `const` local (`SimulationAllInput` refuses a temporary) and makes the one call,
-`dAttackMachineSimulation::integrate3`, qualified (an unqualified `integrate3` would be looked up in the struct first),
-with the block's six arguments in the block's order. It declares no `PhysicsDeclarations`: the machine owns no body.
+from `Dependencies` and the two composites (the derived one since P3, for the ground sample), and `ctx.input` from
+`PlayerInputView::from`; `integrate(ctx)` builds the utils as a named `const` local (`SimulationAllInput` refuses a
+temporary) and makes the one call, `dAttackMachineSimulation::integrate3`, qualified (an unqualified `integrate3` would
+be looked up in the struct first), with the block's arguments in the block's order: six until P3, five since (the
+sixth, the ground sample, is read from `ctx.deps`, §17). It declares no `PhysicsDeclarations`: the machine owns no body.
 Its context is the brawler's `TickContext` (`TickContext-rationale.md`).
 
 | the block's argument (og-brawler `536f40e`) | now |
@@ -1131,7 +1136,7 @@ Its context is the brawler's `TickContext` (`TickContext-rationale.md`).
 | `deps` | `ctx.deps` |
 | `m_characterBindings` | `ctx.game.characterBindings` |
 | `derivedState.edit<brawlerInboundHit::DerivedState>()` | `ctx.game.derived.template edit<brawlerInboundHit::DerivedState>()` |
-| `ground` | `ctx.game.ground` |
+| `ground` | none since P3: `integrate3` reads it from `ctx.deps` (§17); from A22 to P3, the tick context's `ground` member |
 
 Two comments of the old block move here with it:
 
@@ -1150,6 +1155,6 @@ Two comments of the old block move here with it:
 movement's `SubSimulation` through a forward declaration beside `class DAttackRadialSequence;`, not through an include:
 the movement header includes this one, so including it here would cycle (§1). og-simulation's order check compares the
 list's types with `std::is_same`, so the declared type is never completed here. The header includes
-`OGSimulation/SubSimulationList.h` for `SubSimulationList`. Since A23 the composite runs the six `SubSimulation`s as one
-list, `simulatableBrawler::SubSimulations`, through og-simulation's `integrateSubSimulations`, which calls
+`OGSimulation/SubSimulationList.h` for `SubSimulationList`. Since A23 the composite runs its `SubSimulation`s (six, and
+seven since P3 put the ground sample's first) as one list, `simulatableBrawler::SubSimulations`, through og-simulation's `integrateSubSimulations`, which calls
 `integrateSubSimulation` for each in list order.

@@ -6,7 +6,6 @@
 #include <type_traits>
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGBrawler/BrawlerCharacterBindings.h"
-#include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGSimulation/SubSimulationList.h"
 
 namespace brawlerCharacter
@@ -29,14 +28,12 @@ struct TickContext
     PhysT& physics;
     QueryT& query;
     const simulatableBrawler::CharacterBindings& characterBindings;
-    const brawlerGround::GroundSample ground;
     const bool rooted;
 
-    static_assert(std::is_const_v<decltype(dt)> && std::is_const_v<decltype(tick)>
-        && std::is_const_v<decltype(ground)> && std::is_const_v<decltype(rooted)>,
-        "brawlerCharacter::TickContext - dt, tick, ground and rooted are const members: SimulatableBrawler::integrate "
-        "computes each once, before the six sub-simulations run, and no sub-simulation may write one for those after "
-        "it. Was the const of the locals they replace (og-brawler-feature-separation task A22).");
+    static_assert(std::is_const_v<decltype(dt)> && std::is_const_v<decltype(tick)> && std::is_const_v<decltype(rooted)>,
+        "brawlerCharacter::TickContext - dt, tick and rooted are const members: SimulatableBrawler::integrate computes "
+        "each once, before the sub-simulations run, and no sub-simulation may write one for those after it. Was the "
+        "const of the locals they replace (og-brawler-feature-separation task A22).");
     static_assert(std::is_const_v<std::remove_reference_t<decltype(input)>>
         && std::is_const_v<std::remove_reference_t<decltype(staticData)>>
         && std::is_const_v<std::remove_reference_t<decltype(bodies)>>

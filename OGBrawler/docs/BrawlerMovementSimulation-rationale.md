@@ -2757,10 +2757,12 @@ rule of the first bullet below was the Legacy law's (`attackGroundNormal`, retir
 task 4's and task 13b's record.
 
 `sampleAttackGround(state, sd, bindings, query)`, a template on the query type, is the
-single source of the ground normal the attack code is built in. `SimulatableBrawler::integrate` calls it
-once per tick **before the machine** (through `brawlerMovement::attackGroundOf` since og-brawler-feature-separation
-task A6), from the movement `State` as the tick finds it, and hands the
-`brawlerGround::GroundSample` to the machine and the guard (`BrawlerGroundFrame-rationale.md` §1).
+single source of the ground normal the attack code is built in. The ground sample's sub-simulation,
+`brawlerGround::SubSimulation` (`GroundSampleSubSimulation-rationale.md`), calls it once per tick **before the machine**
+(through `brawlerMovement::attackGroundOf` since og-brawler-feature-separation task A6), from the movement `State` as the
+tick finds it, and writes the `brawlerGround::GroundSample` into the composite's `DerivedState`, where the machine and
+the guard read it (`BrawlerGroundFrame-rationale.md` §1). Until og-brawler-feature-separation task P3
+`SimulatableBrawler::integrate` made the call and handed the sample to the machine and the guard.
 
 - **One sweep:** one `probeGround` sweep (§28). (Until the flip, og-ground-aligned-attacks task 10, the
   shipped knob-off arm returned the default sample with no query, so the knob-off build added no sweep to

@@ -19,7 +19,7 @@ before A6, the same expression, so every caller gets the bits it got before (§2
 | `brawlerMovement::positionOf(brawler)` | `brawler.getAllState().getState().get<brawlerMovementSimulation::State>().bodyState.position`, twice in `brawlerRadial::directionAwayFromAttacker` | the radial report's away-from-attacker fallback (`RadialHitReport-rationale.md` §4.1; routing's when A6 wrote this row) |
 | `brawlerMovement::targetCapsuleOf(sd)` | `TargetCapsule{ sd.capsuleRadius, sd.capsuleHalfHeight }` in the per-character `brawlerHitDetection::detectRadialHits` | the radial detector, and the test helper `shippedCapsule()` in `BrawlerAttackBandTest.cpp` |
 | `brawlerMovement::knockbackDwell(sd, knockbackSpeed, lockoutDuration)` | `glm::max(spec.lockoutDuration, spec.knockbackSpeed / launchDecel)` and the `OG_CHECK` on `launchDecel > 0` in `brawlerHitRouting::System::resolveHitReaction` | `resolveHitReaction` (§3) |
-| `brawlerMovement::attackGroundOf(state, sd, bindings, query)` | the call `brawlerMovementSimulation::sampleAttackGround(state, sd, bindings, query)` in `SimulatableBrawler::integrate` | the composite, once per tick before the machine (`BrawlerGroundFrame-rationale.md`) |
+| `brawlerMovement::attackGroundOf(state, sd, bindings, query)` | the call `brawlerMovementSimulation::sampleAttackGround(state, sd, bindings, query)` in `SimulatableBrawler::integrate` | the ground sample's sub-simulation `brawlerGround::SubSimulation`, once per tick before the machine (`GroundSampleSubSimulation-rationale.md`); the composite until og-brawler-feature-separation task P3 (`BrawlerGroundFrame-rationale.md`) |
 | `brawlerMovement::rootTransformOf(bindings, physics)` | `physics.getBodyTransform(characterBindings.capsuleBodyId)` in `dAttackMachineSimulation::launchHadouken` | the projectile's launch; declared in `MovementRootQuery.h` (§4) |
 | `brawlerMovement::desiredPlanarVelocity` | a using-declaration of `brawlerMovementSimulation::desiredPlanarVelocity` | the movement's own free branch calls the original (§5) |
 
@@ -59,8 +59,10 @@ translation unit that reached the movement simulation first would then read this
 before the movement had declared them. `MovementRootQuery.h` needs only the character bindings, so the machine
 includes it, and this header includes it too, so every caller of the queries sees all of them.
 
-`positionOf` is a function template over the brawler type for a related reason: `SimulatableBrawler.h` includes this
-header (for `attackGroundOf`), so this header cannot include `SimulatableBrawler.h` to name the class. Its only
+`positionOf` is a function template over the brawler type for a related reason: `SimulatableBrawler.h` reaches this
+header through `SimulatableBrawlerTypes.h` and `GroundSampleSubSimulation.h` (for `attackGroundOf`; until
+og-brawler-feature-separation task P3 it included it directly), so this header cannot include `SimulatableBrawler.h` to
+name the class. Its only
 instantiation is `SimulatableBrawler`.
 
 ## 5. `desiredPlanarVelocity`

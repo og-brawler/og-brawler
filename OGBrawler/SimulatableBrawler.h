@@ -8,7 +8,6 @@
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
-#include "OGBrawler/Movement/MovementQueries.h"
 #include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGSimulation/SimulationTimeContext.h"
@@ -24,6 +23,7 @@ class SimulatableBrawler
 public:
     using StateType = simulatableBrawler::State;
     using InputType = simulatableBrawler::PlayerInput;
+    using SubSimulations = simulatableBrawler::SubSimulations;
 
     OGBRAWLER_API SimulatableBrawler(const simulatableBrawler::StaticData& staticData);
 
@@ -99,19 +99,18 @@ void SimulatableBrawler::integrate(
 {
     auto& state        = m_allState.editState();
     auto& derivedState = m_allState.editDerivedState();
-    const auto& movementBindings = m_physics.get<brawlerMovementSimulation::PhysicsDeclaration>().bindings;
 
-    // [og-ground-aligned-attacks task 4] THE PER-TICK GROUND SAMPLE, taken before the machine from the
-    // wire-restored movement State, and handed to the machine and the guard. Off walkable
-    // ground it is kUp (og-ground-aligned-attacks task 14 retired the compile-time knob).
-    const brawlerGround::GroundSample ground = brawlerMovement::attackGroundOf(
-        state.get<brawlerMovementSimulation::State>(), staticData.m_movementStaticData, movementBindings, queryAdapter);
+    // [og-ground-aligned-attacks task 4, og-brawler-feature-separation P3] THE PER-TICK GROUND SAMPLE is
+    // no longer taken here: brawlerGround::SubSimulation, the first entry of SubSimulations, takes it
+    // before the machine from the same wire-restored movement State and writes it into DerivedState,
+    // where the machine and the guard read it. rooted stays a pre-step: a function of the input, not a slice.
     const bool rooted = brawlerGuard::rootsCharacter(input);
 
     // [og-brawler-feature-separation A22, A23] The tick context, built once: og-simulation's
-    // integrateSubSimulations runs simulatableBrawler::SubSimulations in list order and, for each, builds
-    // its dependencies, input view, static data and bindings from it; each SubSimulation::integrate(ctx)
-    // builds its utils and makes its one call. dt, tick, ground and rooted are const members.
+    // integrateSubSimulations runs SubSimulations (the member alias of simulatableBrawler::SubSimulations)
+    // in list order and, for each, builds its dependencies, input view, static data and bindings from it;
+    // each SubSimulation::integrate(ctx) builds its utils and makes its one call. dt, tick and rooted are
+    // const members.
     brawlerCharacter::TickContext<PhysAdapterT, QueryAdapterT, simulatableBrawler::StaticData, decltype(m_physics)> tickContext{
         .state             = state,
         .input             = input,
@@ -123,10 +122,9 @@ void SimulatableBrawler::integrate(
         .physics           = physAdapter,
         .query             = queryAdapter,
         .characterBindings = m_characterBindings,
-        .ground            = ground,
         .rooted            = rooted };
 
-    integrateSubSimulations(simulatableBrawler::SubSimulations{}, tickContext);
+    integrateSubSimulations(SubSimulations{}, tickContext);
 }
 
 template <PhysicsBodyAdapter PhysAdapterT>

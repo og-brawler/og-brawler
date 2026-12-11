@@ -656,8 +656,8 @@ context is the brawler's `TickContext` (`TickContext-rationale.md`).
 movement's `SubSimulation` through a forward declaration beside `class DAttackRadialSequence;`, not through an include:
 movement includes the machine (its `External` names the machine's `State`), and the machine includes this header, so an
 include here would cycle. og-simulation's order check compares the list's types with `std::is_same`, so the declared
-type is never completed here. Since A23 the composite runs the six `SubSimulation`s as one list,
-`simulatableBrawler::SubSimulations`, through og-simulation's `integrateSubSimulations`, which calls
+type is never completed here. Since A23 the composite runs its `SubSimulation`s (six, and seven since P3 put the
+ground sample's first) as one list, `simulatableBrawler::SubSimulations`, through og-simulation's `integrateSubSimulations`, which calls
 `integrateSubSimulation` for each in list order.
 
 ---

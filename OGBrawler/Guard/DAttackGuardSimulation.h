@@ -215,7 +215,7 @@ struct Dependencies {
 		const dAttackMachineSimulation::State&>;
 	// [og-brawler-feature-separation A28] Its own derived slice, off the wire: integrate takes it from deps.ownedDerived.
 	using OwnedDerived = OwnedDeps<dAttackGuardSimulation::DerivedState>;
-	using ExternalDerived = ExternalDeps<>;
+	using ExternalDerived = ExternalDeps<const brawlerGround::GroundSample&>;
 	using InputType = dAttackGuardSimulation::PlayerInputView;
 	Owned owned;
 	External external;
@@ -235,10 +235,10 @@ void integrate(float deltaSeconds,
 	const AllInput<PhysicsBodyAdapterType, SpatialQueryAdapterType>& input,
 	const StaticData& staticData,
 	Dependencies deps,
-	const RuntimeBindings& bindings,
-	const brawlerGround::GroundSample& ground)
+	const RuntimeBindings& bindings)
 {
 	DerivedState& derivedState = deps.ownedDerived.edit<DerivedState>();
+	const brawlerGround::GroundSample& ground = deps.externalDerived.get<brawlerGround::GroundSample>();
 	// [og-ground-aligned-attacks task 6] The pose is built in the ground frame of this tick's
 	// sample: the aim is read as a local heading (the world aim taken into the frame, then
 	// flattened), the band/acos/cross below run on that heading exactly as before, and the
@@ -379,7 +379,7 @@ struct SubSimulation
 			ctx.game.physics, ctx.game.query);
 		dAttackGuardSimulation::integrate(ctx.game.dt,
 			AllInput<typename CtxT::Game::PhysicsAdapter, typename CtxT::Game::QueryAdapter>(ctx.input, utils),
-			ctx.staticData(), ctx.deps, ctx.bindings(), ctx.game.ground);
+			ctx.staticData(), ctx.deps, ctx.bindings());
 	}
 };
 

@@ -41,8 +41,9 @@ lock carries no tag) is in `BrawlerMovementSimulation-rationale.md` §20. The pr
 
 ## 3. `rooted`, and the order of the `||`
 
-`rooted` is `brawlerGuard::rootsCharacter(input)` (`GuardSeam.h`). `SimulatableBrawler::integrate` computes it beside the
-ground sample, before the machine runs, and passes it to movement's `integrate` as its last argument.
+`rooted` is `brawlerGuard::rootsCharacter(input)` (`GuardSeam.h`). `SimulatableBrawler::integrate` computes it before the
+sub-simulations run (until og-brawler-feature-separation task P3, beside the ground sample), so before the machine, and
+passes it to movement's `integrate` as its last argument.
 
 **It is the value movement computed before A19.** Movement tested
 `(input.getPlayerInput().flags & kInputFlagHoldGuard) != 0u`, where `getPlayerInput()` is its own `PlayerInputView`, which
