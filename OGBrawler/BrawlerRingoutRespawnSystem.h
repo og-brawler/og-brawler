@@ -175,9 +175,9 @@ private:
 
 } // namespace brawlerRingout
 
-static_assert(DeclaredSimulationSystem<brawlerRingout::RespawnSlotSystem, simulatableBrawler::StaticData>,
-    "brawlerRingout::RespawnSlotSystem must satisfy the DeclaredSimulationSystem concept, og-simulation's "
-    "declared system shape: no list of required simulatables, a static constant SystemRoleAffinity "
+static_assert(SimulationSystem<brawlerRingout::RespawnSlotSystem, simulatableBrawler::StaticData>,
+    "brawlerRingout::RespawnSlotSystem must satisfy the SimulationSystem concept, og-simulation's "
+    "system shape: a static constant SystemRoleAffinity "
     "kRoleAffinity, and each hook it defines declared under its capitalised name (PreIntegrate, "
     "PostIntegrate, OnCharacterRegistered) and taking (step|id, SystemView<Decl>, staticData). Asserted "
     "at the definition because the game's executor alias is in a UE module file the low-level-test "

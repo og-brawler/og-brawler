@@ -31,7 +31,8 @@ guard-block flag is written here).
 tag sites of G-02, G-10 and G-11 quote new lines. No entry is added or retired.
 
 **Not here, because the compiler holds them** (rationale §2): each hook with its declaration and what each declaration
-lets it read and write (the four-hook `SimulationSystem` concept until task P4a), detection firing before routing, the inbound slice and the reported-hits slice
+lets it read and write (the four-hook `SimulationSystem` concept until task P4a; since task P7 that name is the declared
+shape's concept), detection firing before routing, the inbound slice and the reported-hits slice
 staying off the wire, and a member added to `brawlerAttack::ReportedHits` without a clear (G-09's structured binding
 names exactly two).
 

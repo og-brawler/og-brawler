@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: FiresBefore -- retired by og-brawler-feature-separation task P7 with og-simulation's earlier system shape (the order now follows from the hooks' declarations); named in history -->
 # `BrawlerComposition.h` — rationale
 
 Companion to og-brawler's `OGBrawler/BrawlerComposition.h` (og-brawler-bevy task 1). Prohibitions: `BrawlerComposition-guards.md`.
@@ -86,7 +87,7 @@ checks the result: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots`
   message. From A10b until P5 both detection systems declared `FiresBefore` and `Requires` naming
   `brawlerHitRouting::System`, and og-simulation's systems executor asserted every declared order and requirement,
   with the requirement's roles (`SYSTEM ORDER:`, `SYSTEM REQUIRED:`; the header comment of
-  `OGSimulation/SystemsExecutor.h`). *Seen failing (og-brawler-feature-separation task A10b):*
+  `OGSimulation/SystemsExecutor.h` until task P7, which retired both). *Seen failing (og-brawler-feature-separation task A10b):*
   with routing listed between the two detection systems in `Systems`, og-brawler-tests failed to compile at `SYSTEM ORDER:`;
   with routing removed, at `SYSTEM REQUIRED:`. Until A10b the check was a `static_assert` under `SystemsExec` on og-brawler's
   own order helper, a member of the class template with the message it carried in the Unreal header; og-brawler-bevy task 1
@@ -124,9 +125,26 @@ harness (`GoldenTraceScene.h`, og-brawler-tests) takes this struct's `SystemsExe
 systems in the same order.
 
 **Why og-simulation's `SystemList`, not `SimulatableList`.** `SimulatableList` is the simulatable pack: the systems executor takes
-the simulatables through it, and its `IsSimulatableList` concept gates each system's `RequiredSimulatables`. A list of systems
-spelled as a `SimulatableList` would model that concept and read as a list of simulatables. `SimulatableList.h` asserts that
-`SystemList` does not model `IsSimulatableList`.
+the simulatables through it, and its `IsSimulatableList` concept gates the list `SimulationObjectStorage::projectTo` takes,
+through which each declared hook's view is built (until og-brawler-feature-separation task P7, which retired that shape, it
+also gated each system's `RequiredSimulatables`). A list of systems spelled as a `SimulatableList` would model that concept
+and read as a list of simulatables. `SimulatableList.h` asserts that `SystemList` does not model `IsSimulatableList`.
+
+**The text gate (og-brawler-feature-separation task P7).** No hook reaches a `SimulatableBrawler`: each takes a `SystemView`
+of what it declares. Outside og-simulation and test code, no system file names `makeSystemView`, `projectTo<`, or a
+`SimulatableBrawler` reference or pointer. The gate is one command over a set of files, and it holds when it prints nothing:
+
+```
+grep -nE 'makeSystemView|projectTo<|SimulatableBrawler *[&*]' <the set>
+```
+
+The set is the five system headers and the headers their hooks call into, under og-brawler's `OGBrawler/`:
+`Attack/BrawlerHitRoutingSystem.h`, `Attack/HitTargets.h`, `Attacks/Radial/RadialHitDetectionSystem.h`,
+`Attacks/Radial/RadialHitReport.h`, `Attacks/Radial/RadialHitDetection.h`,
+`Attacks/Projectile/ProjectileHitDetectionSystem.h`, `Attacks/Projectile/ProjectileHitReport.h`,
+`Attacks/Projectile/BrawlerProjectileHitDetection.h`, `BrawlerRingoutScoreSystem.h` and `BrawlerRingoutRespawnSystem.h`.
+A new system's header, and any header a hook starts to call into, joins the set. P7 saw it fail: a line naming
+`SimulatableBrawler*` added to one system header was printed.
 
 **Why inside the struct.** Only the template's name reaches file scope (`⛔G-01`), so the expander `SystemsExecFor` is a member alias
 template, as `IntegrationExecFor` is.

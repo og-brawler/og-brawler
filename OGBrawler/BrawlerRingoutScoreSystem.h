@@ -149,9 +149,9 @@ concept StepExposesARole =
 struct RoleBearingStep { bool getIsAuthority() const { return true; } };
 }
 
-static_assert(DeclaredSimulationSystem<brawlerRingout::ScoreSystem, simulatableBrawler::StaticData>,
-    "brawlerRingout::ScoreSystem must satisfy the DeclaredSimulationSystem concept, og-simulation's "
-    "declared system shape: no list of required simulatables, a static constant SystemRoleAffinity "
+static_assert(SimulationSystem<brawlerRingout::ScoreSystem, simulatableBrawler::StaticData>,
+    "brawlerRingout::ScoreSystem must satisfy the SimulationSystem concept, og-simulation's "
+    "system shape: a static constant SystemRoleAffinity "
     "kRoleAffinity, and each hook it defines declared under its capitalised name (PostIntegrate, "
     "OnCharacterRegistered, OnCharacterUnregistered) and taking (step|id, SystemView<Decl>, staticData). "
     "Asserted at the definition, not only where SimulationSystemsExecutor instantiates it, "

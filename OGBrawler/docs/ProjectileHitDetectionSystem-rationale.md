@@ -2,7 +2,7 @@
 <!-- lint-external-ref: BrawlerHitDetectionSystem-guards.md -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's guards doc, deleted with it after every entry was re-homed; named where an entry says where it came from. It must NOT resolve -->
 <!-- lint-external-ref: BrawlerHitDetectionSystem-rationale.md -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's rationale doc, deleted with it after every section was re-homed; named where a section says where it came from. It must NOT resolve -->
 <!-- lint-external-ref: brawlerHitDetection::System -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system, split into brawlerRadial::HitDetectionSystem and brawlerProjectile::HitDetectionSystem; named in history. It must NOT resolve -->
-<!-- lint-external-ref: firesBefore -- RETIRED by og-brawler-feature-separation task A10b: og-brawler's order helper, replaced by the FiresBefore and Requires each detection system declares to og-simulation; named in history. It must NOT resolve -->
+<!-- lint-external-ref: firesBefore -- RETIRED by og-brawler-feature-separation task A10b: og-brawler's order helper, replaced by the FiresBefore and Requires each detection system declared to og-simulation from A10b until P5 (og-simulation retired both in P7); named in history. It must NOT resolve -->
 <!-- lint-external-ref: BrawlerSystemsExec -- RETIRED name: the Unreal manager's alias of the systems executor (until og-ue-simulationcomponentandmanagersplit task 24a); the order assert's message named it until og-brawler-feature-separation task A10b deleted the assert. It must NOT resolve -->
 # `ProjectileHitDetectionSystem.h` — rationale
 
@@ -113,7 +113,8 @@ projectile), so their order decides nothing today; melee first keeps the existin
 ## 4. The declared shape (og-brawler-feature-separation task P5)
 
 Since P5 the system is in og-simulation's declared shape (`OGSimulation/SystemDependencies.h`): a `kRoleAffinity` and
-one hook, `preIntegrate`, with its declaration, and no `RequiredSimulatables`, `FiresBefore` or `Requires`. The three
+one hook, `preIntegrate`, with its declaration, and none of the earlier shape's `RequiredSimulatables`, `FiresBefore` or
+`Requires` (og-simulation retired that shape in task P7). The three
 empty hooks (`postIntegrate` and the two lifecycle hooks) went, since a hook is optional in this shape. The declaration
 is at namespace scope, so a rig names it without the adapter parameters, and the class aliases it.
 

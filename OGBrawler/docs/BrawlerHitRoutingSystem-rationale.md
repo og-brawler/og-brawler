@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 # `BrawlerHitRoutingSystem.h` — rationale
 
+<!-- lint-external-ref: FiresBefore -- retired by og-brawler-feature-separation task P7 with og-simulation's earlier system shape (the order now follows from the hooks' declarations); named in history -->
+<!-- lint-external-ref: DeclaredSimulationSystem -- renamed SimulationSystem by og-brawler-feature-separation task P7, when og-simulation retired the earlier system shape; named in history -->
 <!-- lint-external-ref: BrawlerHitRouter.h -- RETIRED by the OGSim system-API initiative (T10): the free-function routing pass this system replaced. It must NOT resolve -->
 <!-- lint-external-ref: routeInboundHitsAll -- RETIRED with BrawlerHitRouter.h. It must NOT resolve -->
 <!-- lint-external-ref: ASimulationManagerUImpl::m_byRootBodyId -- RETIRED by the OGSim system-API initiative (T8): the adapter-owned map this system's map replaced. It must NOT resolve -->
@@ -52,9 +54,9 @@ starting at T+1 never re-ran. The detection systems fire before it in the same `
 it applies are this pass's.
 
 **Shape (since og-brawler-feature-separation task P4a).** It is a system in og-simulation's declared shape,
-`DeclaredSimulationSystem<T, StaticDataT>` (`OGSimulation/SystemsExecutor.h`) with
-`StaticDataT = simulatableBrawler::StaticData`: a `kRoleAffinity` and three hooks, each with its declaration (§7.1), and
-no `RequiredSimulatables`. The executor builds each hook's `SystemView` from that hook's declaration (`makeSystemView`),
+`SimulationSystem<T, StaticDataT>` (`OGSimulation/SystemsExecutor.h`; named `DeclaredSimulationSystem` until task P7,
+which retired the other shape) with `StaticDataT = simulatableBrawler::StaticData`: a `kRoleAffinity` and three hooks,
+each with its declaration (§7.1). The executor builds each hook's `SystemView` from that hook's declaration (`makeSystemView`),
 and a rig that calls a hook directly builds it the same way. Until P4a it was in today's shape: a
 `RequiredSimulatables` list (the executor projected the storage down to it before each hook) and four hooks, with
 `postIntegrate` empty because the concept required all four; P4a deleted it. `kRoleAffinity` is `AllRoles` for the same

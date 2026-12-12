@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: FiresBefore -- retired by og-brawler-feature-separation task P7 with og-simulation's earlier system shape (the order now follows from the hooks' declarations); named in history -->
 # `BrawlerComposition.h` — guards
 
 Prohibitions with a tagged site in og-brawler's `OGBrawler/BrawlerComposition.h`. Ids are opaque, stable, and retired rather than

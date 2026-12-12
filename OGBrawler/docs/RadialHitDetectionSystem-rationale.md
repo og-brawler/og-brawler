@@ -2,7 +2,7 @@
 <!-- lint-external-ref: BrawlerHitDetectionSystem-rationale.md -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system's rationale doc, deleted with it after every section was re-homed; named where a section says where it came from. It must NOT resolve -->
 <!-- lint-external-ref: brawlerHitDetection::System -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system, split into brawlerRadial::HitDetectionSystem and brawlerProjectile::HitDetectionSystem; named in history. It must NOT resolve -->
 <!-- lint-external-ref: brawlerHitDetection::firesBefore -- RETIRED by og-brawler-feature-separation task A10b: og-brawler's order helper, replaced by og-simulation's declared order; named in history. It must NOT resolve -->
-<!-- lint-external-ref: firesBefore -- RETIRED by og-brawler-feature-separation task A10b: og-brawler's order helper, replaced by the FiresBefore and Requires each detection system declares to og-simulation; named in history. It must NOT resolve -->
+<!-- lint-external-ref: firesBefore -- RETIRED by og-brawler-feature-separation task A10b: og-brawler's order helper, replaced by the FiresBefore and Requires each detection system declared to og-simulation from A10b until P5 (og-simulation retired both in P7); named in history. It must NOT resolve -->
 <!-- lint-external-ref: BrawlerSystemsExec -- RETIRED name: the Unreal manager's alias of the systems executor (until og-ue-simulationcomponentandmanagersplit task 24a); the order assert's message named it until og-brawler-feature-separation task A10b deleted the assert. It must NOT resolve -->
 <!-- lint-external-ref: HitDetection.FiresBeforeTraitSeesTheExecutorOrder -- RENAMED by og-brawler-feature-separation task A10b to HitDetection.TheShippedSystemsOrderBuilds (its reversed and missing sections became seen-failing arms); named in a quoted retired section. It must NOT resolve -->
 <!-- lint-external-ref: wasProjectileBlockedThisTick -- RETIRED by og-attackstatetransition-cleanup task 4: named here as one of the three signals task 20 moved. It must NOT resolve -->
@@ -222,7 +222,8 @@ The `static_assert`'s message, as A10b deleted it from `BrawlerComposition.h` (t
 ## 5. The declared shape (og-brawler-feature-separation task P5)
 
 Since P5 the system is in og-simulation's declared shape (`OGSimulation/SystemDependencies.h`): a `kRoleAffinity` and
-three hooks, each with its declaration, and no `RequiredSimulatables`, `FiresBefore` or `Requires`. The empty
+three hooks, each with its declaration, and none of the earlier shape's `RequiredSimulatables`, `FiresBefore` or `Requires`
+(og-simulation retired that shape in task P7). The empty
 `postIntegrate` went, since a hook is optional in this shape. The declarations are at namespace scope, so a rig names
 them without the adapter parameters, and the class aliases them.
 
@@ -241,7 +242,8 @@ handed whole to every hook and is not declared.
 pre hook owns, so og-simulation's timeline wants this hook before routing's in the same phase. Measured by P5, MSVC,
 `OGBrawlerTests` built:
 * routing moved before both detection systems in `BrawlerComposition::Systems` → EXECUTION ORDER VIOLATION, naming
-  `brawlerAttack::ReportedHits` (the first error is `BrawlerCompositionTest.cpp`'s own check of the list);
+  `brawlerAttack::ReportedHits`; the same build also fails `BrawlerCompositionTest.cpp`'s own check of the list, "BrawlerComposition
+  over a non-Unreal engine traits type builds the brawler's five systems over that type's adapters";
 * routing removed from `RadialHitDetectionSystemTest.cpp`'s executor → UNOWNED EXTERNAL REF, naming the same slice;
 * this hook reading the guard's `State`, which it does not declare → the `DEPENDENCIES:` access error.
 

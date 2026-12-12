@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: DeclaredSimulationSystem -- renamed SimulationSystem by og-brawler-feature-separation task P7, when og-simulation retired the earlier system shape; named in history -->
 <!-- lint-external-ref: BrawlerRosterUImpl::pushRingoutScores -- the roster's ring-out score push, deleted by og-session-runtime task 16b (its one caller, afterVisualization's authority branch, ran nowhere since task 14); named in this file's history -->
 <!-- lint-external-ref: pushRingoutScores -- the roster's ring-out score push, deleted by og-session-runtime task 16b (its one caller, afterVisualization's authority branch, ran nowhere since task 14); named in this file's history -->
 <!-- lint-external-ref: SimulationManagerUImpl.cpp -- RENAMED by og-ue-simulationcomponentandmanagersplit task 30 to OGBrawlerSimulationManager.cpp; kept in the verbatim fence of §4a -->
@@ -42,8 +43,9 @@ collect, sort-by-id and apply body of `postIntegrate` is unchanged.
 ✅ **R0 — verified 2026-09-13.** `brawlerHitRouting::System` does have an empty
 `preIntegrate` and a `postIntegrate` that collects into a vector and sorts by id
 (`BrawlerHitRoutingSystem.h`, the `std::sort` on `ordered`). ⚠ **Since og-netcode-v2-field-defects
-task 20 (2026-09-24) the two hooks are the other way round:** routing's `postIntegrate` is empty and
-its `preIntegrate` collects, sorts and applies. This system's own shape is unaffected.
+task 20 (2026-09-24) the two hooks are the other way round:** routing's `postIntegrate` was empty, until
+og-brawler-feature-separation task P4a deleted it (2026-12-12), and its `preIntegrate` collects, sorts and applies. This
+system's own shape is unaffected.
 
 <!-- header lines 58-58 -->
 ```
@@ -176,8 +178,8 @@ declaration, and the hook reaches nothing else.
 - **The walk is unchanged.** The post hook walks `view.of<SimulatableBrawler>().forEach`, in the storage's own order,
   as `forEachSimulatable` did, and still sorts its rows by id before it awards (G-10's check). So
   `RingoutScore.TwoIterationOrdersProduceIdenticalScores` still sees two different walk orders.
-- **The header asserts `DeclaredSimulationSystem`** at the definition, for the reason §12 gives. og-simulation renames
-  that concept `SimulationSystem` when it retires the old shape (task P7).
+- **The header asserts `SimulationSystem`** at the definition, for the reason §12 gives. P6a asserted the concept under
+  its name of the time, `DeclaredSimulationSystem`; og-simulation renamed it when it retired the old shape (task P7).
 
 The carried block below described the alias. It is history.
 

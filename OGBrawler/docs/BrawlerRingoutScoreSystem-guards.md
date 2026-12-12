@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: DeclaredSimulationSystem -- renamed SimulationSystem by og-brawler-feature-separation task P7, when og-simulation retired the earlier system shape; named in history -->
 <!-- lint-external-ref: pushRingoutScores -- the roster's ring-out score push, deleted by og-session-runtime task 16b (its one caller, afterVisualization's authority branch, ran nowhere since task 14); named in this file's history -->
 <!-- lint-external-ref: ASimulationManagerUImpl::m_authorityRegisteredIds -- retired qualified name inside the verbatim fence of retired G-05: the set is BrawlerRosterUImpl::m_authorityRegisteredIds since og-ue-simulationcomponentandmanagersplit task 23 -->
 # `BrawlerRingoutScoreSystem.h` — guards
@@ -223,7 +224,8 @@ pinned at run time instead, by `RingoutScore.SatisfiesTheSimulationSystemConcept
 **Replaced by** the declaration itself. There is no longer a flag to default: the system states
 `kRoleAffinity = SystemRoleAffinity::AuthorityOnly` and the `SimulationSystem` concept
 **requires** the member, so a system that says nothing does not compile. (Since og-brawler-feature-separation task
-P6a the system is asserted against `DeclaredSimulationSystem`, which requires the member in the same form.) What used to be a
+P6a the system is asserted against the declared shape's concept, `DeclaredSimulationSystem` until task P7 renamed it
+`SimulationSystem`, which requires the member in the same form.) What used to be a
 forgettable wiring call is now a compile error at the conformer.
 
 ⭐ **The claim this entry could only pin at run time is now a `static_assert`.** The `C3615`

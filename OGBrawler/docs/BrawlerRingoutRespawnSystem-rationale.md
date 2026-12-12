@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: DeclaredSimulationSystem -- renamed SimulationSystem by og-brawler-feature-separation task P7, when og-simulation retired the earlier system shape; named in history -->
 # `BrawlerRingoutRespawnSystem.h` — rationale
 
 `brawlerRingout::RespawnSlotSystem`, og-input-latency task 2d, 2026-11-11. It moves a respawn off a spawn point another
@@ -113,6 +114,6 @@ when the system declares and defines it.
   (`OGSimulation/SystemsExecutor.h`, `firePreIntegrate`), and it checks only `AuthorityOnly` systems. The score system
   has no pre hook since task P6a, so in the composition this hook is the only place it runs in the pre phase; P6b keeps
   the hook.
-- **The header asserts `DeclaredSimulationSystem`** at the definition, because the game's executor alias is in a UE module
-  file the low-level-test target cannot compile. og-simulation renames that concept `SimulationSystem` when it retires
-  the old shape (task P7).
+- **The header asserts `SimulationSystem`** at the definition, because the game's executor alias is in a UE module
+  file the low-level-test target cannot compile. P6b asserted the concept under its name of the time,
+  `DeclaredSimulationSystem`; og-simulation renamed it when it retired the old shape (task P7).
