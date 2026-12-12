@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 <!-- lint-external-ref: wasProjectileBlockedThisTick -- RETIRED by og-attackstatetransition-cleanup task 4: the inbound-slice flag that drove the projectile-block recoil (guard G-04 of DAttackMachineSimulation-guards.md). It must NOT resolve -->
+<!-- lint-external-ref: brawlerHitRouting::System::postIntegrate -- RETIRED by og-brawler-feature-separation task P4a: routing's empty post hook, deleted when routing took the declared system shape; named only in dated R0 records here. It must NOT resolve -->
 # `DAttackMachineSimulation.h` — guards
 
 Every prohibition the attack state machine's header still needs a person to read. Each entry has an

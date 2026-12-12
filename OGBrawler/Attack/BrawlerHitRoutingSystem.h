@@ -7,9 +7,9 @@
 #include <utility>
 #include <vector>
 
-#include "OGSimulation/SimulatableList.h"
-#include "OGSimulation/StorageView.h"
+#include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationTimeContext.h"
+#include "OGSimulation/SystemDependencies.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
@@ -32,38 +32,54 @@ namespace brawlerHitRouting
     class System
     {
     public:
-        using RequiredSimulatables = SimulatableList<SimulatableBrawler>;
-
         static constexpr SystemRoleAffinity kRoleAffinity = SystemRoleAffinity::AllRoles;
 
-        void postIntegrate(const SimulationTimeStep& /*step*/,
-                           StorageView<SimulatableBrawler> /*view*/,
-                           const simulatableBrawler::StaticData& /*staticData*/)
+        struct PreIntegrateDependencies
         {
-        }
+            using Owned           = OwnedDeps<>;
+            using External        = ExternalDeps<>;
+            using OwnedDerived    = OwnedDeps<brawlerInboundHit::DerivedState, brawlerAttack::ReportedHits>;
+            using ExternalDerived = ExternalDeps<>;
+            Owned owned; External external; OwnedDerived ownedDerived; ExternalDerived externalDerived;
+        };
+        using PreIntegrate = SystemDependencies<SimulatableDependencies<SimulatableBrawler, PreIntegrateDependencies>>;
+
+        struct OnCharacterRegisteredDependencies
+        {
+            using Owned           = OwnedDeps<>;
+            using External        = ExternalDeps<>;
+            using OwnedDerived    = OwnedDeps<>;
+            using ExternalDerived = ExternalDeps<>;
+            using Constants       = SimulatableConstants<simulatableBrawler::CharacterBindings>;
+            Owned owned; External external; OwnedDerived ownedDerived; ExternalDerived externalDerived;
+        };
+        using OnCharacterRegistered =
+            SystemDependencies<SimulatableDependencies<SimulatableBrawler, OnCharacterRegisteredDependencies>>;
+
+        using OnCharacterUnregistered = SystemDependencies<>;
 
         // ⛔G-01  docs/BrawlerHitRoutingSystem-guards.md
         void preIntegrate(const SimulationTimeStep& /*step*/,
-                          StorageView<SimulatableBrawler> view,
+                          SystemView<PreIntegrate> view,
                           const simulatableBrawler::StaticData& staticData)
         {
+            auto characters = view.of<SimulatableBrawler>();
             // ⛔G-02  docs/BrawlerHitRoutingSystem-guards.md
-            const auto ordered = view.sortedById<SimulatableBrawler>();
+            auto ordered = characters.sortedById();
 
-            for (const auto& [id, brawlerPtr] : ordered)
+            for (auto& character : ordered)
             {
-                auto& slice = brawlerPtr->editAllState().editDerivedState()
-                    .edit<brawlerInboundHit::DerivedState>();
+                auto& slice = character.deps.ownedDerived.edit<brawlerInboundHit::DerivedState>();
                 // ⛔G-03  docs/BrawlerHitRoutingSystem-guards.md
                 slice = brawlerInboundHit::DerivedState{};
             }
 
             std::vector<brawlerAttack::AttackerHitEvent> events;
-            for (const auto& [id, brawlerPtr] : ordered)
+            for (const auto& character : ordered)
             {
                 for (const brawlerAttack::HitEvent& event :
-                     brawlerPtr->getAllState().getDerivedState().get<brawlerAttack::ReportedHits>().events)
-                    events.push_back(brawlerAttack::AttackerHitEvent{ id, event });
+                     character.deps.ownedDerived.get<brawlerAttack::ReportedHits>().events)
+                    events.push_back(brawlerAttack::AttackerHitEvent{ character.id, event });
             }
             brawlerAttack::orderForApplication(events);
 
@@ -72,27 +88,27 @@ namespace brawlerHitRouting
                 const auto found = this->m_byRootBodyId.find(event.targetRootBodyId.value);
                 if (found == this->m_byRootBodyId.end())
                     continue;
-                SimulatableBrawler* target = found->second;
-                if (target == &view.get<SimulatableBrawler>(attackerId))
+                const unsigned int targetId = found->second;
+                if (targetId == attackerId)
                     continue;
+                auto target = characters.at(targetId);
                 resolveHitReaction(staticData, event.spec, event.directionXY, event.directionWorld,
-                    target->editAllState().editDerivedState().edit<brawlerInboundHit::DerivedState>());
+                    target.deps.ownedDerived.edit<brawlerInboundHit::DerivedState>());
             }
 
-            for (const auto& [id, brawlerPtr] : ordered)
+            for (auto& character : ordered)
             {
-                if (brawlerPtr->getAllState().getDerivedState().get<brawlerAttack::ReportedHits>().attackerGuardBlocked)
+                if (character.deps.ownedDerived.get<brawlerAttack::ReportedHits>().attackerGuardBlocked)
                 {
                     // ⛔G-11  docs/BrawlerHitRoutingSystem-guards.md
-                    brawlerPtr->editAllState().editDerivedState()
-                        .edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;
+                    character.deps.ownedDerived.edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;
                 }
             }
 
-            for (const auto& [id, brawlerPtr] : ordered)
+            for (auto& character : ordered)
             {
                 auto& [reportedEvents, reportedGuardBlocked] =
-                    brawlerPtr->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>();
+                    character.deps.ownedDerived.edit<brawlerAttack::ReportedHits>();
                 // ⛔G-09  docs/BrawlerHitRoutingSystem-guards.md
                 reportedEvents.clear();
                 reportedGuardBlocked = false;
@@ -100,22 +116,21 @@ namespace brawlerHitRouting
         }
 
         void onCharacterRegistered(unsigned int id,
-                                   StorageView<SimulatableBrawler> view,
+                                   SystemView<OnCharacterRegistered> view,
                                    const simulatableBrawler::StaticData& /*staticData*/)
         {
-            SimulatableBrawler& brawler = view.get<SimulatableBrawler>(id);
-            const uint32_t rootBodyId = brawler.getCharacterBindings().capsuleBodyId.value;
-            this->m_byRootBodyId[rootBodyId] = &brawler;
+            const auto character = view.of<SimulatableBrawler>().at(id);
+            const uint32_t rootBodyId = character.constant<simulatableBrawler::CharacterBindings>().capsuleBodyId.value;
+            this->m_byRootBodyId[rootBodyId] = character.id;
         }
 
         void onCharacterUnregistered(unsigned int id,
-                                     StorageView<SimulatableBrawler> view,
+                                     SystemView<OnCharacterUnregistered> /*view*/,
                                      const simulatableBrawler::StaticData& /*staticData*/)
         {
-            const SimulatableBrawler* removed = &view.get<SimulatableBrawler>(id);
             for (auto mapIt = this->m_byRootBodyId.begin(); mapIt != this->m_byRootBodyId.end(); )
             {
-                if (mapIt->second == removed)
+                if (mapIt->second == id)
                     mapIt = this->m_byRootBodyId.erase(mapIt);
                 else
                     ++mapIt;
@@ -142,6 +157,6 @@ namespace brawlerHitRouting
         }
 
         // ⛔G-10  docs/BrawlerHitRoutingSystem-guards.md
-        std::unordered_map<uint32_t, SimulatableBrawler*> m_byRootBodyId;
+        std::unordered_map<uint32_t, unsigned int> m_byRootBodyId;
     };
 } // namespace brawlerHitRouting

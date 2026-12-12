@@ -4,6 +4,7 @@
 <!-- lint-external-ref: glm/vec2.hpp -- the third-party glm header vendored under og-simulation/glm; the lint indexes .h/.cpp, not glm's .hpp -->
 <!-- lint-external-ref: glm/common.hpp -- the third-party glm header vendored under og-simulation/glm; the lint indexes .h/.cpp, not glm's .hpp -->
 <!-- lint-external-ref: current_state.md -- an initiative workspace file (og-brawler-hit-resolution) outside this repository; quoted from the pre-conversion header, not a join this document relies on -->
+<!-- lint-external-ref: brawlerHitRouting::System::postIntegrate -- RETIRED by og-brawler-feature-separation task P4a: routing's empty post hook, deleted when routing took the declared system shape; named only in dated R0 records here. It must NOT resolve -->
 # `DAttackMachineSimulation.h` — rationale
 
 The narrative, the derivations and the provenance for the attack state machine: `DAttackState`,

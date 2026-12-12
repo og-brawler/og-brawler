@@ -173,8 +173,8 @@ using DerivedState = SimulationDerivedComposite<
     // this tick and its guard-blocked flag. The second element that is NOT a sub-simulation's own
     // scratch. Each attack's detection system appends its events in preIntegrate; in the SAME pass
     // brawlerHitRouting::System::preIntegrate applies them and clears every slice, so it is empty
-    // outside that pass. No integrate reads it, so it is in no Dependencies. Off-wire (see D1),
-    // held by the alias above, as the inbound slice is.
+    // outside that pass. No integrate reads it. Routing's pre hook owns it, in its PreIntegrate's OwnedDerived
+    // [og-brawler-feature-separation P4a; until P4a in no Dependencies]. Off-wire (see D1), held by the alias above.
     brawlerAttack::ReportedHits,
     // [og-brawler-feature-separation P3] The per-tick ground sample, APPENDED. Owned by the ground
     // sub-simulation (brawlerGround::SubSimulation, the first entry of SubSimulations below), which

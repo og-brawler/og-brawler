@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: brawlerPtr -- RETIRED by og-brawler-feature-separation task P4a: routing's SimulatableBrawler* over the storage view's characters; the pass walks handles since P4a. Named only in G-11's history and its A12b poison record. It must NOT resolve -->
 # `BrawlerHitRoutingSystem.h` — guards
 
 Every prohibition for the hit-routing system that the compiler does not already hold. Each entry
@@ -26,8 +27,11 @@ here ([§R](#r-retired-ids)); each entry there names its id here. A12b made rout
 report, so this header names no attack. It added G-09 (the reports are cleared), G-10 (the map stays) and G-11 (the
 guard-block flag is written here).
 
-**Not here, because the compiler holds them** (rationale §2, each measured by compiling): the
-four-hook `SimulationSystem` concept, detection firing before routing, the inbound slice and the reported-hits slice
+**Edited by og-brawler-feature-separation task P4a (2026-12-12):** routing takes og-simulation's declared shape, so the
+tag sites of G-02, G-10 and G-11 quote new lines. No entry is added or retired.
+
+**Not here, because the compiler holds them** (rationale §2): each hook with its declaration and what each declaration
+lets it read and write (the four-hook `SimulationSystem` concept until task P4a), detection firing before routing, the inbound slice and the reported-hits slice
 staying off the wire, and a member added to `brawlerAttack::ReportedHits` without a clear (G-09's structured binding
 names exactly two).
 
@@ -72,8 +76,10 @@ forces; the shape is recorded as a finding in rationale §8.
 
 ## G-02 — Walk the characters sorted by id, never in `StorageView` order
 
-**Tag site:** `BrawlerHitRoutingSystem.h`, on `const auto ordered = view.sortedById<SimulatableBrawler>();` at the top
-of `preIntegrate` (the `std::sort` over `ordered` until og-brawler-feature-separation task A12b).
+**Tag site:** `BrawlerHitRoutingSystem.h`, on `auto ordered = characters.sortedById();` at the top of `preIntegrate`, where
+`characters` is `view.of<SimulatableBrawler>()` (since og-brawler-feature-separation task P4a;
+`const auto ordered = view.sortedById<SimulatableBrawler>();` until then, and the `std::sort` over `ordered` until task
+A12b).
 
 **The fence, verbatim:**
 
@@ -85,9 +91,10 @@ of `preIntegrate` (the `std::sort` over `ordered` until og-brawler-feature-separ
             // tick ordering the routing contract depends on.
 ```
 
-**The prohibition.** ⛔ Do not walk `view` itself, and do not order the walk by anything but the storage key. The
-view walks unordered-map order, which is unspecified and machine-varying (the `SimulationSystemsExecutor` library
-contract); `StorageView::sortedById` gives the characters in ascending storage key. The pass gathers every attacker's
+**The prohibition.** ⛔ Do not walk the characters unordered (`forEach`, or the storage view itself), and do not order
+the walk by anything but the storage key. An unordered walk follows unordered-map order, which is unspecified and
+machine-varying (the `SimulationSystemsExecutor` library contract); `sortedById()` gives the characters' handles in
+ascending storage key (it walks `StorageView::sortedById`). The pass gathers every attacker's
 events in this walk, and `brawlerAttack::orderForApplication` keeps the gathered order for events whose keys are equal
 (`HitEvent-guards.md` G-01).
 
@@ -170,7 +177,8 @@ statements → `yes`.
 
 ## G-10 — The pass resolves a target through its own map; `HitTargets` does not replace it here
 
-**Tag site:** `BrawlerHitRoutingSystem.h`, on `std::unordered_map<uint32_t, SimulatableBrawler*> m_byRootBodyId;`.
+**Tag site:** `BrawlerHitRoutingSystem.h`, on `std::unordered_map<uint32_t, unsigned int> m_byRootBodyId;` (the value is
+the character's id since og-brawler-feature-separation task P4a, its `SimulatableBrawler*` until then).
 
 Added by og-brawler-feature-separation task A12b (2026-12-09), the design's n1. It replaces no comment.
 
@@ -194,8 +202,9 @@ shares a root body, as a side effect of a refactor.
 ## G-11 — The guard-block flag is written here, after the reset, never by a report or a detector
 
 **Tag site:** `BrawlerHitRoutingSystem.h`, on the write
-`brawlerPtr->editAllState().editDerivedState().edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;`
-in the walk after the events are applied.
+`character.deps.ownedDerived.edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;`
+in the walk after the events are applied (through the handle's declared slice since og-brawler-feature-separation task
+P4a; through `brawlerPtr->editAllState().editDerivedState()` until then).
 
 Added by og-brawler-feature-separation task A12b (2026-12-09). It is the second half of the retired G-07, whose fence
 (pristine lines 325-327) and first half moved with branch 5's reading to an attack report's guards (§R).

@@ -51,16 +51,20 @@ og-netcode-v2-field-defects task 20 it was a post-integrate pass of T consumed b
 starting at T+1 never re-ran. The detection systems fire before it in the same `preIntegrate` (§2), so the reports
 it applies are this pass's.
 
-**Shape.** It satisfies og-simulation's `SimulationSystem<T, StaticDataT>` concept with
-`StaticDataT = simulatableBrawler::StaticData`: a `RequiredSimulatables` list (the executor projects
-the storage down to it before each hook), a `kRoleAffinity`, and four hooks. `postIntegrate` is
-empty and exists because the concept requires all four. `kRoleAffinity` is `AllRoles` for the same
+**Shape (since og-brawler-feature-separation task P4a).** It is a system in og-simulation's declared shape,
+`DeclaredSimulationSystem<T, StaticDataT>` (`OGSimulation/SystemsExecutor.h`) with
+`StaticDataT = simulatableBrawler::StaticData`: a `kRoleAffinity` and three hooks, each with its declaration (§7.1), and
+no `RequiredSimulatables`. The executor builds each hook's `SystemView` from that hook's declaration (`makeSystemView`),
+and a rig that calls a hook directly builds it the same way. Until P4a it was in today's shape: a
+`RequiredSimulatables` list (the executor projected the storage down to it before each hook) and four hooks, with
+`postIntegrate` empty because the concept required all four; P4a deleted it. `kRoleAffinity` is `AllRoles` for the same
 reason as each detection system's (each one's guards G-01): clients predict the reactions
 and a resim replay re-routes through this pass. It has no guard of its own because the header never
 carried one; an `AuthorityOnly` routing would silently route nothing on a client.
 
 **Layer.** og-brawler core: engine-agnostic, game-specific, no UE or Godot symbols. The OGSim
-primitives (`SimulatableList`, `StorageView`, `SimulationTimeStep`) are named unqualified because
+primitives (`SystemView`, `SystemDependencies`, `OwnedDeps`, `SimulationTimeStep`; until task P4a `SimulatableList`
+and `StorageView`) are named unqualified because
 the whole OGSim core lives in the global namespace (lead decision D12 of the OGSim system-API
 initiative; that design's `ogsim::` prefix was schematic). The header does not include
 `OGSimulation/SystemsExecutor.h`, and needs no `OGSIM_OPTIMIZE_OFF` / `OGSIM_OPTIMIZE_ON` pair (§8,
@@ -75,29 +79,31 @@ and the `OGBrawlerTests` LLT flags, unless the row says otherwise.
 
 | property | what holds it | the edit, and the error |
 |---|---|---|
-| the four hooks (the pristine "present to satisfy the four-hook `SimulationSystem` concept") | the `SimulationSystemsExecutor` specialization's requires-clause, instantiated by `BrawlerComposition::SystemsExec` and by every rig | delete `postIntegrate` → `C2027`, use of the undefined primary template |
+| each hook is defined exactly when it is declared (until og-brawler-feature-separation task P4a: the four hooks, the pristine "present to satisfy the four-hook `SimulationSystem` concept") | og-simulation's `systemsDetail::SystemContract` (`OGSimulation/SystemDependencies.h`), asserted by every executor that lists routing | a hook without its declaration, or a declaration without its hook → `SYSTEM HOOKS:`, measured on og-simulation's neutral systems by its task P2a, not on routing. Until P4a: delete `postIntegrate` → `C2027`, use of the undefined primary template |
+| each hook reads and writes only what its declaration lists (P4a, §7.1) | a hook's handles carry only the declared slices and constant: `OwnedDeps` / `ExternalDeps` `get` and `edit` of another type, `constant<C>()` of an undeclared constant and `of<SimT>()` of an undeclared simulatable each fail a named `static_assert` (`OGSimulation/SimulationDependencies.h`, `OGSimulation/SystemDependencies.h`) | measured by P4a, `OGBrawlerTests` built: a read of the ground sample in the pre hook, or either slice removed from `PreIntegrate` → `DEPENDENCIES: get<T>() / edit<T>() names a type this list does not declare`; the constant removed from `OnCharacterRegistered` → `SYSTEM DEPENDENCIES: constant<C>() names a per-character constant …`; the simulatable removed from it → `SYSTEM DEPENDENCIES: of<SimT>() names a simulatable type …` |
 | detection fires BEFORE routing in the same `preIntegrate` (the pass applies what the detection systems reported in this pass) | each detection system's `using FiresBefore = SystemList<brawlerHitRouting::System>;`, asserted by og-simulation's systems executor for every executor that lists it (`SYSTEM ORDER:`, the header comment of `OGSimulation/SystemsExecutor.h`; each detection system's guards on that line) | routing listed before a detection system fails that assert; seen to fail by og-brawler-feature-separation task A10b's arm 1. Until A10b the check was a `static_assert` on og-brawler's own order helper and a trait case, seen to fail by task 9 |
 | the slice stays off the wire | `SimulationDerivedComposite`'s `requires (!(Serializable<Ts> \|\| ...))`; moving it onto the `State` composite fails at the correction gate's `isSimilarTo` | a `SerializableFields` specialization → `C7602`; the slice on `simulatableBrawler::State` → `C7500` (`BrawlerInboundHit-rationale.md` §3) |
 | the reported-hits slice stays off the wire (og-brawler-feature-separation task A12b) | the same requires-clause; `DAttack.SimulatableBrawler.DerivedStateIsOffWire` pins `Serializable<brawlerAttack::ReportedHits>` false | a `SerializableFields` specialization fails the clause, as the inbound slice's does [derived from the inbound slice's row; not run] |
 | a member added to `brawlerAttack::ReportedHits` is cleared with the rest (A12b) | the clear binds the slice as `auto& [reportedEvents, reportedGuardBlocked]` (guards G-09) | a third member → `C3448`, the number of identifiers must match; measured by A12b with a scratch member in `HitEvent.h`, `OGBrawlerTests` built, restored byte-identical |
 
-⚠ The concept's other requirements (`RequiredSimulatables`, a valid `kRoleAffinity`) are held the same
-way; they were never comments here. Until A12b a fifth row held branch 2's ledger substitution (`C2228`); it moved
+⚠ The shape's other requirement, a valid `kRoleAffinity` (and `RequiredSimulatables` until task P4a), is held the same
+way; neither was ever a comment here. Until A12b a fifth row held branch 2's ledger substitution (`C2228`); it moved
 with branch 2's text.
 
 ---
 
 ## 3. The pass (og-brawler-feature-separation task A12b)
 
-`preIntegrate` takes the storage view's characters once, in ascending id (`view.sortedById<SimulatableBrawler>()`,
-§5, guards G-02), and walks them four times, with one ordering step between:
+`preIntegrate` takes its view's characters once, in ascending id (`view.of<SimulatableBrawler>().sortedById()`: since
+og-brawler-feature-separation task P4a, handles over each character's two declared slices; `view.sortedById<SimulatableBrawler>()`
+over the storage view until then; §5, guards G-02), and walks them four times, with one ordering step between:
 
 | step | what it reads | what it writes | guard |
 |---|---|---|---|
 | 1. reset (branch 1) | nothing | every character's slice := `brawlerInboundHit::DerivedState{}` | G-03 |
 | 2. gather | every attacker's `ReportedHits::events`, attackers ascending | a local list of `brawlerAttack::AttackerHitEvent` | G-02 |
 | 3. order | the gathered events | their order, `brawlerAttack::orderForApplication` (§6) | `HitEvent-guards.md` G-01 |
-| 4. apply | each event's `targetRootBodyId`, resolved through `m_byRootBodyId` (§7); a self-hit is skipped | the target's slice, through `resolveHitReaction` (§4) | G-10 |
+| 4. apply | each event's `targetRootBodyId`, resolved through `m_byRootBodyId` (§7) to a character id; a self-hit is skipped | the target's slice, through its handle (`view.of<SimulatableBrawler>().at(id)`, P4a) and `resolveHitReaction` (§4) | G-10 |
 | 5. flag (branch 5's write) | every attacker's `ReportedHits::attackerGuardBlocked` | the attacker's own `wasGuardBlockedThisTick` | G-11 |
 | 6. clear | — | every attacker's `ReportedHits`: no events, the flag false | G-09 |
 
@@ -121,11 +127,13 @@ carry what the branches computed, from the same inputs, because nothing between 
 position or a machine `State`. Both skips stay, in the reports and here. A12b measured every golden, A0's four
 scenarios, the byte oracle, the call journal and the Jolt fingerprint equal.
 
-**The self-hit filter** compares the resolved `SimulatableBrawler*` with the attacker's (the pristine "D5 …
-pointer identity, not rootBodyId"). The reports apply the same filter through `HitTargets`, so a self-hit is never
-reported; this one stays for the line-for-line equivalence (G-10). ⚠ R0: comparing root body ids
+**The self-hit filter** compares the resolved character id with the attacker's (og-brawler-feature-separation task
+P4a; until P4a the resolved `SimulatableBrawler*` with the attacker's, the pristine "D5 … pointer identity, not
+rootBodyId"). The two are equivalent: a registered id names one character in the storage, and the map holds, for a
+root body, the id of the character its pointer named. The reports apply the same filter through `HitTargets`, so a
+self-hit is never reported; this one stays for the line-for-line equivalence (G-10). ⚠ R0: comparing root body ids
 instead would be equivalent today. The map holds one key per character, its capsule id, so the
-resolved pointer is the attacker's exactly when the event's root id is the attacker's capsule id.
+resolved id is the attacker's exactly when the event's root id is the attacker's capsule id.
 
 **Step 5 after step 4.** `resolveHitReaction` (§4.1) writes `wasHitThisTick`, the reaction kind, the speed, both
 directions and the dwell, never `wasGuardBlockedThisTick`, so the flag's place among the events is not observable.
@@ -179,7 +187,8 @@ A12b: the directions are the reports', and the NaN note is `normalisedXY`'s (`Hi
 
 `StorageView` walks unordered-map order, unspecified and machine-varying (the `SimulationSystemsExecutor`
 library contract: a system whose per-character effects do not commute must impose its own order). The
-pass walks `view.sortedById<SimulatableBrawler>()`, ascending storage key (until og-brawler-feature-separation task
+pass walks `view.of<SimulatableBrawler>().sortedById()`, which walks the storage view's `sortedById`: ascending storage
+key (since og-brawler-feature-separation task P4a; `view.sortedById<SimulatableBrawler>()` until then, and until task
 A12b its own sort of `ordered` by the same key, the pristine's "D4"; guards G-02). Until A12b that walk was the order
 the outcome depended on; since A12b the order of application is `orderForApplication`'s (§6), whose keys include the
 attacker id, and the walk orders only the gather.
@@ -219,10 +228,12 @@ each in attacker id order.
 ## 7. The lifecycle hooks and the map
 
 `m_byRootBodyId` maps a character's capsule `BodyId` value (`CharacterBindings::capsuleBodyId`) to
-the storage-stable pointer of its `SimulatableBrawler`. The capsule id is what the query adapter
-reports as `SpatialQueryHit::rootBodyId` for a hit on any of the character's shapes (hurtbox or
-guard), so it is what each event's `targetRootBodyId` carries (a report copies it from its detector's output). The
-pointer is stable because the storage holds each simulatable in a `unique_ptr`. The map is
+its storage id (since og-brawler-feature-separation task P4a; until then to the storage-stable pointer of its
+`SimulatableBrawler`, stable because the storage holds each simulatable in a `unique_ptr`). The capsule id is what the
+query adapter reports as `SpatialQueryHit::rootBodyId` for a hit on any of the character's shapes (hurtbox or
+guard), so it is what each event's `targetRootBodyId` carries (a report copies it from its detector's output). The pass
+reaches a target's slices through its own view, `view.of<SimulatableBrawler>().at(id)`, one handle per event, and keeps
+no handle (a handle's copy assignment is deleted, `OGSimulation/SystemDependencies.h`). The map is
 per-process and never on the wire: a `BodyId` is an engine handle, which is why it can be
 system-owned (the OGSim system-API design's §3.9 and its parent initiative's D8: non-rollback-affecting,
 per-machine). It moved here from `ASimulationManagerUImpl::m_byRootBodyId`. One detection system keeps a
@@ -230,11 +241,16 @@ map with the same key and a `SimCharacterId` value (its guards G-05).
 
 * **`onCharacterRegistered`** fires after the character is inserted into storage (`tryRegister`, the session's since
   og-ue-simulationcomponentandmanagersplit task 28, `UESimulationSession-guards.md` G-25; the manager's G-69 before), so the
-  view resolves it.
+  view resolves it. Since og-brawler-feature-separation task P4a it reads the root body through its declared constant
+  (`constant<simulatableBrawler::CharacterBindings>()`, which calls `SimulatableBrawler::getConstant`) and stores the id.
 * **`onCharacterUnregistered`** fires before it is erased (`UESimulationSession-guards.md` G-26, the manager's G-73 before,
-  which also skips a character that never reached storage). It erases by the stored pointer, not by a
-  recomputed key, so no stale entry survives however the key was derived. ⚠ R0: the capsule id does
-  not change over a registered lifetime, so a keyed erase would be equivalent today; the pointer walk
+  which also skips a character that never reached storage). It erases every entry that holds the leaving id (since
+  og-brawler-feature-separation task P4a; every entry that held its pointer until then), not by a
+  recomputed key, so no stale entry survives however the key was derived. The two are equivalent: a registered id
+  names one character. It reads no character, so its declaration is `SystemDependencies<>` (§7.1).
+  `HitRouting.AnUnregisteredCharacterReceivesNoHit` pins it: a character unregistered through the hook and left in the
+  storage receives no hit on its root body. ⚠ R0: the capsule id does
+  not change over a registered lifetime, so a keyed erase would be equivalent today; the walk
   is the defensive choice, not a fix.
 
 **The map and `HitTargets` (og-brawler-feature-separation task A12b, the design's n1; guards G-10).** The reports find
@@ -247,6 +263,28 @@ the roster stamps each character's bindings from its own movement capsule when i
 Std `[@og]` case: 1118 events, the same character every time, and no registration of the 2188 landed on a root body
 another character held.
 
+### 7.1 The declarations (og-brawler-feature-separation task P4a)
+
+Each hook declares what it reads and writes (`OGSimulation/SystemDependencies.h`), and each declaration is minimal:
+removing any one entry stops the build with og-simulation's named message (§2).
+
+| hook | declaration | why exactly this |
+|---|---|---|
+| `preIntegrate` | `PreIntegrate`: `OwnedDerived` of `brawlerInboundHit::DerivedState` and `brawlerAttack::ReportedHits`, against `SimulatableBrawler`, and nothing else | the pass resets and writes every inbound slice, and reads and clears every reported-hits slice (§3). It resolves a target through its own map, so it reads no `CharacterBindings`. The static data it reads (the knockback dwell's `launchDecel`, §4.1) is handed whole to every hook and is not declared |
+| `onCharacterRegistered` | `OnCharacterRegistered`: the constant `simulatableBrawler::CharacterBindings`, against `SimulatableBrawler` | it reads the character's capsule id and nothing else |
+| `onCharacterUnregistered` | `OnCharacterUnregistered = SystemDependencies<>` | it erases by id and reads no character |
+
+**On the brawler's timeline.** `SimulatableBrawler` has a `SubSimulations` alias (task P3), so every executor that lists
+routing checks the brawler's timeline: routing's pre hook, then the sub-simulations. The pre hook owns the two slices
+there; no sub-simulation declares either one. The detection systems, which append to the reported-hits slices, are
+still in today's shape and are not on the timeline: their `FiresBefore` and `Requires` still order them before routing
+and require it (§2). The machine and movement read the inbound slice as a parameter of their integrates, not through a
+declaration.
+
+**The constant.** `SimulatableBrawler::getConstant<T>()` returns the character's `CharacterBindings`, its one
+per-character constant, and refuses any other `T` with a named `static_assert`. `getCharacterBindings` and
+`setCharacterBindings` stay for their other callers.
+
 ---
 
 ## 8. R0 — every false claim task 29 found in these two headers, and what is true
@@ -257,7 +295,7 @@ another character held.
 | 2 | 34-42 | "16 of the 45 files in this directory carry the pair (this file is one of the 29 that don't)" | a count that goes stale on the next file. On 2026-09-26: 21 of 46 headers. The only lasting fact is that this header has no pair |
 | 3 | 44-46, 144-147 | the sort makes routing "byte-identical across machines" | only since task 25 made the key peer-stable (§5) |
 | 4 | 109-110, 161-162 | the slice holds "the two one-shot bools" | three since task 9 (§3.1) |
-| 11 | 224 | the self-hit filter must be pointer identity, "not rootBodyId" | the two are equivalent today (§3) |
+| 11 | 224 | the self-hit filter must be pointer identity, "not rootBodyId" | the two are equivalent today (§3); since og-brawler-feature-separation task P4a it compares ids |
 | 12 | 24-27 | the header "Depends on" four headers and three primitives | also `SystemRoleAffinity.h`, `HitReaction.h`, `OGAssert.h` and glm; the list is not needed (§1) |
 
 Rows 5 to 10 describe the attacks' branches and moved with A12b to the attack report rationales, under the same

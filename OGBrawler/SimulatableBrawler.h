@@ -45,6 +45,15 @@ public:
     void setCharacterBindings(const simulatableBrawler::CharacterBindings& cb) { m_characterBindings = cb; }
     const simulatableBrawler::CharacterBindings& getCharacterBindings() const { return m_characterBindings; }
 
+    template <typename T>
+    const T& getConstant() const
+    {
+        static_assert(std::is_same_v<T, simulatableBrawler::CharacterBindings>,
+            "SimulatableBrawler::getConstant<T>(): the brawler's one per-character constant is "
+            "simulatableBrawler::CharacterBindings.");
+        return m_characterBindings;
+    }
+
     template <PhysicsBodyAdapter PhysAdapterT, SpatialQueryAdapter QueryAdapterT>
     void integrate(
         const SimulationTimeStep& step,
