@@ -77,10 +77,16 @@ checks the result: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots`
 
 ## §3 The compile-time checks
 
-* **Each detection system fires before routing, and routing is listed.** Both detection systems declare `FiresBefore` and
-  `Requires` naming `brawlerHitRouting::System`, and og-simulation's systems executor asserts every declared order and
-  requirement, with the requirement's roles, for every instantiation: Unreal's, the tests' and og-brawler-bevy's
-  (`SYSTEM ORDER:`, `SYSTEM REQUIRED:`; the header comment of `OGSimulation/SystemsExecutor.h`). *Seen failing (og-brawler-feature-separation task A10b):*
+* **Each detection system fires before routing, and routing is listed.** Since og-brawler-feature-separation task P5
+  it follows from the data: each detection system's pre hook declares a write of `brawlerAttack::ReportedHits`, the
+  slice routing's pre hook owns, and og-simulation's timeline check, run for every instantiation (Unreal's, the tests'
+  and og-brawler-bevy's), refuses routing listed first (EXECUTION ORDER VIOLATION) and a list without routing
+  (UNOWNED EXTERNAL REF), each naming that slice (`RadialHitDetectionSystem-rationale.md` §5). *Seen failing (P5):*
+  routing moved first in `Systems`, and routing removed from a test executor, each stopped `OGBrawlerTests` at that
+  message. From A10b until P5 both detection systems declared `FiresBefore` and `Requires` naming
+  `brawlerHitRouting::System`, and og-simulation's systems executor asserted every declared order and requirement,
+  with the requirement's roles (`SYSTEM ORDER:`, `SYSTEM REQUIRED:`; the header comment of
+  `OGSimulation/SystemsExecutor.h`). *Seen failing (og-brawler-feature-separation task A10b):*
   with routing listed between the two detection systems in `Systems`, og-brawler-tests failed to compile at `SYSTEM ORDER:`;
   with routing removed, at `SYSTEM REQUIRED:`. Until A10b the check was a `static_assert` under `SystemsExec` on og-brawler's
   own order helper, a member of the class template with the message it carried in the Unreal header; og-brawler-bevy task 1
@@ -91,7 +97,8 @@ checks the result: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots`
   the move until og-brawler-feature-separation task A10b split the hit detection), `SystemsExec` with the executor over them, and `Manager` with the
   manager over that executor. This is the order fence at the Unreal site. A list that keeps each detection system before routing
   but changes any other position passes og-simulation's declared order and fails the fence; that includes the two detection
-  systems swapped, an order nothing declares and A10b measured free (`RadialHitDetectionSystem-guards.md` G-06). *Seen failing (task 1):* the score and respawn-slot systems swapped (the first two asserts fail), and the manager's
+  systems swapped, an order nothing declares and A10b measured free (`RadialHitDetectionSystem-rationale.md` §5, from the
+  retired `RadialHitDetectionSystem-guards.md` G-06). *Seen failing (task 1):* the score and respawn-slot systems swapped (the first two asserts fail), and the manager's
   net-sync and input-resolution arguments swapped (the third fails). The fence pins Unreal's instantiation only; another engine's
   is checked by og-simulation's declared order and its own session's checks.
 * **The session's core systems and executors are og-simulation's.** og-sim-session's `SessionRuntime::compositionContractsHold`
@@ -129,8 +136,9 @@ simulatable list and the static data), and `apply_t` applies the list's pack to 
 specialization.
 
 **The order.** Firing order is template order (§2), so the list's order is the order the systems fire in. Each detection system
-before routing is declared by that system and asserted by og-simulation; the two detection systems' order is free, and
-measured so (A10b's swap, `RadialHitDetectionSystem-guards.md` G-06); any other order is the game's choice (the user's ruling, 2026-10-24: a game chooses its systems and their order,
+before routing follows from what it and routing declare, checked by og-simulation (since og-brawler-feature-separation
+task P5); the two detection systems' order is free, and measured so (A10b's swap,
+`RadialHitDetectionSystem-rationale.md` §5); any other order is the game's choice (the user's ruling, 2026-10-24: a game chooses its systems and their order,
 its static data, its engine through its traits, and its physics backend). On Unreal the fence (§3) pins today's order, so changing
 it there is an edit of the fence too.
 

@@ -36,17 +36,16 @@ static_assert(brawlerProjectileSimulation::kMaxProjectilePoolSize == 3,
 	"brawlerProjectile::projectileShooterOf names PhysicsDeclaration<0..2> one by one; a pool "
 	"of a different capacity must bind every slot there.");
 
-inline ProjectileShooter projectileShooterOf(SimulatableBrawler& shooter)
+template <typename HandleT>
+ProjectileShooter projectileShooterOf(HandleT& shooter)
 {
 	using namespace brawlerProjectileSimulation;
-	auto& allState = shooter.editAllState();
-	const auto& physics = shooter.getPhysicsComposite();
 	return ProjectileShooter{
-		&allState.getState().get<State>(),
-		{ &physics.get<brawlerProjectileSimulation::PhysicsDeclaration<0>>().bindings,
-		  &physics.get<brawlerProjectileSimulation::PhysicsDeclaration<1>>().bindings,
-		  &physics.get<brawlerProjectileSimulation::PhysicsDeclaration<2>>().bindings },
-		&allState.editDerivedState().edit<DerivedState>() };
+		&shooter.deps.external.template get<State>(),
+		{ &shooter.template bindings<brawlerProjectileSimulation::PhysicsDeclaration<0>>(),
+		  &shooter.template bindings<brawlerProjectileSimulation::PhysicsDeclaration<1>>(),
+		  &shooter.template bindings<brawlerProjectileSimulation::PhysicsDeclaration<2>>() },
+		&shooter.deps.externalDerived.template edit<DerivedState>() };
 }
 
 inline float elapsedSecondsFromSpawn(const brawlerProjectileSimulation::ProjectileSlot& slot, float deltaSeconds,

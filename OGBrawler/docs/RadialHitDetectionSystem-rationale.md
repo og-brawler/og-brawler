@@ -17,7 +17,7 @@
 **Provenance.** og-brawler-feature-separation task A10a (2026-12-09). §1 is `BrawlerHitDetectionSystem-rationale.md` §5
 (D-05), copied verbatim after an R0 check (the note at its end); the old section stayed with the old system until
 task A10b (2026-12-09), which listed this system, deleted the old one and its docs, retired their ids and made
-§1 true of this system (the notes at its end). §2 is new. A10b re-homed two sections of the deleted doc: §3 was its
+§1 true of this system (the notes at its end). §2 is new, and §5 is og-brawler-feature-separation task P5's. A10b re-homed two sections of the deleted doc: §3 was its
 §7 (untagged), and §4 records its §6 (D-06, retired). A bare guard id names this header's guards file.
 
 ⚠ **This file is not the source of truth for any VALUE.** Where it quotes a number, the code and the tests win.
@@ -31,16 +31,19 @@ task A10b (2026-12-09), which listed this system, deleted the old one and its do
   reports this system's pass ends with (since og-brawler-feature-separation task A12b; until then routing's branch 2
   read the `hitsThisTick` written here and its branch 5 `guardBlockedThisTick`). Both
   fire in `preIntegrate` since task 20, so the order holds in that pass.
-  This system declares the order (`FiresBefore`, G-06), and og-simulation asserts it for every executor that
-  lists the system (`SYSTEM ORDER:`; the header comment of `OGSimulation/SystemsExecutor.h`). §4 records the
-  helper it replaced.
-* **Roles.** `AllRoles`, see G-01. Routing must fire on every role this system fires on: this system
-  declares routing in `Requires` (G-07), and og-simulation checks the role (`SYSTEM REQUIRED:`).
+  Since og-brawler-feature-separation task P5 the order follows from what the systems declare (§5): this system's
+  pre hook writes `brawlerAttack::ReportedHits`, which routing's pre hook owns, and og-simulation's timeline refuses
+  an executor that lists routing first (EXECUTION ORDER VIOLATION). From A10b until P5 this system declared the
+  order itself (`FiresBefore`, the retired G-06); §4 records the helper that declaration replaced.
+* **Roles.** `AllRoles`, see G-01. Routing must be listed and fire on every role this system fires on: without
+  routing nothing owns the slice the pre hook writes (UNOWNED EXTERNAL REF), and an `AuthorityOnly` routing would
+  own a slice this `AllRoles` system writes (SYSTEM ROLE, og-simulation's R7) (§5). From A10b until P5 this system
+  declared routing in `Requires` (the retired G-07).
 * **The report (og-brawler-feature-separation task A12b).** After the walk, `preIntegrate` builds one
   `brawlerAttack::HitTargets` from the same sorted list and calls `brawlerRadial::reportHits` for every attacker in
   id order, into the attacker's `brawlerAttack::ReportedHits` (`RadialHitReport-rationale.md` §1). Routing applies
-  and clears the reports (`BrawlerHitRoutingSystem-rationale.md` §3), which is the second reason this system declares
-  it in `Requires` (G-07). The report makes no adapter call.
+  and clears the reports (`BrawlerHitRoutingSystem-rationale.md` §3); the pre hook declares the attacker's
+  `ReportedHits` as a write into routing's slice for that reason (§5). The report makes no adapter call.
 * **Adapters.** The brawler's executor is built with og-simulation's `systemsFromServices`:
   `BrawlerSessionGame::emplaceSystems` emplaces it from the session's body adapter and query adapter, and each
   listed system that can be built from those two is. The session passes `*m_physAdapter` and `*m_queryAdapter`,
@@ -70,16 +73,18 @@ task A10b (2026-12-09), which listed this system, deleted the old one and its do
 
 ## 2. What A10a copied, and what differs
 
-The class is the melee half of `brawlerHitDetection::System`, statement for statement: the same template parameters,
+A10a wrote the class as the melee half of `brawlerHitDetection::System`, statement for statement: the same template parameters,
 constructor, adapter accessors, `resolveTargetId`, call into `brawlerHitDetection::detectRadialHits`, empty
-`postIntegrate`, and lifecycle hooks over `m_targetIdByRootBodyId`. A10a's impl notes give the copied-line share.
+`postIntegrate` (P5 deleted it, §5), and lifecycle hooks over `m_targetIdByRootBodyId`. A10a's impl notes give the copied-line share.
 What differs:
-* **The walk's order** comes from og-simulation's `StorageView::sortedById<SimulatableBrawler>()` (task S3), the
+* **The walk's order** came from og-simulation's `StorageView::sortedById<SimulatableBrawler>()` (task S3), the
   pairs in ascending id, instead of a vector filled by `forEachSimulatable` and sorted with `std::sort`. Both give
-  ascending id (G-03).
-* **The order and the requirement are declared** (`FiresBefore`, `Requires`, G-06 and G-07) and asserted by
-  og-simulation for every executor that lists the system, instead of the old header's `firesBefore` helper and the
-  composition's `static_assert` (§4).
+  ascending id (G-03). Since og-brawler-feature-separation task P5 it comes from
+  `view.of<SimulatableBrawler>().sortedById()`, the pre hook's handles in the same order (§5).
+* **The order and the requirement were declared** (`FiresBefore`, `Requires`, G-06 and G-07, both retired) and
+  asserted by og-simulation for every executor that lists the system, instead of the old header's `firesBefore`
+  helper and the composition's `static_assert` (§4). Since og-brawler-feature-separation task P5 both follow from
+  the declared data (§5).
 * **No projectile pass.** That half is `brawlerProjectile::HitDetectionSystem` (`ProjectileHitDetectionSystem.h`).
 * **The `OG_CHECK` message** names this class.
 
@@ -189,7 +194,8 @@ guard block is not affected: a blocked swing never records the target (the `brea
 
 ## 4. The order helper the declarations replaced (the old D-06, retired)
 
-Until og-brawler-feature-separation task A10b the order of detection and routing was checked by a helper in the old system's header, `brawlerHitDetection::firesBefore`, and a `static_assert` on it in `BrawlerComposition.h`. A10b deleted both with the old system and retired the derivation (`BrawlerHitDetectionSystem-rationale.md` D-06, deleted with that doc). What replaces it is og-simulation's own check, documented in the header comment of `OGSimulation/SystemsExecutor.h` (og-simulation's `SystemsExecutor` doc; that header has no `.md`): its FIRING ORDER and REQUIREMENT paragraphs, asserted for every executor (`SYSTEM ORDER:`, `SYSTEM REQUIRED:`). This system declares both (G-06, G-07). The retired section, as it stood:
+Until og-brawler-feature-separation task A10b the order of detection and routing was checked by a helper in the old system's header, `brawlerHitDetection::firesBefore`, and a `static_assert` on it in `BrawlerComposition.h`. A10b deleted both with the old system and retired the derivation (`BrawlerHitDetectionSystem-rationale.md` D-06, deleted with that doc). What replaces it is og-simulation's own check, documented in the header comment of `OGSimulation/SystemsExecutor.h` (og-simulation's `SystemsExecutor` doc; that header has no `.md`): its FIRING ORDER and REQUIREMENT paragraphs, asserted for every executor (`SYSTEM ORDER:`, `SYSTEM REQUIRED:`). This system declared both (G-06, G-07) until og-brawler-feature-separation task P5, which deleted the two aliases
+and retired both ids (§5). The retired section, as it stood:
 
 > ## 6. `firesBefore` lives here, not in og-simulation ∴D-06
 >
@@ -200,7 +206,7 @@ Until og-brawler-feature-separation task A10b the order of detection and routing
 > are proved in `HitDetection.FiresBeforeTraitSeesTheExecutorOrder`: the shipped order reads true,
 > the reversed and the missing orders read false.
 
-The `static_assert`'s message, as A10b deleted it from `BrawlerComposition.h` (the failure it names is G-06's "what breaks"):
+The `static_assert`'s message, as A10b deleted it from `BrawlerComposition.h` (the failure it names is the retired G-06's "what breaks", which §5 keeps):
 
 ```
 "BrawlerSystemsExec must fire brawlerHitDetection::System BEFORE brawlerHitRouting::System "
@@ -210,3 +216,55 @@ The `static_assert`'s message, as A10b deleted it from `BrawlerComposition.h` (t
 "detector refilled them, so NO melee hit and NO guard block is ever routed - "
 "og-netcode-v2-field-defects tasks 9 and 20."
 ```
+
+---
+
+## 5. The declared shape (og-brawler-feature-separation task P5)
+
+Since P5 the system is in og-simulation's declared shape (`OGSimulation/SystemDependencies.h`): a `kRoleAffinity` and
+three hooks, each with its declaration, and no `RequiredSimulatables`, `FiresBefore` or `Requires`. The empty
+`postIntegrate` went, since a hook is optional in this shape. The declarations are at namespace scope, so a rig names
+them without the adapter parameters, and the class aliases them.
+
+| hook | declaration | why each entry |
+|---|---|---|
+| `preIntegrate` | `brawlerRadial::HitDetectionPreIntegrate`, against `SimulatableBrawler`: `External` the radial `InitialConditions` and `State` and the movement `State`, all `const`; `ExternalDerived` the radial `DerivedState` and `brawlerAttack::ReportedHits`, both writable; `PhysicsDeclarations` the radial's `PhysicsDeclaration`; `Constants` `simulatableBrawler::CharacterBindings` | the detector reads the IC, the radial `State` and the radial bindings (its query volumes) and writes the radial `DerivedState` (`brawlerHitDetection::detectRadialHits`, its handle overload); the report reads the IC (the aim), the radial `State` (the sequence id), the radial `DerivedState` (the hits and the guard block) and both characters' movement `State` (the away-from-attacker fallback), and writes `ReportedHits` (`RadialHitReport-rationale.md` §1); `HitTargets` reads each character's capsule id |
+| `onCharacterRegistered` | `brawlerRadial::HitDetectionOnCharacterRegistered`: `Constants` `simulatableBrawler::CharacterBindings`, against `SimulatableBrawler` | it reads the capsule id into the map (G-05) |
+| `onCharacterUnregistered` | `SystemDependencies<>` | it erases by id and reads no character |
+
+Each declaration is minimal: P5 removed each entry in turn, and each removal stopped the build with og-simulation's
+named message (`DEPENDENCIES: get<T>() / edit<T>() names a type this list does not declare` for a list entry, and
+the `bindings<D>()`, `constant<C>()` or `of<SimT>()` message for the others). The static data the hooks read is
+handed whole to every hook and is not declared.
+
+**The order follows from the data.** The pre hook's `brawlerAttack::ReportedHits&` is a write into a slice routing's
+pre hook owns, so og-simulation's timeline wants this hook before routing's in the same phase. Measured by P5, MSVC,
+`OGBrawlerTests` built:
+* routing moved before both detection systems in `BrawlerComposition::Systems` → EXECUTION ORDER VIOLATION, naming
+  `brawlerAttack::ReportedHits` (the first error is `BrawlerCompositionTest.cpp`'s own check of the list);
+* routing removed from `RadialHitDetectionSystemTest.cpp`'s executor → UNOWNED EXTERNAL REF, naming the same slice;
+* this hook reading the guard's `State`, which it does not declare → the `DEPENDENCIES:` access error.
+
+The failure the reversed order would bring, as the retired G-06 named it: since A12b routing would apply and clear
+every report before this pass writes it, so each report would wait a whole step, through the `integrate` it was meant
+for, and every melee hit and guard block would land one step late [derived; not run]. Until A12b routing read each
+attacker's slices before this pass wrote them, after the radial's `integrate` cleared them, so NO melee hit and NO
+guard block would ever be routed.
+
+**The radial `DerivedState` is written first (R4).** The pre hook writes a slice the radial sub-simulation owns,
+which og-simulation's timeline accepts only from a pre hook, because the write comes before the owner integrates. The
+detector's clears make that write the slice's whole per-tick content (`RadialHitDetection-guards.md` G-08).
+
+**The other attack's detection system.** Moved from the retired G-06, as it stood:
+
+> **No order against the other attack's detection system, and that is measured (A10b).** This system declares no order against `brawlerProjectile::HitDetectionSystem`, and the brawler's list fires the radial's system first only because it is written in that order. With the two swapped in a scratch `BrawlerComposition::Systems` (og-brawler-feature-separation task A10b, 2026-12-09), the flat and slope goldens, A0's four scenarios (core, radial, projectile, interaction), all 34 golden-trace cases, the Jolt fingerprint and the drift rig's hashes for both anchors were unchanged, so nothing either pass reads is written by the other. Only the call journal differed: the two passes' query calls, interleaved in the other order within a pass, with every call and its result the same. That is the order the journal records, not an outcome. A difference in that set would be an undeclared dependency between the two attacks and would need a ruling and a declared edge, never one declared by a feature on the other. Repeated by og-brawler-feature-separation task A12b (2026-12-09), with each system ending its pass in its report: the same set equal, and the call journal's entries the same multiset on every tick of all six journalled scenes, in another order on 5 flat, 4 slope and 43 interaction ticks.
+
+Since P5 neither system declares an order: each pre hook writes its own attack's derived slice and both write
+`ReportedHits`, and neither reads what the other writes, so the timeline puts neither before the other.
+`SameTickPrecedenceTest.cpp`'s swapped executor builds and its cases pass.
+
+**Handles.** The walk takes `view.of<SimulatableBrawler>().sortedById()`, the pre hook's handles in ascending id
+(G-03), and passes each handle to `detectRadialHits` and to the report; `HitTargets` is built from the same list
+(`HitTargets-rationale.md` §1). The register hook reads the capsule id through the handle's `constant`. The walk's
+list is not `const`, since a handle's writable references are reached through non-`const` members. The report's
+self-hit skip compares ids since P5 (`RadialHitReport-rationale.md` §1).

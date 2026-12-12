@@ -88,8 +88,9 @@ skips. Consequences for this entry, stated plainly:
   `preIntegrate(T+1)`, this clear at the top of `integrate(T+1)`). Deleting it would no longer
   re-fire a hit in production, because the detector's own clear runs first on every pass. What it
   still protects: every single-character rig that calls `integrate` and the detector directly, and
-  the reversed-order outcome the order assert's message named (`RadialHitDetectionSystem-guards.md` G-06 names it since
-  og-brawler-feature-separation task A10b, which replaced that assert with the system's declared order) (routing
+  the reversed-order outcome the order assert's message named (`RadialHitDetectionSystem-rationale.md` §5 names it since
+  og-brawler-feature-separation task P5, which retired its home from task A10b, `RadialHitDetectionSystem-guards.md`
+  G-06, when the order came to follow from the declared data) (routing
   before detection reads an EMPTY list because this clear ran; without it, routing would read the
   previous pass's list and route every hit one tick late instead of never).
 

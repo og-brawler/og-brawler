@@ -12,19 +12,22 @@ repository.
 `brawlerAttack::HitTargets` finds a character by its root body. A weapon's report function (task A12b) uses it to
 reach the target of a hit: the radial reads the target's position, the projectile the target's machine state.
 
-* **Built per pass** from the pass's sorted list, `view.sortedById<SimulatableBrawler>()` (og-simulation's
-  `StorageView`, ascending id). It holds a reference to that list and nothing else: no map, no lifecycle hook.
-* **`findByRootBody(root)`** walks the list and returns the first character whose
-  `getCharacterBindings().capsuleBodyId` equals `root`, or null when none does. The search is linear over the
+* **Built per pass** from the pass's sorted list of handles, `view.of<SimulatableBrawler>().sortedById()`
+  (og-simulation's `SystemView`, ascending id; since og-brawler-feature-separation task P5,
+  `view.sortedById<SimulatableBrawler>()` over the `StorageView` until then). It is a class template over the handle
+  type, deduced from the list. It holds a reference to that list and nothing else: no map, no lifecycle hook.
+* **`findByRootBody(root)`** walks the list and returns a pointer to the first handle whose
+  `constant<simulatableBrawler::CharacterBindings>().capsuleBodyId` equals `root`, or null when none does (the
+  character's `getCharacterBindings()` until P5). A handle's declaration must list that constant. The search is linear over the
   characters of the pass, one entry per registered character.
-* **It hands out `const SimulatableBrawler*`.** A report function reads its target and writes none; the list's
-  pointers are writable, and the class narrows them.
+* **It hands out a `const` pointer into the caller's list.** A report function reads its target and writes none;
+  the list's handles are writable, and the class narrows them. Until P5 it handed out `const SimulatableBrawler*`.
 
 ## 2. Held by the compiler
 
-* A temporary list is refused: the constructor from `SortedBrawlers&&` is deleted, so
-  `HitTargets(view.sortedById<SimulatableBrawler>())` does not compile and the reference cannot dangle. Name the list
-  first: `const auto sorted = view.sortedById<SimulatableBrawler>(); const brawlerAttack::HitTargets targets(sorted);`.
+* A temporary list is refused: the constructor from an rvalue list is deleted, so
+  `HitTargets(view.of<SimulatableBrawler>().sortedById())` does not compile and the reference cannot dangle. Name the
+  list first: `auto sorted = view.of<SimulatableBrawler>().sortedById(); const brawlerAttack::HitTargets targets(sorted);`.
 * It cannot be copied or assigned, so it cannot be copied into longer-lived storage; build a new one each pass.
 
 `HitEventOrderTest.cpp` checks both properties with `static_assert`s, and the lookup and the null case at run time.

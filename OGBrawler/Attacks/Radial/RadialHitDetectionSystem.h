@@ -7,18 +7,21 @@
 #include <utility>
 #include <vector>
 
-#include "OGSimulation/SimulatableList.h"
-#include "OGSimulation/StorageView.h"
+#include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationTimeContext.h"
+#include "OGSimulation/SubSimulationList.h"
+#include "OGSimulation/SystemDependencies.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGSimulation/SpatialQueryResult.h"
 #include "OGSimulation/OGAssert.h"
 #include "OGBrawler/SimulatableBrawler.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Radial/RadialHitDetection.h"
 #include "OGBrawler/Attacks/Radial/RadialHitReport.h"
 #include "OGBrawler/Attack/HitEvent.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/SimCharacterId.h"
 
 #include "OGSimulation/CompilerControl.h"
@@ -27,19 +30,44 @@ OGSIM_OPTIMIZE_OFF
 namespace brawlerRadial
 {
 
+struct HitDetectionPreIntegrateDependencies
+{
+	using Owned               = OwnedDeps<>;
+	using External            = ExternalDeps<const dAttackRadialSimulation::InitialConditions&,
+	                                         const dAttackRadialSimulation::State&,
+	                                         const brawlerMovementSimulation::State&>;
+	using OwnedDerived        = OwnedDeps<>;
+	using ExternalDerived     = ExternalDeps<dAttackRadialSimulation::DerivedState&, brawlerAttack::ReportedHits&>;
+	using PhysicsDeclarations = PhysicsDeclarationList<dAttackRadialSimulation::PhysicsDeclaration>;
+	using Constants           = SimulatableConstants<simulatableBrawler::CharacterBindings>;
+	Owned owned; External external; OwnedDerived ownedDerived; ExternalDerived externalDerived;
+};
+using HitDetectionPreIntegrate =
+	SystemDependencies<SimulatableDependencies<SimulatableBrawler, HitDetectionPreIntegrateDependencies>>;
+
+struct HitDetectionOnCharacterRegisteredDependencies
+{
+	using Owned           = OwnedDeps<>;
+	using External        = ExternalDeps<>;
+	using OwnedDerived    = OwnedDeps<>;
+	using ExternalDerived = ExternalDeps<>;
+	using Constants       = SimulatableConstants<simulatableBrawler::CharacterBindings>;
+	Owned owned; External external; OwnedDerived ownedDerived; ExternalDerived externalDerived;
+};
+using HitDetectionOnCharacterRegistered =
+	SystemDependencies<SimulatableDependencies<SimulatableBrawler, HitDetectionOnCharacterRegisteredDependencies>>;
+
 // ∴D-01  docs/RadialHitDetectionSystem-rationale.md
 template <typename PhysicsReaderType, typename SpatialQueryAdapterType>
 class HitDetectionSystem
 {
 public:
-	using RequiredSimulatables = SimulatableList<SimulatableBrawler>;
-	// ⛔G-06  docs/RadialHitDetectionSystem-guards.md
-	using FiresBefore = SystemList<brawlerHitRouting::System>;
-	// ⛔G-07  docs/RadialHitDetectionSystem-guards.md
-	using Requires = SystemList<brawlerHitRouting::System>;
-
 	// ⛔G-01  docs/RadialHitDetectionSystem-guards.md
 	static constexpr SystemRoleAffinity kRoleAffinity = SystemRoleAffinity::AllRoles;
+
+	using PreIntegrate            = HitDetectionPreIntegrate;
+	using OnCharacterRegistered   = HitDetectionOnCharacterRegistered;
+	using OnCharacterUnregistered = SystemDependencies<>;
 
 	// ⛔G-02  docs/RadialHitDetectionSystem-guards.md
 	HitDetectionSystem(const PhysicsReaderType& physics, SpatialQueryAdapterType& queryAdapter)
@@ -51,47 +79,42 @@ public:
 	SpatialQueryAdapterType& queryAdapter() const { return *m_queryAdapter; }
 
 	void preIntegrate(const SimulationTimeStep& step,
-	                  StorageView<SimulatableBrawler> view,
+	                  SystemView<PreIntegrate> view,
 	                  const simulatableBrawler::StaticData& staticData)
 	{
 		// ⛔G-03  docs/RadialHitDetectionSystem-guards.md
-		const auto ordered = view.sortedById<SimulatableBrawler>();
+		auto ordered = view.of<SimulatableBrawler>().sortedById();
 
 		// ⛔G-04  docs/RadialHitDetectionSystem-guards.md
 		const auto resolveTargetId = [this](BodyId rootBodyId) {
 			const auto found = m_targetIdByRootBodyId.find(rootBodyId.value);
 			return found == m_targetIdByRootBodyId.end() ? SimCharacterId::None : found->second;
 		};
-		for (const auto& [id, attacker] : ordered)
-			brawlerHitDetection::detectRadialHits(step.getDeltaSeconds(), *attacker, staticData, *m_physics, *m_queryAdapter,
+		for (auto& attacker : ordered)
+			brawlerHitDetection::detectRadialHits(step.getDeltaSeconds(), attacker, staticData, *m_physics, *m_queryAdapter,
 				resolveTargetId);
 
 		const brawlerAttack::HitTargets targets(ordered);
-		for (const auto& [id, attacker] : ordered)
-			brawlerRadial::reportHits(*attacker, targets, staticData,
-				attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
-	}
-
-	void postIntegrate(const SimulationTimeStep& /*step*/,
-	                   StorageView<SimulatableBrawler> /*view*/,
-	                   const simulatableBrawler::StaticData& /*staticData*/)
-	{
+		for (auto& attacker : ordered)
+			brawlerRadial::reportHits(attacker, targets, staticData,
+				attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
 	}
 
 	void onCharacterRegistered(unsigned int id,
-	                           StorageView<SimulatableBrawler> view,
+	                           SystemView<OnCharacterRegistered> view,
 	                           const simulatableBrawler::StaticData& /*staticData*/)
 	{
 		OG_CHECK(id <= SimCharacterIdAllocator::kLastAssignable,
 			"brawlerRadial::HitDetectionSystem::onCharacterRegistered - the storage key is not a SimCharacterId. "
 			"The hit ledger records this key as a 1-byte peer-stable id (og-netcode-v2-field-defects task 27).");
-		const std::uint32_t rootBodyId = view.get<SimulatableBrawler>(id).getCharacterBindings().capsuleBodyId.value;
+		const std::uint32_t rootBodyId =
+			view.of<SimulatableBrawler>().at(id).constant<simulatableBrawler::CharacterBindings>().capsuleBodyId.value;
 		// ⛔G-05  docs/RadialHitDetectionSystem-guards.md
 		m_targetIdByRootBodyId[rootBodyId] = static_cast<SimCharacterId>(id);
 	}
 
 	void onCharacterUnregistered(unsigned int id,
-	                             StorageView<SimulatableBrawler> /*view*/,
+	                             SystemView<OnCharacterUnregistered> /*view*/,
 	                             const simulatableBrawler::StaticData& /*staticData*/)
 	{
 		for (auto it = m_targetIdByRootBodyId.begin(); it != m_targetIdByRootBodyId.end(); )

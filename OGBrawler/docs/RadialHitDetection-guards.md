@@ -382,6 +382,15 @@ shooter's entries before it queries anything. That reset has its own site and id
 header: `BrawlerProjectileHitDetection-guards.md` G-01 (it is a separate statement in a separate
 file, so it cannot share this tag).
 
+**R4's write-first rule (og-brawler-feature-separation task P5).** Since P5 `brawlerRadial::HitDetectionSystem`'s pre
+hook declares this slice, `dAttackRadialSimulation::DerivedState&`, in its `ExternalDerived`: a write into a slice the
+radial sub-simulation owns. og-simulation's timeline accepts that write only from a pre hook, because there it comes
+before the owner integrates (its rule R4). The timeline orders the write; it does not check that the write replaces
+what an earlier pass left. These clears are that half of the rule: each pass's write is the slice's whole per-tick
+content. Re-measured by P5 (the three clears removed, `OGBrawlerTests` rebuilt, `[@og]` run, restored
+byte-identical): 2 cases fail (3 assertions), `HitDetection.Behaviour.TheDetectorOwnsThePerTickSignalsItWrites` and
+`DAttack.SameTickPrecedence.EveryReportIsEmptyAfterThePass`.
+
 **Re-homed (og-brawler-feature-separation task A10a, 2026-12-09).** Until A10a this entry was `BrawlerHitDetectionSystem-guards.md` G-13. og-brawler-feature-separation task A9 moved its tagged statement into this header verbatim; A10a moved the entry here verbatim, with only its id and the corrections below changed, after an R0 check of every sentence against the tree. The three clears still open the slice-level `detectRadialHits`, above G-01; the projectile reset is still `BrawlerProjectileHitDetection-guards.md` G-01. No sentence needed a correction.
 
 ---

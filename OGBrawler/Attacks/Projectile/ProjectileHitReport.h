@@ -28,29 +28,28 @@ inline glm::vec3 projectileDirectionWorld(const glm::vec3& spawnDir)
         : simFrame::compose(glm::vec2(1.f, 0.f), 0.f);
 }
 
-inline void reportHits(const SimulatableBrawler& attacker,
-                       const brawlerAttack::HitTargets& targets,
-                       const simulatableBrawler::StaticData& staticData,
-                       brawlerAttack::ReportedHits& reported)
+template <typename HandleT>
+void reportHits(const HandleT& attacker,
+                const brawlerAttack::HitTargets<HandleT>& targets,
+                const simulatableBrawler::StaticData& staticData,
+                brawlerAttack::ReportedHits& reported)
 {
     const auto& projState =
-        attacker.getAllState().getState().get<brawlerProjectileSimulation::State>();
+        attacker.deps.external.template get<brawlerProjectileSimulation::State>();
     const auto& projDetected =
-        attacker.getAllState().getDerivedState()
-            .get<brawlerProjectileSimulation::DerivedState>().detectedThisTick;
+        attacker.deps.externalDerived.template get<brawlerProjectileSimulation::DerivedState>().detectedThisTick;
     for (std::size_t slotIndex = 0; slotIndex < projDetected.size(); ++slotIndex)
     {
         const auto& detected = projDetected[slotIndex];
         if (detected.outcome != brawlerProjectileSimulation::SlotOutcome::Hit)
             continue;
         const auto& slot = projState.slots[slotIndex];
-        const SimulatableBrawler* target = targets.findByRootBody(detected.struckRootBodyId);
-        if (target == nullptr || target == &attacker)
+        const HandleT* target = targets.findByRootBody(detected.struckRootBodyId);
+        if (target == nullptr || target->id == attacker.id)
             continue;
         // ⛔G-01  docs/ProjectileHitReport-guards.md
         const bool targetFlinching =
-            target->getAllState().getState()
-                .get<dAttackMachineSimulation::State>().m_currentState
+            target->deps.external.template get<dAttackMachineSimulation::State>().m_currentState
             == DAttackState::HitFlinch;
         reported.events.push_back(brawlerAttack::HitEvent{
             detected.struckRootBodyId,

@@ -33,8 +33,17 @@ and clears them (`BrawlerHitRoutingSystem-rationale.md` §3).
   * `directionWorld`: `projectileDirectionWorld(slot.spawnDir)` (§4);
   * `attackId`: `kAttackIds.first`, the projectile's one attack id, the value of the old sentinel
     `kHadoukenSequenceSentinel` (`ProjectileMachine.h`).
+* **Handles (og-brawler-feature-separation task P5).** `attacker` and each target are handles of the projectile
+  system's pre-hook declaration (`ProjectileHitDetectionSystem-rationale.md` §4): the report is a function template
+  over the handle type, and reads the projectile `State` and `DerivedState` and the target's machine `State`
+  through each handle's `deps`, the values it read through the character until then.
 * **The two skips** of the old branch: a root body `HitTargets` does not find, and the shooter itself, report nothing.
-  Routing keeps both skips too, with its own map.
+  Routing keeps both skips too, with its own map. Since P5 the second compares the target's id with the shooter's
+  (`target->id == attacker.id`; their addresses until then). The two are equivalent: the storage holds one character
+  per id, and `HitTargets` hands out a handle of the same list the shooter comes from, so the two name one character
+  exactly when their ids are equal. Routing's own skip hides this one from every routed case, so
+  `ProjectileReport.AHitOnTheShooterIsNotReported` reads the report before routing: P5 saw it fail with this skip
+  removed, and no other case.
 * **No guard-block flag.** A blocked shot does not recoil its shooter (og-attackstatetransition-cleanup task 4, §3), so
   the report never sets `attackerGuardBlocked`.
 * **It reads and does not write a target**, and makes no adapter call: A12b's call journal is equal to A0's pin.

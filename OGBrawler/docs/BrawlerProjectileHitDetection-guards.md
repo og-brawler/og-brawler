@@ -54,6 +54,17 @@ and `HitDetection.Projectile.AShotEndingOnThePreJumpTickIsRoutedOnceAcrossAHardR
 This is the projectile half of `RadialHitDetection-guards.md` G-08: the detector owns
 the per-tick signals it writes.
 
+**R4's write-first rule (og-brawler-feature-separation task P5).** Since P5 `brawlerProjectile::HitDetectionSystem`'s
+pre hook declares `brawlerProjectileSimulation::DerivedState&` in its `ExternalDerived` and reaches it through
+`projectileShooterOf`: a write into a slice the projectile sub-simulation owns, which og-simulation's timeline accepts
+only from a pre hook, because there it comes before the owner integrates (its rule R4). The timeline orders the
+write; it does not check that the write replaces what an earlier pass left. This reset is that half of the rule:
+each pass's write is the slice's whole per-tick content. Re-measured by P5 (the reset removed, `OGBrawlerTests`
+rebuilt, `[@og]` run, restored byte-identical): 30 cases fail (55 assertions), among them
+`HitRouting.ProjectilePointBlankHitStunsOnce`, `HitDetection.Projectile.AnUnintegratedShooterRoutesItsShotOnce`,
+`DAttack.SameTickPrecedence.EveryReportIsEmptyAfterThePass`, both byte oracles, four call journals and the
+golden traces.
+
 ---
 
 ## G-02 — A slot `integrate` is about to EXPIRE is not in flight

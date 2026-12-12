@@ -5,13 +5,16 @@
 #include <utility>
 #include <vector>
 
-#include "OGSimulation/SimulatableList.h"
-#include "OGSimulation/StorageView.h"
+#include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationTimeContext.h"
+#include "OGSimulation/SubSimulationList.h"
+#include "OGSimulation/SystemDependencies.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileHitDetection.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attack/HitEvent.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
@@ -22,19 +25,31 @@ OGSIM_OPTIMIZE_OFF
 namespace brawlerProjectile
 {
 
+struct HitDetectionPreIntegrateDependencies
+{
+	using Owned               = OwnedDeps<>;
+	using External            = ExternalDeps<const brawlerProjectileSimulation::State&,
+	                                         const dAttackMachineSimulation::State&>;
+	using OwnedDerived        = OwnedDeps<>;
+	using ExternalDerived     = ExternalDeps<brawlerProjectileSimulation::DerivedState&, brawlerAttack::ReportedHits&>;
+	using PhysicsDeclarations = PhysicsDeclarationList<brawlerProjectileSimulation::PhysicsDeclaration<0>,
+	                                                   brawlerProjectileSimulation::PhysicsDeclaration<1>,
+	                                                   brawlerProjectileSimulation::PhysicsDeclaration<2>>;
+	using Constants           = SimulatableConstants<simulatableBrawler::CharacterBindings>;
+	Owned owned; External external; OwnedDerived ownedDerived; ExternalDerived externalDerived;
+};
+using HitDetectionPreIntegrate =
+	SystemDependencies<SimulatableDependencies<SimulatableBrawler, HitDetectionPreIntegrateDependencies>>;
+
 // ∴D-01  docs/ProjectileHitDetectionSystem-rationale.md
 template <typename PhysicsReaderType, typename SpatialQueryAdapterType>
 class HitDetectionSystem
 {
 public:
-	using RequiredSimulatables = SimulatableList<SimulatableBrawler>;
-	// ⛔G-05  docs/ProjectileHitDetectionSystem-guards.md
-	using FiresBefore = SystemList<brawlerHitRouting::System>;
-	// ⛔G-06  docs/ProjectileHitDetectionSystem-guards.md
-	using Requires = SystemList<brawlerHitRouting::System>;
-
 	// ⛔G-01  docs/ProjectileHitDetectionSystem-guards.md
 	static constexpr SystemRoleAffinity kRoleAffinity = SystemRoleAffinity::AllRoles;
+
+	using PreIntegrate = HitDetectionPreIntegrate;
 
 	// ⛔G-02  docs/ProjectileHitDetectionSystem-guards.md
 	HitDetectionSystem(const PhysicsReaderType& physics, SpatialQueryAdapterType& queryAdapter)
@@ -46,42 +61,24 @@ public:
 	SpatialQueryAdapterType& queryAdapter() const { return *m_queryAdapter; }
 
 	void preIntegrate(const SimulationTimeStep& step,
-	                  StorageView<SimulatableBrawler> view,
+	                  SystemView<PreIntegrate> view,
 	                  const simulatableBrawler::StaticData& staticData)
 	{
 		// ⛔G-03  docs/ProjectileHitDetectionSystem-guards.md
-		const auto ordered = view.sortedById<SimulatableBrawler>();
+		auto ordered = view.of<SimulatableBrawler>().sortedById();
 
 		std::vector<ProjectileShooter> shooters;
 		shooters.reserve(ordered.size());
-		for (const auto& [id, shooter] : ordered)
-			shooters.push_back(projectileShooterOf(*shooter));
+		for (auto& shooter : ordered)
+			shooters.push_back(projectileShooterOf(shooter));
 		// ⛔G-04  docs/ProjectileHitDetectionSystem-guards.md
 		detectProjectileHits(step.getDeltaSeconds(), step.getTick(), staticData.m_projectileStaticData,
 			shooters, *m_physics, *m_queryAdapter);
 
 		const brawlerAttack::HitTargets targets(ordered);
-		for (const auto& [id, shooter] : ordered)
-			brawlerProjectile::reportHits(*shooter, targets, staticData,
-				shooter->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
-	}
-
-	void postIntegrate(const SimulationTimeStep& /*step*/,
-	                   StorageView<SimulatableBrawler> /*view*/,
-	                   const simulatableBrawler::StaticData& /*staticData*/)
-	{
-	}
-
-	void onCharacterRegistered(unsigned int /*id*/,
-	                           StorageView<SimulatableBrawler> /*view*/,
-	                           const simulatableBrawler::StaticData& /*staticData*/)
-	{
-	}
-
-	void onCharacterUnregistered(unsigned int /*id*/,
-	                             StorageView<SimulatableBrawler> /*view*/,
-	                             const simulatableBrawler::StaticData& /*staticData*/)
-	{
+		for (auto& shooter : ordered)
+			brawlerProjectile::reportHits(shooter, targets, staticData,
+				shooter.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
 	}
 
 private:

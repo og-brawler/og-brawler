@@ -13,7 +13,7 @@
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/Attacks/Radial/RadialStaticData.h"
 #include "OGBrawler/Attack/HitDirection.h"
-#include "OGBrawler/Movement/MovementQueries.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "glm/vec2.hpp"
 #include "glm/vec3.hpp"
 #include "glm/vec4.hpp"
@@ -26,11 +26,11 @@ namespace brawlerRadial
 
 using brawlerAttack::normalisedXY;
 
-inline glm::mat4 attackerAimRotation(const SimulatableBrawler& attacker)
+template <typename HandleT>
+glm::mat4 attackerAimRotation(const HandleT& attacker)
 {
     const dAttackRadialSimulation::InitialConditions& ic =
-        attacker.getAllState().getState()
-            .get<dAttackRadialSimulation::InitialConditions>();
+        attacker.deps.external.template get<dAttackRadialSimulation::InitialConditions>();
     constexpr glm::vec3 aimFallbackAxis = simFrame::withHeight(glm::vec3(0.f), -1.f);
     static_assert(simFrameDetail::sameBits(aimFallbackAxis, glm::vec3(0.f, -1.f, 0.f)),
         "aimFallbackAxis must stay (0,-1,0) with +0 zeros: the same constant as the machine's near-pole turn axis (not the stored axis, which is toAngleAxis's), used here only when the stored initialAimRotationAxis is zero. "
@@ -44,25 +44,30 @@ inline glm::mat4 attackerAimRotation(const SimulatableBrawler& attacker)
     return simTrig::rotate(glm::mat4(1.f), ic.initialAimAngle, axis);
 }
 
-inline glm::vec2 attackerAimXY(const SimulatableBrawler& attacker)
+template <typename HandleT>
+glm::vec2 attackerAimXY(const HandleT& attacker)
 {
     constexpr glm::vec4 forward4(simFrame::kForward, 0.f);
     const glm::vec3 aim = glm::vec3(attackerAimRotation(attacker) * forward4);
     return normalisedXY(aim, glm::vec2(1.f, 0.f));
 }
 
-inline glm::vec2 directionAwayFromAttacker(const SimulatableBrawler& attacker,
-                                           const SimulatableBrawler& target)
+template <typename HandleT>
+glm::vec2 directionAwayFromAttacker(const HandleT& attacker,
+                                    const HandleT& target)
 {
-    const glm::vec3 attackerPosition = brawlerMovement::positionOf(attacker);
-    const glm::vec3 targetPosition = brawlerMovement::positionOf(target);
+    const glm::vec3 attackerPosition =
+        attacker.deps.external.template get<brawlerMovementSimulation::State>().bodyState.position;
+    const glm::vec3 targetPosition =
+        target.deps.external.template get<brawlerMovementSimulation::State>().bodyState.position;
     return normalisedXY(targetPosition - attackerPosition, attackerAimXY(attacker));
 }
 
-inline glm::vec3 meleeDirectionWorld(const MeleeHitReactionSpec& spec,
-                                     const glm::vec3& swingTangent,
-                                     const SimulatableBrawler& attacker,
-                                     const SimulatableBrawler& target)
+template <typename HandleT>
+glm::vec3 meleeDirectionWorld(const MeleeHitReactionSpec& spec,
+                              const glm::vec3& swingTangent,
+                              const HandleT& attacker,
+                              const HandleT& target)
 {
     const bool authored = spec.directionSource == HitDirectionSource::AuthoredInSwingFrame;
     const bool authoredUsable =
@@ -81,14 +86,14 @@ inline glm::vec3 meleeDirectionWorld(const MeleeHitReactionSpec& spec,
         : simFrame::compose(directionAwayFromAttacker(attacker, target), 0.f);
 }
 
-inline void reportHits(const SimulatableBrawler& attacker,
-                       const brawlerAttack::HitTargets& targets,
-                       const simulatableBrawler::StaticData& staticData,
-                       brawlerAttack::ReportedHits& reported)
+template <typename HandleT>
+void reportHits(const HandleT& attacker,
+                const brawlerAttack::HitTargets<HandleT>& targets,
+                const simulatableBrawler::StaticData& staticData,
+                brawlerAttack::ReportedHits& reported)
 {
     const auto& radialDerived =
-        attacker.getAllState().getDerivedState()
-            .get<dAttackRadialSimulation::DerivedState>();
+        attacker.deps.externalDerived.template get<dAttackRadialSimulation::DerivedState>();
     if (radialDerived.getGuardBlockedThisTick())
     {
         // ⛔G-04  docs/RadialHitReport-guards.md
@@ -98,8 +103,7 @@ inline void reportHits(const SimulatableBrawler& attacker,
         return;
 
     const unsigned int sequenceId =
-        attacker.getAllState().getState()
-            .get<dAttackRadialSimulation::State>().currenSequenceId;
+        attacker.deps.external.template get<dAttackRadialSimulation::State>().currenSequenceId;
     OG_CHECK(isRealAttackSequence(sequenceId)
           && sequenceId < staticData.m_hitReactions.size(),
         "brawlerRadial::reportHits - a radial DAMAGING hit was "
@@ -116,8 +120,8 @@ inline void reportHits(const SimulatableBrawler& attacker,
     // ⛔G-02  docs/RadialHitReport-guards.md
     for (const auto& hit : radialDerived.getHitsThisTick())
     {
-        const SimulatableBrawler* target = targets.findByRootBody(hit.hitRootBodyId);
-        if (target == nullptr || target == &attacker)
+        const HandleT* target = targets.findByRootBody(hit.hitRootBodyId);
+        if (target == nullptr || target->id == attacker.id)
             continue;
         // ⛔G-03  docs/RadialHitReport-guards.md
         reported.events.push_back(brawlerAttack::HitEvent{

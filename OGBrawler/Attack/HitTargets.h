@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // docs/HitTargets-rationale.md
 
-#include <utility>
 #include <vector>
 
 #include "OGSimulation/BodyId.h"
@@ -11,22 +10,23 @@
 namespace brawlerAttack
 {
 
+template <typename HandleT>
 class HitTargets
 {
 public:
-    using SortedBrawlers = std::vector<std::pair<unsigned int, SimulatableBrawler*>>;
+    using SortedBrawlers = std::vector<HandleT>;
 
-    explicit HitTargets(const SortedBrawlers& sorted) : m_sorted(sorted) {}
-    HitTargets(SortedBrawlers&&) = delete;
+    explicit HitTargets(const std::vector<HandleT>& sorted) : m_sorted(sorted) {}
+    HitTargets(std::vector<HandleT>&&) = delete;
     HitTargets(const HitTargets&) = delete;
     HitTargets& operator=(const HitTargets&) = delete;
 
-    const SimulatableBrawler* findByRootBody(BodyId rootBodyId) const
+    const HandleT* findByRootBody(BodyId rootBodyId) const
     {
-        for (const auto& [id, brawler] : m_sorted)
+        for (const HandleT& character : m_sorted)
         {
-            if (brawler->getCharacterBindings().capsuleBodyId == rootBodyId)
-                return brawler;
+            if (character.template constant<simulatableBrawler::CharacterBindings>().capsuleBodyId == rootBodyId)
+                return &character;
         }
         return nullptr;
     }

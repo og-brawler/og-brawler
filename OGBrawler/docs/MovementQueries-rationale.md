@@ -16,7 +16,7 @@ before A6, the same expression, so every caller gets the bits it got before (§2
 
 | name | replaces | caller |
 |---|---|---|
-| `brawlerMovement::positionOf(brawler)` | `brawler.getAllState().getState().get<brawlerMovementSimulation::State>().bodyState.position`, twice in `brawlerRadial::directionAwayFromAttacker` | the radial report's away-from-attacker fallback (`RadialHitReport-rationale.md` §4.1; routing's when A6 wrote this row) |
+| `brawlerMovement::positionOf(brawler)` | `brawler.getAllState().getState().get<brawlerMovementSimulation::State>().bodyState.position`, twice in `brawlerRadial::directionAwayFromAttacker` | none since og-brawler-feature-separation task P5, which made the radial report read both positions through its handles (`RadialHitReport-rationale.md` §1); the radial report's away-from-attacker fallback until then (§4.1 there; routing's when A6 wrote this row) |
 | `brawlerMovement::targetCapsuleOf(sd)` | `TargetCapsule{ sd.capsuleRadius, sd.capsuleHalfHeight }` in the per-character `brawlerHitDetection::detectRadialHits` | the radial detector, and the test helper `shippedCapsule()` in `BrawlerAttackBandTest.cpp` |
 | `brawlerMovement::knockbackDwell(sd, knockbackSpeed, lockoutDuration)` | `glm::max(spec.lockoutDuration, spec.knockbackSpeed / launchDecel)` and the `OG_CHECK` on `launchDecel > 0` in `brawlerHitRouting::System::resolveHitReaction` | `resolveHitReaction` (§3) |
 | `brawlerMovement::attackGroundOf(state, sd, bindings, query)` | the call `brawlerMovementSimulation::sampleAttackGround(state, sd, bindings, query)` in `SimulatableBrawler::integrate` | the ground sample's sub-simulation `brawlerGround::SubSimulation`, once per tick before the machine (`GroundSampleSubSimulation-rationale.md`); the composite until og-brawler-feature-separation task P3 (`BrawlerGroundFrame-rationale.md`) |
@@ -63,7 +63,7 @@ includes it, and this header includes it too, so every caller of the queries see
 header through `SimulatableBrawlerTypes.h` and `GroundSampleSubSimulation.h` (for `attackGroundOf`; until
 og-brawler-feature-separation task P3 it included it directly), so this header cannot include `SimulatableBrawler.h` to
 name the class. Its only
-instantiation is `SimulatableBrawler`.
+instantiation was `SimulatableBrawler`, until og-brawler-feature-separation task P5 removed its last caller (§1).
 
 ## 5. `desiredPlanarVelocity`
 

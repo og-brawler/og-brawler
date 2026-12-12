@@ -287,23 +287,21 @@ void detectRadialHits(float deltaSeconds,
 	}
 }
 
-template <typename PhysicsReaderType, typename SpatialQueryAdapterType, typename TargetIdResolverType>
+template <typename PhysicsReaderType, typename SpatialQueryAdapterType, typename TargetIdResolverType, typename HandleT>
 void detectRadialHits(float deltaSeconds,
-	SimulatableBrawler& attacker,
+	HandleT& attacker,
 	const simulatableBrawler::StaticData& staticData,
 	const PhysicsReaderType& physics,
 	SpatialQueryAdapterType& queryAdapter,
 	const TargetIdResolverType& resolveTargetId)
 {
-	auto& allState = attacker.editAllState();
-	const auto& state = allState.getState();
 	detectRadialHits(deltaSeconds,
 		staticData.m_attackSimulationStaticData,
 		brawlerMovement::targetCapsuleOf(staticData.m_movementStaticData),
-		state.get<dAttackRadialSimulation::InitialConditions>(),
-		state.get<dAttackRadialSimulation::State>(),
-		attacker.getPhysicsComposite().get<dAttackRadialSimulation::PhysicsDeclaration>().bindings,
-		allState.editDerivedState().edit<dAttackRadialSimulation::DerivedState>(),
+		attacker.deps.external.template get<dAttackRadialSimulation::InitialConditions>(),
+		attacker.deps.external.template get<dAttackRadialSimulation::State>(),
+		attacker.template bindings<dAttackRadialSimulation::PhysicsDeclaration>(),
+		attacker.deps.externalDerived.template edit<dAttackRadialSimulation::DerivedState>(),
 		physics, queryAdapter, resolveTargetId);
 }
 

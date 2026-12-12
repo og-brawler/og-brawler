@@ -7,8 +7,10 @@ reused. The reasoning lives in `BrawlerComposition-rationale.md`.
 **If this file and the source disagree, the source is authoritative and this file is stale.**
 
 Two rules of this header are compile-time checks and need no entry: each detection system fires before routing, and
-routing is listed (og-simulation asserts the `FiresBefore` and `Requires` each detection system declares, for every
-executor, since og-brawler-feature-separation task A10b; until then a `static_assert` under `SystemsExec` held the order), and Unreal's
+routing is listed (og-simulation's timeline check, for every executor, since og-brawler-feature-separation task P5:
+each detection system's pre hook writes the reported-hits slice routing's pre hook owns; from task A10b until P5
+og-simulation asserted the `FiresBefore` and `Requires` each detection system declared; until A10b a `static_assert`
+under `SystemsExec` held the order), and Unreal's
 instantiation keeps its types and system order (the three `static_assert`s in root
 `Source/OGBrawlerUnreal/BrawlerCompositionUImpl.h`). Rationale §3.
 

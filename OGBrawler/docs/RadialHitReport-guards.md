@@ -191,7 +191,9 @@ reads the detector.
 
 **The prohibition.** ⛔ Do not write `wasGuardBlockedThisTick` onto the attacker's inbound slice here, or anywhere
 in `brawlerRadial::HitDetectionSystem`, and do not delete this copy. This function runs in that system's
-`preIntegrate`, which fires before routing (compile-held, `RadialHitDetectionSystem-guards.md` G-06), and routing's
+`preIntegrate`, which fires before routing (compile-held: og-simulation's timeline since og-brawler-feature-separation
+task P5, `RadialHitDetectionSystem-rationale.md` §5; the retired `RadialHitDetectionSystem-guards.md` G-06's
+declaration until then), and routing's
 first step resets the whole slice after that (`BrawlerHitRoutingSystem-guards.md` G-03), so a bit set on the slice
 here would be wiped before the machine read it. The detector's output is the radial `DerivedState`'s
 `guardBlockedThisTick`; this copy into `brawlerAttack::ReportedHits::attackerGuardBlocked` and routing's write of it

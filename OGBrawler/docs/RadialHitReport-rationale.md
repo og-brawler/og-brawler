@@ -40,8 +40,17 @@ after it, applies the reports and clears them (`BrawlerHitRoutingSystem-rational
   * `directionXY`: `normalisedXY(hit.swingTangent, directionAwayFromAttacker(attacker, *target))` (guards G-03);
   * `directionWorld`: `meleeDirectionWorld(spec, hit.swingTangent, attacker, *target)` (guards G-01, §4.2);
   * `attackId`: the swing's sequence id, `currenSequenceId`, the id the machine's `m_activeAttackSequence` uses.
+* **Handles (og-brawler-feature-separation task P5).** `attacker` and each target are handles of the radial system's
+  pre-hook declaration (`RadialHitDetectionSystem-rationale.md` §5): the report and its four helpers are function
+  templates over the handle type, and read the IC, the radial `State` and `DerivedState` and the movement `State`
+  through each handle's `deps`, the values they read through the character until then.
 * **The two skips** of the old branch: a hit whose root body `HitTargets` does not find, and a hit on the attacker
-  itself, report nothing. Routing keeps both skips too, with its own map.
+  itself, report nothing. Routing keeps both skips too, with its own map. Since P5 the second compares the target's
+  id with the attacker's (`target->id == attacker.id`; their addresses until then). The two are equivalent: the
+  storage holds one character per id, and `HitTargets` hands out a handle of the same list the attacker comes from,
+  so the two name one character exactly when their ids are equal. Routing's own skip hides this one from every
+  routed case, so `RadialReport.AHitOnTheAttackerIsNotReported` reads the report before routing: P5 saw it fail with
+  this skip removed, and no other case.
 * **The row check.** The `OG_CHECK` on the sequence id is the old branch's, its message naming `reportHits`: a hit
   under the other attack's marker (`brawlerRadial::kOtherAttackStarted`), or a reaction table that stopped matching the sequences, is a defect, and the
   attacker reports no hit. `RadialStaticData.h`'s count check names this function as the one that would fail.

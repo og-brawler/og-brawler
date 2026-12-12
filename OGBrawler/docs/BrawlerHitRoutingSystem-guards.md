@@ -155,7 +155,9 @@ Added by og-brawler-feature-separation task A12b (2026-12-09). It replaces no co
 
 **The prohibition.** ⛔ Do not delete the clear or the flag's reset beside it, and do not move them out of this pass
 or before the events are applied. Routing is the only reader of the `ReportedHits` slices and the only code that
-clears them (each detection system's `Requires` entry says so), so a slice is empty outside the systems'
+clears them (each detection system's pre hook declares the slice as a write into this pass's, so no executor that
+lists a detection system without routing builds, since og-brawler-feature-separation task P5; each detection
+system's `Requires` entry said so until then), so a slice is empty outside the systems'
 pre-integrate pass: the detection systems append in it, and this walk empties it. ⛔ Do not replace the two
 statements with an assignment of `brawlerAttack::ReportedHits{}`: `clear()` keeps the vector's reservation
 (`HitEvent-rationale.md` §2), and a new value would allocate the reservation again for every character on every pass.

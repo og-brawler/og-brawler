@@ -22,8 +22,8 @@ from, is in `RadialHitDetectionSystem-rationale.md`. The detector it calls has i
 `brawlerHitDetection::System` (`BrawlerHitDetectionSystem.h`). Each copied guarded line carried its old entry here
 under a new id, verbatim after an R0 check (the note at the end of each entry), and the old entry stayed with the
 old line until task A10b (2026-12-09) listed this system, deleted the old one with its docs and retired every old
-id: G-01 was `BrawlerHitDetectionSystem-guards.md` G-09, G-02 was G-10, G-03 was G-11, G-04 was G-12, G-05 was G-18. G-06 and G-07 are new: the order and the requirement this system
-declares to og-simulation. An entry's bare id names an entry of this file; an id after a file name is that file's.
+id: G-01 was `BrawlerHitDetectionSystem-guards.md` G-09, G-02 was G-10, G-03 was G-11, G-04 was G-12, G-05 was G-18. G-06 and G-07 were new: the order and the requirement this system
+declared to og-simulation; og-brawler-feature-separation task P5 retired both (§R). An entry's bare id names an entry of this file; an id after a file name is that file's.
 
 A **Score (§9.1)** line, and §9.1 elsewhere in an entry, cite §9.1 of the comment rule (tools/lint, "What earns a `yes`"), not a section of this file.
 
@@ -67,7 +67,9 @@ LLT side.
 
 ## G-03 — Walk the attackers sorted by id, never in `StorageView` order
 
-**Tag site:** `RadialHitDetectionSystem.h`, on `const auto ordered = view.sortedById<SimulatableBrawler>();`.
+**Tag site:** `RadialHitDetectionSystem.h`, on `auto ordered = view.of<SimulatableBrawler>().sortedById();`, the pre
+hook's handles in ascending id (since og-brawler-feature-separation task P5;
+`const auto ordered = view.sortedById<SimulatableBrawler>();` until then).
 
 **The prohibition.** ⛔ Do not iterate the view directly. Its order is unordered-map order,
 unspecified and machine-varying (the `SimulationSystemsExecutor` library contract).
@@ -150,52 +152,31 @@ that the key fits in the 1-byte id.
 
 ---
 
-## G-06 — Routing fires AFTER this system, and the order stays declared
-
-**Tag site:** `RadialHitDetectionSystem.h`, on `using FiresBefore = SystemList<brawlerHitRouting::System>;`.
-
-**The prohibition.** ⛔ Do not delete this declaration, do not drop `brawlerHitRouting::System` from it, and do not
-move routing to a `FiresAfter`. Routing's `preIntegrate` reads what this system's pass wrote in the SAME pass:
-since og-brawler-feature-separation task A12b the pass ends with `brawlerRadial::reportHits`, which reports each attacker's
-`hitsThisTick` and `guardBlockedThisTick` (routing's branches 2 and 5 read them until A12b) into the attacker's
-`brawlerAttack::ReportedHits`, and routing applies and clears those reports. Both systems fire in
-`preIntegrate`, and `SimulationSystemsExecutor` fires its list left to right. This declaration is what makes
-og-simulation refuse a list that names routing first: the executor asserts every declared order, `SYSTEM ORDER:`
-(og-brawler-feature-separation task S3).
-
-**What breaks if the edit is made.** A list that fires routing first then compiles. Since A12b routing then applies and clears
-every report before this pass writes it, so each report waits a whole step, through the `integrate` it was meant
-for, and is applied on the next pass: every melee hit and guard block lands one step late, and a report outlives
-its pass (`BrawlerHitRoutingSystem-guards.md` G-09) [derived; not run]. Until A12b routing read each attacker's
-slices before this pass wrote them, and the radial's `integrate` clears both at its top
-(`DAttackRadialSimulation-guards.md` G-04, G-05), so for every character the step integrated they read empty: NO
-melee hit and NO guard block is ever routed. That is the failure the old system's order `static_assert` in
-`BrawlerComposition.h` named until og-brawler-feature-separation task A10b deleted it (og-netcode-v2-field-defects tasks 9 and 20) [derived; not run].
-
-**No order against the other attack's detection system, and that is measured (A10b).** This system declares no order against `brawlerProjectile::HitDetectionSystem`, and the brawler's list fires the radial's system first only because it is written in that order. With the two swapped in a scratch `BrawlerComposition::Systems` (og-brawler-feature-separation task A10b, 2026-12-09), the flat and slope goldens, A0's four scenarios (core, radial, projectile, interaction), all 34 golden-trace cases, the Jolt fingerprint and the drift rig's hashes for both anchors were unchanged, so nothing either pass reads is written by the other. Only the call journal differed: the two passes' query calls, interleaved in the other order within a pass, with every call and its result the same. That is the order the journal records, not an outcome. A difference in that set would be an undeclared dependency between the two attacks and would need a ruling and a declared edge, never one declared by a feature on the other. Repeated by og-brawler-feature-separation task A12b (2026-12-09), with each system ending its pass in its report: the same set equal, and the call journal's entries the same multiset on every tick of all six journalled scenes, in another order on 5 flat, 4 slope and 43 interaction ticks.
-
----
-
-## G-07 — Routing is required, and fires wherever this system fires
-
-**Tag site:** `RadialHitDetectionSystem.h`, on `using Requires = SystemList<brawlerHitRouting::System>;`.
-
-**The prohibition.** ⛔ Do not delete this declaration or drop routing from it. This system writes only each
-attacker's own `dAttackRadialSimulation::DerivedState` and, since og-brawler-feature-separation task A12b, its
-`brawlerAttack::ReportedHits`; routing is what turns those reports into the inbound-hit slices a target and the
-attacker read on their next `integrate`. Routing is also the only reader of `ReportedHits` and the only code that
-clears it (A12b, the design's row 48; `BrawlerHitRoutingSystem-guards.md` G-09): without it the reports only grow. The declaration makes og-simulation refuse a list
-without routing (`SYSTEM REQUIRED:`), and refuse one where routing does not fire on every role this system fires on
-(og-simulation checks the role, og-brawler-feature-separation task S3). This system is `AllRoles` (G-01) and so is
-routing (`brawlerHitRouting::System::kRoleAffinity`). ⛔ Do not narrow routing's roles below this system's.
-
-**What breaks if the edit is made.** A list that leaves routing out compiles and runs: every pass detects and
-nothing is routed, so no swing ever hits or is blocked on that list's peers, and since A12b every attacker's
-reports grow by each pass's hits and are never cleared [derived; not run]. Routing narrowed
-to `AuthorityOnly` drops every predicted hit on clients: G-01's failure, one system later [derived; not run].
-
----
-
 ## §R — Retired ids
 
-⛔ **Spent forever.** No id has retired from this file yet.
+⛔ **Spent forever.** Two ids have retired from this file, both by og-brawler-feature-separation task P5
+(2026-12-12), when this system took og-simulation's declared shape and the two aliases their tags stood on were
+deleted. What each one held is a compile-time check since: og-simulation's timeline refuses, by name, the edit each
+one forbade. The rationale's P5 section records the measurements, the failure the order entry named, and its
+paragraph on the other attack's detection system.
+
+### G-06 — RETIRED (og-brawler-feature-separation task P5, 2026-12-12): the order follows from the declared data
+
+**Was:** *Routing fires AFTER this system, and the order stays declared*, on the class's `FiresBefore` alias naming
+routing.
+
+**Why it retired.** P5 deleted the alias. The pre hook declares `brawlerAttack::ReportedHits&` in its
+`ExternalDerived`: a write into the slice routing's pre hook owns, which og-simulation's timeline orders before its
+owner. A list that names routing before this system stops the build with EXECUTION ORDER VIOLATION, naming
+`brawlerAttack::ReportedHits` (P5's arm 1, routing moved before both detection systems in
+`BrawlerComposition::Systems`). ⛔ The number 6 is spent here.
+
+### G-07 — RETIRED (og-brawler-feature-separation task P5, 2026-12-12): routing's presence and role follow from the declared data
+
+**Was:** *Routing is required, and fires wherever this system fires*, on the class's `Requires` alias naming routing.
+
+**Why it retired.** P5 deleted the alias. Without routing nothing owns the slice the pre hook writes, and the build
+stops with UNOWNED EXTERNAL REF, naming `brawlerAttack::ReportedHits` (P5's arm 2, routing removed from `RadialHitDetectionSystemTest.cpp`'s executor). A routing narrowed to
+`AuthorityOnly` would own a slice this `AllRoles` system writes, which og-simulation refuses with SYSTEM ROLE (its
+R7) [derived from og-simulation's rule table; P4b saw SYSTEM ROLE with routing `AuthorityOnly` on the inbound
+slice; not run on this slice]. ⛔ The number 7 is spent here.

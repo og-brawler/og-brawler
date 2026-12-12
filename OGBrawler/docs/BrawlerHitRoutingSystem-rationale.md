@@ -81,7 +81,7 @@ and the `OGBrawlerTests` LLT flags, unless the row says otherwise.
 |---|---|---|
 | each hook is defined exactly when it is declared (until og-brawler-feature-separation task P4a: the four hooks, the pristine "present to satisfy the four-hook `SimulationSystem` concept") | og-simulation's `systemsDetail::SystemContract` (`OGSimulation/SystemDependencies.h`), asserted by every executor that lists routing | a hook without its declaration, or a declaration without its hook → `SYSTEM HOOKS:`, measured on og-simulation's neutral systems by its task P2a, not on routing. Until P4a: delete `postIntegrate` → `C2027`, use of the undefined primary template |
 | each hook reads and writes only what its declaration lists (P4a, §7.1) | a hook's handles carry only the declared slices and constant: `OwnedDeps` / `ExternalDeps` `get` and `edit` of another type, `constant<C>()` of an undeclared constant and `of<SimT>()` of an undeclared simulatable each fail a named `static_assert` (`OGSimulation/SimulationDependencies.h`, `OGSimulation/SystemDependencies.h`) | measured by P4a, `OGBrawlerTests` built: a read of the ground sample in the pre hook, or either slice removed from `PreIntegrate` → `DEPENDENCIES: get<T>() / edit<T>() names a type this list does not declare`; the constant removed from `OnCharacterRegistered` → `SYSTEM DEPENDENCIES: constant<C>() names a per-character constant …`; the simulatable removed from it → `SYSTEM DEPENDENCIES: of<SimT>() names a simulatable type …` |
-| detection fires BEFORE routing in the same `preIntegrate` (the pass applies what the detection systems reported in this pass) | each detection system's `using FiresBefore = SystemList<brawlerHitRouting::System>;`, asserted by og-simulation's systems executor for every executor that lists it (`SYSTEM ORDER:`, the header comment of `OGSimulation/SystemsExecutor.h`; each detection system's guards on that line) | routing listed before a detection system fails that assert; seen to fail by og-brawler-feature-separation task A10b's arm 1. Until A10b the check was a `static_assert` on og-brawler's own order helper and a trait case, seen to fail by task 9 |
+| detection fires BEFORE routing in the same `preIntegrate` (the pass applies what the detection systems reported in this pass) | since og-brawler-feature-separation task P5, each detection system's pre hook declares `brawlerAttack::ReportedHits&` in its `ExternalDerived`, a write into the slice this pass owns, and og-simulation's timeline check orders it before this pass in every executor that lists both (`RadialHitDetectionSystem-rationale.md` §5, `ProjectileHitDetectionSystem-rationale.md` §4). From A10b until P5 each detection system's `FiresBefore` alias naming routing, asserted by og-simulation (`SYSTEM ORDER:`) | routing listed before the detection systems → EXECUTION ORDER VIOLATION naming `brawlerAttack::ReportedHits`, and the radial's detection without routing → UNOWNED EXTERNAL REF naming it (P5's arms 1 and 2). Until P5 routing listed before a detection system failed `SYSTEM ORDER:`, seen by og-brawler-feature-separation task A10b's arm 1. Until A10b the check was a `static_assert` on og-brawler's own order helper and a trait case, seen to fail by task 9 |
 | the slice stays off the wire | `SimulationDerivedComposite`'s `requires (!(Serializable<Ts> \|\| ...))`; moving it onto the `State` composite fails at the correction gate's `isSimilarTo` | a `SerializableFields` specialization → `C7602`; the slice on `simulatableBrawler::State` → `C7500` (`BrawlerInboundHit-rationale.md` §3) |
 | the reported-hits slice stays off the wire (og-brawler-feature-separation task A12b) | the same requires-clause; `DAttack.SimulatableBrawler.DerivedStateIsOffWire` pins `Serializable<brawlerAttack::ReportedHits>` false | a `SerializableFields` specialization fails the clause, as the inbound slice's does [derived from the inbound slice's row; not run] |
 | a member added to `brawlerAttack::ReportedHits` is cleared with the rest (A12b) | the clear binds the slice as `auto& [reportedEvents, reportedGuardBlocked]` (guards G-09) | a third member → `C3448`, the number of identifiers must match; measured by A12b with a scratch member in `HitEvent.h`, `OGBrawlerTests` built, restored byte-identical |
@@ -111,7 +111,9 @@ over the storage view until then; §5, guards G-02), and walks them four times, 
 turns what it detected into `brawlerAttack::HitEvent`s (the target's root body, the reaction row, both directions,
 the attack id) and the attacker's guard-block flag, in the attacker's `ReportedHits` (`HitEvent-rationale.md` §1).
 The detection systems fire before routing in the same pass (§2), and routing is the only reader of the reports and the
-only code that clears them (G-09; each detection system's `Requires` entry says so). This header includes no attack
+only code that clears them (G-09; since og-brawler-feature-separation task P5 each detection system's pre hook
+declares the slice it writes as this pass's, §7.1; its `Requires` entry said so until then). This header includes no
+attack
 header and calls no attack function.
 
 **The branch numbers.** Until A12b the pass ran five numbered loops, and other documents still cite them ("routing
@@ -280,9 +282,12 @@ there. Since og-brawler-feature-separation task P4b the machine and movement dec
 `ExternalDerived`, as a `const` reference, and read it from their `deps`; no sub-simulation declares the reported-hits
 slice. So an executor over brawlers must list routing: without it the build stops with og-simulation's "UNOWNED
 EXTERNAL REF", naming the inbound slice, and with routing `AuthorityOnly` it stops with "SYSTEM ROLE", since
-sub-simulations read the slice on every role. The detection systems, which append to the reported-hits slices, are
-still in today's shape and are not on the timeline: their `FiresBefore` and `Requires` still order them before routing
-and require it (§2).
+sub-simulations read the slice on every role. Since og-brawler-feature-separation task P5 the detection systems are on
+the timeline too: each one's pre hook appends to the reported-hits slices, a write into a slice this pass owns, so
+og-simulation refuses an executor that lists routing before a detection system (EXECUTION ORDER VIOLATION) or a
+detection system without routing (UNOWNED EXTERNAL REF), each naming the reported-hits slice (§2). Until P5 they were
+in today's shape, off the timeline, and their `FiresBefore` and `Requires` ordered them before routing and required
+it.
 
 **The constant.** `SimulatableBrawler::getConstant<T>()` returns the character's `CharacterBindings`, its one
 per-character constant, and refuses any other `T` with a named `static_assert`. `getCharacterBindings` and
