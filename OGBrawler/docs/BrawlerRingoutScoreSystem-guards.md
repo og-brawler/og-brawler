@@ -222,7 +222,8 @@ pinned at run time instead, by `RingoutScore.SatisfiesTheSimulationSystemConcept
 
 **Replaced by** the declaration itself. There is no longer a flag to default: the system states
 `kRoleAffinity = SystemRoleAffinity::AuthorityOnly` and the `SimulationSystem` concept
-**requires** the member, so a system that says nothing does not compile. What used to be a
+**requires** the member, so a system that says nothing does not compile. (Since og-brawler-feature-separation task
+P6a the system is asserted against `DeclaredSimulationSystem`, which requires the member in the same form.) What used to be a
 forgettable wiring call is now a compile error at the conformer.
 
 ⭐ **The claim this entry could only pin at run time is now a `static_assert`.** The `C3615`

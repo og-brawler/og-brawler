@@ -22,6 +22,11 @@ re-measured on 2026-09-13; where it lives in code, the code wins.
 
 ## 1. What this file is, and the template it follows
 
+⚠ **The shape the carried text names is gone (og-brawler-feature-separation task P6a, 2026-12-12).** The system has no
+`RequiredSimulatables` alias and no four-hook shape: it is in og-simulation's declared shape, with a post hook and two
+lifecycle hooks, each declaring what it reads (§5). Its routing template converted the same way in task P4a. The
+collect, sort-by-id and apply body of `postIntegrate` is unchanged.
+
 <!-- header lines 4-11 -->
 ```
 // brawlerRingout::ScoreSystem — the ring-out point award [ringout task 4].
@@ -81,8 +86,8 @@ What remains is the argument for the split, which no assertion carries.
 ⛔ **Ring-out task 19 moved the gate out of this system entirely; this paragraph is what is
 left of the argument.** `ScoreSystem` now declares
 `static constexpr SystemRoleAffinity kRoleAffinity = SystemRoleAffinity::AuthorityOnly;` and
-`SimulationSystemsExecutor` acts on that declaration: one branch, shared by all four hooks and
-taken above the view projection, so off the authority no hook here is entered at all. The role
+`SimulationSystemsExecutor` acts on that declaration: one branch, shared by every hook it fires (this system
+has three since og-brawler-feature-separation task P6a deleted its empty `preIntegrate`) and taken above the view projection, so off the authority no hook here is entered at all. The role
 that branch tests is derived at each of the manager's eight fire sites from
 `SimulationManager::m_runsPrediction` — the single bool the manager is constructed with — and
 `SimulationManager.h` is engine-free core that **the low-level-test target compiles**, so the
@@ -147,7 +152,34 @@ argues that the derivation must live in the UE layer, which task 19 falsified by
     //      is no tick, and no registration, between construction and the set.
 ```
 
-## 5. `RequiredSimulatables`
+## 5. The declared shape (`RequiredSimulatables` until og-brawler-feature-separation task P6a)
+
+Since task P6a (2026-12-12) the system is in og-simulation's declared shape (`SystemDependencies-rationale.md`, in
+og-simulation's docs). Each hook declares what it reads; the executor builds each hook's `SystemView` from that
+declaration, and the hook reaches nothing else.
+
+| hook | declaration | why |
+|---|---|---|
+| `postIntegrate` | `ScorePostIntegrate`: against `SimulatableBrawler`, `External` holds ring-out's `State` (`const`) and `ExternalDerived` holds ring-out's `DerivedState` (`const`); `Owned` and `OwnedDerived` are empty | the award reads the dead level through `isDead` on the `State` and the death edge `diedThisTick` on the `DerivedState` (§14), and writes only its own table |
+| `onCharacterRegistered` | `SystemDependencies<>` | seeds the table by id and reads no character |
+| `onCharacterUnregistered` | `SystemDependencies<>` | erases by id and reads no character |
+
+- **The declarations are minimal, measured.** Removing the `State` entry or the `DerivedState` entry each stops the
+  build with og-simulation's access error (`DEPENDENCIES: get<T>() / edit<T>() names a type this list does not
+  declare`), at the read that needs it; removing the simulatable stops it with the `of<SimT>()` message. A post hook
+  that reads movement's `State`, which it does not declare, stops the build with the same access error.
+- **The timeline.** Ring-out's `DerivedState` is owned by the ring-out sub-simulation. A post hook may read a
+  sub-simulation's derived slice (og-simulation's R4), so this declaration builds in every executor that lists the
+  system. The same read from a pre hook is refused: a `preIntegrate` declaring ring-out's `DerivedState` stops the
+  build with `EXECUTION ORDER VIOLATION`, naming that slice and a pre-phase hook (measured, task P6a). The system owns
+  nothing derived and writes nothing, so its `AuthorityOnly` role passes R7.
+- **The walk is unchanged.** The post hook walks `view.of<SimulatableBrawler>().forEach`, in the storage's own order,
+  as `forEachSimulatable` did, and still sorts its rows by id before it awards (G-10's check). So
+  `RingoutScore.TwoIterationOrdersProduceIdenticalScores` still sees two different walk orders.
+- **The header asserts `DeclaredSimulationSystem`** at the definition, for the reason §12 gives. og-simulation renames
+  that concept `SimulationSystem` when it retires the old shape (task P7).
+
+The carried block below described the alias. It is history.
 
 <!-- header lines 86-88 -->
 ```
@@ -182,6 +214,11 @@ read of the table in `checkf(scoreSystem.hasScoreEntry(id), ...)`, because the a
 under that walk. The unregister contract is the *other* consumer, not the only one.
 
 ## 7. `preIntegrate` does nothing
+
+⚠ **The hook was deleted by og-brawler-feature-separation task P6a (2026-12-12).** The declared shape makes each hook
+optional, so no empty hook is needed to satisfy a concept. The carried reason now also keeps it out: the award reads
+`diedThisTick`, which the ring-out sub-simulation writes during integrate, and og-simulation refuses a pre hook that
+reads that derived slice (§5).
 
 <!-- header lines 135-137 -->
 ```
