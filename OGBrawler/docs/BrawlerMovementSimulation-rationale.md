@@ -1433,8 +1433,10 @@ of the ordinary-join margin — a quarter of everything that was left. ~2.5 byte
 > one LAST, so `findFirstViolation` is satisfied without moving anything.
 
 **`Dependencies` lists movement's own `DerivedState`** (og-brawler-feature-separation task A28): `OwnedDerived` holds
-it and `ExternalDerived` is empty, so `integrate` takes the slice from `deps.ownedDerived`. The inbound-hit slice stays
-a parameter: hit routing writes it, and no listed sub-simulation owns it.
+it, so `integrate` takes the slice from `deps.ownedDerived`. `ExternalDerived` was empty until og-brawler-feature-separation
+task P4b; since then it lists the inbound-hit slice, as a `const` reference, and the body of `integrate` binds
+`deps.externalDerived.get<brawlerInboundHit::DerivedState>()` to the local `inboundHit`. Hit routing's pre hook owns
+that slice (task P4a); until P4b it was a parameter, as no listed sub-simulation owns it.
 
 ---
 
@@ -3382,9 +3384,10 @@ change of outcome under either expression.
 og-simulation's `integrateSubSimulation` (`SubSimulationList.h`) builds `ctx.deps` from `Dependencies` and the two
 composites, `ctx.input` from `PlayerInputView::from`, and `ctx.staticData()` and `ctx.bindings()` from the one
 `PhysicsDeclarations` entry; `integrate(ctx)` builds the utils as a named `const` local (`SimulationAllInput` refuses a
-temporary) and calls `brawlerMovementSimulation::integrate`, qualified, with the block's seven arguments in the block's
-order: `ctx.game.dt`, the `AllInput`, the static data, `ctx.deps`, the bindings,
-`ctx.game.derived.template get<brawlerInboundHit::DerivedState>()` and `ctx.game.rooted`. Its context is the brawler's
+temporary) and calls `brawlerMovementSimulation::integrate`, qualified, with the block's arguments in the block's
+order: `ctx.game.dt`, the `AllInput`, the static data, `ctx.deps`, the bindings and `ctx.game.rooted`. That is six
+since og-brawler-feature-separation task P4b; until then there were seven, the sixth
+`ctx.game.derived.template get<brawlerInboundHit::DerivedState>()`, which `integrate` now reads from `ctx.deps`. Its context is the brawler's
 `TickContext` (`TickContext-rationale.md`). Movement still runs last. Until task A23 the comment that said why stood at its
 call in `SimulatableBrawler::integrate`; A23 replaced the six calls with og-simulation's `integrateSubSimulations` over
 the list `simulatableBrawler::SubSimulations`, and the comment's content moves here: [movement-sim task 11] movement's

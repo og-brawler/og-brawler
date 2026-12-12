@@ -34,10 +34,14 @@ tick by that character's `integrate`. So it is produced and consumed inside one 
 the restored state, and nothing about it crosses a tick boundary off the wire.
 
 It follows the shape of the sub-simulations' own `DerivedState` classes (`dAttackGuardSimulation::DerivedState`
-is an intentionally empty one, kept for symmetry); this one is not empty. It is the one element of
-the derived composite that is not a sub-simulation's own scratch: routing, a system, owns its
-lifecycle. That is why `integrate3` takes it as a plain by-reference parameter rather than through its
-`Dependencies` (§3).
+is an intentionally empty one, kept for symmetry); this one is not empty. It is one of the two elements of
+the derived composite that are not a sub-simulation's own scratch (the reported-hits slice,
+`brawlerAttack::ReportedHits`, is the other, since og-brawler-feature-separation task A12b): routing, a system, owns
+its lifecycle. Since task P4a routing's pre hook declares it in its `OwnedDerived`; since task P4b the machine
+(`integrate3`) and movement (`brawlerMovementSimulation::integrate`) declare it in their `ExternalDerived`, as a
+`const` reference, and read it from their `deps`, so an executor over brawlers must list routing
+(`BrawlerHitRoutingSystem-rationale.md` §7.1). Until P4b both took it as a plain by-reference parameter rather than
+through their `Dependencies` (§3).
 
 ---
 
@@ -80,6 +84,10 @@ LLT flags:
 | "Lives on simulatableBrawler::DerivedState (NOT serialized State)" (its decision D1) | the `State` composite's `isSimilarTo` and serialization helpers require every element to be `Serializable` | move the slice onto `simulatableBrawler::State` → `C7500` at the correction gate's `isSimilarTo`, which every production build instantiates. ⚠ The alias itself still compiles; the error is at the first use |
 | "NOT an ExternalDep" (its decision D7) | `ExternalDeps` resolves out of the serialized `State` composite | add it to `dAttackMachineSimulation`'s `Dependencies::External` → `C2338` "UNOWNED EXTERNAL REF" (measured by task 18, `DAttackMachineSimulation-rationale.md` §1) |
 
+⚠ The "NOT an ExternalDep" row is task 18's measurement of `Dependencies::External`, kept as history. The rule
+no longer describes the code: since og-brawler-feature-separation task P4b the machine and movement list the slice
+in `ExternalDerived`, which resolves out of the `DerivedState` composite (§1).
+
 "No kWireFormatVersion bump" was history: the slice never took wire bytes, so nothing about it ever
 bumped the version.
 
@@ -106,7 +114,8 @@ reference.
 ## §A The removed comments, VERBATIM
 
 Each run is the shipped bytes of the header at md5 `e7c30776…`, with the section its content now
-lives in. ⚠ Several are false: read the section, not the archive (§4).
+lives in. ⚠ Several are false: read the section, not the archive (§4). Since og-brawler-feature-separation task P4b
+so is the "by-ref parameter (NOT an ExternalDep …)" line (§1).
 
 <!-- pristine lines 9-59 --> → §1, §2 and §3 (corrected: §4)
 ```

@@ -10,6 +10,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attack/HitReaction.h"
+#include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
@@ -127,7 +128,7 @@ struct Dependencies {
 		dAttackRadialSimulation::InitialConditions&,
 		brawlerProjectileSimulation::InitialConditions&>;
 	using OwnedDerived = OwnedDeps<>;
-	using ExternalDerived = ExternalDeps<const brawlerGround::GroundSample&>;
+	using ExternalDerived = ExternalDeps<const brawlerGround::GroundSample&, const brawlerInboundHit::DerivedState&>;
 	using InputType = dAttackMachineSimulation::PlayerInputView;
 	Owned owned;
 	External external;

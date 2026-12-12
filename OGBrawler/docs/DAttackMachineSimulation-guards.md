@@ -227,7 +227,7 @@ on a shadow copy and compiled it (single translation unit, the `OGBrawlerTests` 
 | 3 | `triggeredActionId` stays last (79-83) | **compiler-held, measured**: `C2440` in `zero()`'s five-argument initializer. ⚠ Since og-syncedInput-rework task 4 that `zero()` is deleted; the wire field order is held by the descriptor-tuple `static_assert` in `BrawlerSyncedPlayerInput.h` | reorder |
 | 4 | `kDAttackStateCount` bumped with the enum (59-60) | **converted by task 18**: a `static_assert` plus C4062-as-error around `dAttackStateName`. Every poison fired (add only, add + name, add + bump, a mid-enum insert), and the full edit compiled clean | addition, typed at the enum |
 | 5 | write `spawnDir`, NOT velocity (660-661) | **compiler-held, measured**: `C2039`, there is no velocity field | substitution |
-| 6 | `inboundHit` is a plain parameter, NOT an `ExternalDeps` entry (19-21, 586-591) | **compiler-held, measured**: `C2338` "UNOWNED EXTERNAL REF" | addition, typed in `Dependencies` |
+| 6 | `inboundHit` is a plain parameter, NOT an `ExternalDeps` entry (19-21, 586-591) | **compiler-held, measured**: `C2338` "UNOWNED EXTERNAL REF". ⚠ Lifted by og-brawler-feature-separation task P4b: the slice is an `ExternalDerived` entry since (rationale §1); the measurement was of `External` | addition, typed in `Dependencies` |
 | 7 | the neutral input is `(0,0,1)`, never `PlayerInput{}` (85-91) | **G-01**, retired by og-syncedInput-rework task 4 (§R); now `static_assert`s in `BrawlerSyncedPlayerInput.h` | substitution |
 | 8 | `swingTickCount` is the radial's loop (147-163) | **G-02** (a `static_assert` was tried and rejected as vacuous) | deletion + substitution |
 | 9 | `glm::abs`, never unqualified `abs` (235-244) | **G-03** | substitution |

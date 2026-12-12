@@ -155,10 +155,10 @@ using DerivedState = SimulationDerivedComposite<
     // [hit-resolution T2] Per-tick inbound-hit signal, and the one element below that is
     // NOT a sub-simulation's own scratch. Reset + populated by brawlerHitRouting::System::
     // preIntegrate; read in the SAME tick by the machine sim's integrate3 (and the movement
-    // sub-sim) to drive the HitFlinch transition [og-netcode-v2-field-defects task 20]. That system-owned lifecycle is why it is passed to integrate3
-    // as a plain by-ref parameter and not as an ExternalDep — see D7, and follow-on F3.
-    // [og-brawler-feature-separation A28] The sub-simulations' own slices are now listed in their
-    // Dependencies (OwnedDerived); this one stays a parameter, as no listed sub-simulation owns it.
+    // sub-sim) to drive the HitFlinch transition [og-netcode-v2-field-defects task 20].
+    // [og-brawler-feature-separation P4b] Routing's pre hook owns it, in its PreIntegrate's OwnedDerived (P4a);
+    // the machine and movement read it through their ExternalDerived, as const, so an executor over
+    // brawlers must list routing. Until P4b both took it as a plain by-ref parameter (see D7, and follow-on F3).
     // [og-brawler-feature-separation A12b] No longer the ONE such element: the reported-hits slice
     // at the end of this list is the second.
     // Off-wire (see D1) — no SerializableFields entry, and the alias above now enforces it.

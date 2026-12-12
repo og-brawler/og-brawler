@@ -81,8 +81,9 @@ the movement header first. The same holds for an include through any of this hea
 includes, because the failure is in the movement header's own body. So the cycle is not silent: it
 breaks the build in the include order the product uses.
 
-`BrawlerInboundHit.h` is included for `brawlerInboundHit::DerivedState`, which `integrate3` takes as
-a plain by-reference parameter:
+`BrawlerInboundHit.h` is included for `brawlerInboundHit::DerivedState`, which `integrate3` took as
+a plain by-reference parameter until og-brawler-feature-separation task P4b, and has read from its dependencies since
+(`DAttackMachineTypes.h`, whose `Dependencies` lists it, includes the header too):
 
 <!-- header lines 19-21 -->
 > [hit-resolution T2] brawlerInboundHit::DerivedState — read by integrate3 as a plain
@@ -95,6 +96,11 @@ reaches this header, so there is no cycle. The reason it is a parameter and not 
 entry is a compile error. Measured by task 18: adding it to `Dependencies::External` fails with
 `C2338` "UNOWNED EXTERNAL REF", because `ExternalDeps` resolves out of the serialized `State`
 composite and this slice lives on the `DerivedState` composite.
+
+⚠ **Since og-brawler-feature-separation task P4b** the slice is an `ExternalDeps` entry after all, of
+`Dependencies::ExternalDerived`, which resolves out of the `DerivedState` composite: routing's pre hook owns it there
+(task P4a), and the body of `integrate3` binds `deps.externalDerived.get<brawlerInboundHit::DerivedState>()` to the
+local `inboundHit`, beside the ground sample (§17). The measurement above is of `External` and is kept as history.
 
 `glm/common.hpp` is included for `glm::abs` (§9). Its trailing label read:
 
@@ -145,8 +151,8 @@ rapid-fire period.
 > lift into DAttackMachineSimulationRuntimeTweakables.h is R-P1 cleanup tracked separately.
 
 **R0.** Three corrections:
-* `integrate3` reads the real signal, as a plain by-reference `brawlerInboundHit::DerivedState`
-  parameter, not an `ExternalDeps` entry. Only the legacy `integrate`/`integrate2` gated on a
+* `integrate3` reads the real signal, a `brawlerInboundHit::DerivedState`: a plain by-reference parameter, not an
+  `ExternalDeps` entry, until og-brawler-feature-separation task P4b, and an `ExternalDerived` entry since (§1). Only the legacy `integrate`/`integrate2` gated on a
   compile-time `false`, until og-brawler-feature-separation task A1 deleted them (§11).
 * The `HitFlinch` case dwells on `State::m_flinchDuration`, not on this constant. The inbound-hit veto
   copies `inboundHit.flinchDuration` (the routed reaction's dwell) into it. `kHitFlinchDuration` is
@@ -483,7 +489,8 @@ tick" is true. ⚠ **Since og-netcode-v2-field-defects task 20** the pass is
 and writes the slice inside the tick that reads it, so "set on the prior tick" is no longer literal;
 "about the prior tick" is. The reference to `current_state.md` §D7 points at an initiative workspace outside this
 repository. Its substance is the compile error in §1. "Ahead of the switch" is an ordering, and it
-has no tag.
+has no tag. ⚠ **Since og-brawler-feature-separation task P4b** "passed as a plain integrate3 param" is history:
+`integrate3` reads the slice from `deps.externalDerived` (§1). "NOT via deps.external" stays literally true.
 
 ### 7.2 The two guard-block recoils
 
@@ -589,7 +596,9 @@ a guard-block tick, and leaves the side-swing path above as it was.
 > [Task 62] Dependencies — OwnedDeps/ExternalDeps layout.
 
 `Dependencies` reads the radial's `State` (for `attackTimer` and `currenSequenceId`) and edits the
-radial's and the projectile's `InitialConditions`. The inbound slice is not in it (§1).
+radial's and the projectile's `InitialConditions`. Its `ExternalDerived` reads two derived slices, as `const`
+references: the ground sample since og-brawler-feature-separation task P3 (§17) and the inbound slice since task P4b
+(§1). Until P4b the inbound slice was not in it.
 
 <!-- header lines 235-244 -->
 > [movement-sim task 32] glm::abs, NOT unqualified abs -- byte-identical to the
@@ -1048,7 +1057,8 @@ og-brawler-feature-separation task A6); the guard reads the same slice. It is of
 wire-restored movement state every tick (`BrawlerGroundFrame-rationale.md` §2). Until og-brawler-feature-separation task
 P3 it was `integrate3`'s last parameter, `const brawlerGround::GroundSample& ground`, a plain by-reference parameter
 like the inbound slice: `SimulatableBrawler::integrate` computed it before the sub-simulations ran, and the tick context
-carried it.
+carried it. Since og-brawler-feature-separation task P4b the inbound slice is read the same way, from
+`deps.externalDerived` (§1).
 
 `integrate3` forwards it to every `launchHadouken` and `setRadialSimulationInitialConditions` call it
 makes, because those are the two places an attack's frame is fixed: the Hadouken launch writes the
@@ -1126,8 +1136,9 @@ written and seen green on the code before A14; and the machine differential, bit
 from `Dependencies` and the two composites (the derived one since P3, for the ground sample), and `ctx.input` from
 `PlayerInputView::from`; `integrate(ctx)` builds the utils as a named `const` local (`SimulationAllInput` refuses a
 temporary) and makes the one call, `dAttackMachineSimulation::integrate3`, qualified (an unqualified `integrate3` would
-be looked up in the struct first), with the block's arguments in the block's order: six until P3, five since (the
-sixth, the ground sample, is read from `ctx.deps`, §17). It declares no `PhysicsDeclarations`: the machine owns no body.
+be looked up in the struct first), with the block's arguments in the block's order: six until P3, five from P3 to P4b,
+four since (the sixth, the ground sample, is read from `ctx.deps` since P3, §17, and the fifth, the inbound slice,
+since P4b, §1). It declares no `PhysicsDeclarations`: the machine owns no body.
 Its context is the brawler's `TickContext` (`TickContext-rationale.md`).
 
 | the block's argument (og-brawler `536f40e`) | now |
@@ -1136,7 +1147,7 @@ Its context is the brawler's `TickContext` (`TickContext-rationale.md`).
 | `AllInput<PhysAdapterT>(machineInput, machineUtils)` | `AllInput<…>(ctx.input, utils)` |
 | `deps` | `ctx.deps` |
 | `m_characterBindings` | `ctx.game.characterBindings` |
-| `derivedState.edit<brawlerInboundHit::DerivedState>()` | `ctx.game.derived.template edit<brawlerInboundHit::DerivedState>()` |
+| `derivedState.edit<brawlerInboundHit::DerivedState>()` | none since og-brawler-feature-separation task P4b: `integrate3` reads it from `ctx.deps` (§1); from A22 to P4b, `ctx.game.derived.template edit<brawlerInboundHit::DerivedState>()` |
 | `ground` | none since P3: `integrate3` reads it from `ctx.deps` (§17); from A22 to P3, the tick context's `ground` member |
 
 Two comments of the old block move here with it:
@@ -1145,11 +1156,12 @@ Two comments of the old block move here with it:
   movement sub-simulation's shape: the machine writes `State::m_attackEndTick`, an absolute tick, on every radial edge
   (`brawlerRadial::start` and `brawlerRadial::chain` in `RadialMachine.h`), and on every Hadouken launch
   (`launchHadouken` in `ProjectileMachine.h`). §4's entry on `IntegrationUtils::m_currentTick` says why only the machine can compute it.
-* **The inbound-hit slice.** [hit-resolution T2] The inbound-hit slice is a plain by-reference argument, as the
-  character bindings are, not an `ExternalDeps` entry. The routing system (`brawlerHitRouting::System::preIntegrate`,
-  hit-resolution T3) resets and writes it this step, before any character integrates; `integrate3` reads it to drive
-  `HitFlinch` and takes it by `const&`. The context still hands it through `edit<>()`, as the block did
-  (`TickContext-rationale.md` §2).
+* **The inbound-hit slice.** [hit-resolution T2] The routing system (`brawlerHitRouting::System::preIntegrate`,
+  hit-resolution T3) resets and writes it this step, before any character integrates; `integrate3` reads it, by
+  `const&`, to drive `HitFlinch`. Until og-brawler-feature-separation task P4b it was a plain by-reference argument, as
+  the character bindings are, not an `ExternalDeps` entry, and the context handed it through `edit<>()`, as the
+  block did; since P4b the machine's `ExternalDerived` lists it and the call passes nothing for it (§1,
+  `TickContext-rationale.md` §2).
 
 **`IntegratesBefore` (og-brawler-feature-separation task A23).** `SubSimulation` also declares
 `IntegratesBefore = SubSimulationList<brawlerMovementSimulation::SubSimulation>`; guard G-12 says why. The header names

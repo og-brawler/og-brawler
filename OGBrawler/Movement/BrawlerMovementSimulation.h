@@ -397,7 +397,7 @@ struct Dependencies {
         brawlerMovementSimulation::State>;
     using External = ExternalDeps<const dAttackMachineSimulation::State&>;
     using OwnedDerived = OwnedDeps<brawlerMovementSimulation::DerivedState>;
-    using ExternalDerived = ExternalDeps<>;
+    using ExternalDerived = ExternalDeps<const brawlerInboundHit::DerivedState&>;
     using InputType = brawlerMovementSimulation::PlayerInputView;
     Owned owned;
     External external;
@@ -734,10 +734,10 @@ void integrate(float deltaSeconds,
     const StaticData& sd,
     Dependencies deps,
     const RuntimeBindings& bindings,
-    const brawlerInboundHit::DerivedState& inboundHit,
     bool rooted)
 {
     DerivedState& derivedState = deps.ownedDerived.edit<DerivedState>();
+    const brawlerInboundHit::DerivedState& inboundHit = deps.externalDerived.get<brawlerInboundHit::DerivedState>();
     auto& utils   = input.getIntegrationUtils();
     auto& physics = utils.getPhysicsAdapter();
     auto& query   = utils.getQueryAdapter();
@@ -938,8 +938,7 @@ struct SubSimulation
             ctx.game.tick, ctx.game.physics, ctx.game.query);
         brawlerMovementSimulation::integrate(ctx.game.dt,
             AllInput<typename CtxT::Game::PhysicsAdapter, typename CtxT::Game::QueryAdapter>(ctx.input, utils),
-            ctx.staticData(), ctx.deps, ctx.bindings(), ctx.game.derived.template get<brawlerInboundHit::DerivedState>(),
-            ctx.game.rooted);
+            ctx.staticData(), ctx.deps, ctx.bindings(), ctx.game.rooted);
     }
 };
 

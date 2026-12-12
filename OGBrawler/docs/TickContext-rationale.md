@@ -45,9 +45,10 @@ blocks of that function (og-brawler `536f40e`). The context hands a sub-simulati
 | `rooted` | `const bool` | the `const` local `rooted = brawlerGuard::rootsCharacter(input)`, passed to movement by value |
 
 * **`derived` stays writable** because og-simulation builds the dependencies of a sub-simulation that lists a derived
-  slice from it, with write access to that slice, as the blocks did; and because the machine's call is still handed
-  `edit<brawlerInboundHit::DerivedState>()`, as its block was. `integrate3` takes that slice by `const&`, so the call
-  writes nothing through it.
+  slice from it, with write access to that slice, as the blocks did. Until og-brawler-feature-separation task P4b the
+  machine's call was also handed `edit<brawlerInboundHit::DerivedState>()`, as its block was (`integrate3` took that
+  slice by `const&`, so the call wrote nothing through it); since P4b the machine and movement read it through their
+  `ExternalDerived`, as `const`, and no call names it.
 * **`rooted` is a value, not a reference.** The context is built from the pre-step's local, after it is computed; a
   copy is the same value the block read.
 * **No `ground` member since P3.** From A22 to P3 the context also carried `ground`, a `const brawlerGround::GroundSample`

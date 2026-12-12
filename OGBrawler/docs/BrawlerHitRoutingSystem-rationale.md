@@ -276,10 +276,13 @@ removing any one entry stops the build with og-simulation's named message (§2).
 
 **On the brawler's timeline.** `SimulatableBrawler` has a `SubSimulations` alias (task P3), so every executor that lists
 routing checks the brawler's timeline: routing's pre hook, then the sub-simulations. The pre hook owns the two slices
-there; no sub-simulation declares either one. The detection systems, which append to the reported-hits slices, are
+there. Since og-brawler-feature-separation task P4b the machine and movement declare the inbound slice in their
+`ExternalDerived`, as a `const` reference, and read it from their `deps`; no sub-simulation declares the reported-hits
+slice. So an executor over brawlers must list routing: without it the build stops with og-simulation's "UNOWNED
+EXTERNAL REF", naming the inbound slice, and with routing `AuthorityOnly` it stops with "SYSTEM ROLE", since
+sub-simulations read the slice on every role. The detection systems, which append to the reported-hits slices, are
 still in today's shape and are not on the timeline: their `FiresBefore` and `Requires` still order them before routing
-and require it (§2). The machine and movement read the inbound slice as a parameter of their integrates, not through a
-declaration.
+and require it (§2).
 
 **The constant.** `SimulatableBrawler::getConstant<T>()` returns the character's `CharacterBindings`, its one
 per-character constant, and refuses any other `T` with a named `static_assert`. `getCharacterBindings` and
