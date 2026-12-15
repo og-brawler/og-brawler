@@ -264,7 +264,7 @@ version of the header's sentence left that unstated.
 
 ### 5.2 The bit budget — what is actually reserved, and what is not
 
-⛔ **Bits 1-7 are UNASSIGNED.** `kInputFlagHoldGuard` (bit 0) is the only `kInputFlag*` constant in
+⛔ **Bit 1 is Pulse's; bits 2-7 are UNASSIGNED.** `kInputFlagHoldGuard` (bit 0) and `brawlerPulse::kInputFlagPulse` (bit 1, og-brawler-feature-separation task X1, a temporary test feature) are the only `kInputFlag*` constants in
 the tree. Four post-v1 features are *candidates* — wall run (task 20), jump (21), dash (31), ski
 mode (48) — and **not one of them is committed to a bit**: task 48's backlog entry records that it
 adds **no input field** at all, and tasks 20, 21 and 31 each say *"if this task adds an input

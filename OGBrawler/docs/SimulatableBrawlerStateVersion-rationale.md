@@ -16,9 +16,9 @@ header's comments. W3 moved the declaration to the brawler and copied that histo
 
 ## 1. What the brawler declares
 
-- **The brawler declares 15.** It continues og-simulation's numbering, whose 1-15 are the brawler's history (§3), so
-  the next bump is **16**. 15 is the value the brawler's corrections already carried, so declaring it changed no byte
-  on the wire.
+- **The brawler declares 16** (15 until og-brawler-feature-separation task X1 appended Pulse, §2). It continues og-simulation's numbering, whose 1-15 are the brawler's history (§3), so
+  the next bump is **17**. When task W3 moved the declaration here, it declared 15, the value the brawler's
+  corrections already carried, so W3's declaration changed no byte on the wire.
 - **Where.** At global namespace scope, right after `using State = SimulationStateComposite<...>;`, closing and
   reopening the `simulatableBrawler` namespace around it. This is og-simulation's rule
   (`SimulationStateVersion-rationale.md` §3): before any use of the state's shape, because a `ShapeFor` met before
@@ -28,7 +28,7 @@ header's comments. W3 moved the declaration to the brawler and copied that histo
   server writes that byte into every correction, and its client compares a received correction's byte with it (since
   og-brawler-feature-separation task W2).
 - **The login token.** Since og-brawler-feature-separation task W4b the Unreal game's login token names this version
-  as its last field, `g15` (the token is `r3.b3.e2.ro1.ck2.pl1.g15`; the game reads the field from this declaration,
+  as its last field, `g16` (the token is `r3.b3.e2.ro1.ck2.pl1.g16`; the game reads the field from this declaration,
   never from a literal), so a bump also changes the token's text and two builds with different versions refuse each
   other at the login. Between W3 and W4b the token still read og-simulation's constant (its first field, `c15`), and a
   bump would have changed only the corrections' version byte.
@@ -41,7 +41,7 @@ or when its rules change so that two builds predict differently. In the brawler'
 - **The layout moved.** A field left the middle of the composite and every later offset moved: 3 -> 4 (the radial's
   `hasHitGuard`), 4 -> 5 (the projectile slot's `hitRootBodyId`), 5 -> 6 (the radial's dead `activeRootBodyId`, out of
   the composite's first slice).
-- **A whole sub-simulation entered or left the composite.** 2 -> 3, ring-out appended. An append keeps every earlier
+- **A whole sub-simulation entered or left the composite.** 2 -> 3, ring-out appended; 15 -> 16, Pulse appended (og-brawler-feature-separation task X1). An append keeps every earlier
   offset, but an older build does not have the sub-simulation at all, and no byte says so (§3, the second block).
 - **The same layout, read as other values.** 6 -> 7 (lengths in metres), 7 -> 8 (the right-handed Y-up frame),
   8 -> 9 (the native planar chart): every byte stayed where it was, and a peer of the older version reads it as a

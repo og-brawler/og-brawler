@@ -37,6 +37,7 @@ struct BrawlerInputSample
 	bool rightAttack = false;
 	bool blockLook   = false;
 	bool holdGuard   = false;
+	bool pulse       = false;
 	bool lastMoveInputWasGamepad = false;
 	std::optional<glm::vec3> lastAim;
 	double sampledSeconds = 0.0;
@@ -125,7 +126,7 @@ inline simulatableBrawler::PlayerInput buildPlayerInput(
 
 	return simulatableBrawler::makeSimPlayerInput(
 		continuous, leftAttack, rightAttack, triggeredActionId,
-		simulatableBrawler::InputFlagFields{.holdGuard = holdGuard});
+		simulatableBrawler::InputFlagFields{.holdGuard = holdGuard, .pulse = sample->pulse});
 }
 
 inline simulatableBrawler::PlayerInput buildLatestVisualizationInput(
@@ -205,6 +206,7 @@ public:
 
 	void toggleBlockLook() { m_live.blockLook = !m_live.blockLook; }
 	void setHoldGuard(const bool held) { m_live.holdGuard = held; }
+	void setPulse(const bool held) { m_live.pulse = held; }
 	void setLeftAttack(const bool held) { m_live.leftAttack = held; }
 	void setRightAttack(const bool held) { m_live.rightAttack = held; }
 

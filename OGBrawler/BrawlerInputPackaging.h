@@ -43,6 +43,7 @@ ContinuousInputFields readContinuousInputFields(const Src& s)
 struct InputFlagFields
 {
     bool holdGuard = false;
+    bool pulse = false;
 };
 
 // ⛔G-08  docs/BrawlerInputPackaging-guards.md
@@ -58,6 +59,8 @@ inline PlayerInput makeSimPlayerInput(const ContinuousInputFields& fields,
     // ⛔G-12  docs/BrawlerInputPackaging-guards.md
     if (flagFields.holdGuard)
         flags = static_cast<uint8_t>(flags | brawlerMovementSimulation::kInputFlagHoldGuard);
+    if (flagFields.pulse)
+        flags = static_cast<uint8_t>(flags | brawlerPulse::kInputFlagPulse);
 
     return PlayerInput{
         .aimDirection       = fields.aimDirection,

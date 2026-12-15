@@ -12,8 +12,8 @@ What the header must keep is held by its two `static_assert`s (§3).
 `brawlerCharacter::TickContext<PhysT, QueryT, GameStaticDataT, PhysicsCompositeT>` is the brawler's context for one
 character's tick. `SimulatableBrawler::integrate` builds one, as a named local, after its one pre-step (`rooted`), and
 hands it with the list `simulatableBrawler::SubSimulations` to og-simulation's `integrateSubSimulations`, which runs each
-of the seven sub-simulations through `integrateSubSimulation` in list order: ground sample, machine, guard, projectile,
-radial, ring-out, movement. Until og-brawler-feature-separation task P3 the ground sample was a second pre-step, and the
+of the eight sub-simulations through `integrateSubSimulation` in list order: ground sample, machine, guard, projectile,
+radial, ring-out, movement, Pulse (og-brawler-feature-separation task X1). Until og-brawler-feature-separation task P3 the ground sample was a second pre-step, and the
 list had six entries.
 
 * **Five members are og-simulation's, by name:** `state`, `input`, `derived`, `staticData` and `bodies`. og-simulation's

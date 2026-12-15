@@ -58,6 +58,7 @@
 // [og-brawler-feature-separation P3] THE GROUND SAMPLE'S SUB-SIM: it owns the GroundSample slice of
 // DerivedState below and is the first entry of SubSimulations.
 #include "OGBrawler/Movement/GroundSampleSubSimulation.h"
+#include "OGBrawler/Attacks/Pulse/PulseSimulation.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationStateVersion.h"
@@ -69,11 +70,11 @@ namespace simulatableBrawler
 {
 // Serialization wire order. Sizes are the ones the fences PIN (the core's in `SimulatableBrawlerTest.cpp`,
 // `DAttack.SimulatableBrawler.WireFootprint`; each attack's in its own test folder); the composite
-// total is 325 B. Slices with no figure are not individually pinned — do not invent one.
+// total is 346 B. Slices with no figure are not individually pinned — do not invent one.
 //   radialIC -> radialState -> guardState (0 B) -> guardIC (0 B)
 //   -> machineState -> projectileIC -> projectileState
 //   -> movementIC (16 B) -> movementState (61 B)
-//   -> ringoutIC (4 B) -> ringoutState (5 B)
+//   -> ringoutIC (4 B) -> ringoutState (5 B) -> pulseState (21 B)
 // ⚠ [movement-sim task 17] `movementIC` read "(0 bytes)" until here. Stale since task 11 put
 // the teleport seed on the wire — the SAME defect as the former input-order comment below,
 // found by this task's widened sweep rather than by the routed list, which named only that one.
@@ -128,7 +129,8 @@ using State = SimulationStateComposite<
     // `brawlerRingout::DerivedState` (`diedThisTick`) is deliberately NOT here — an edge that
     // arrives on a correction is an edge that can be scored twice.
     brawlerRingout::InitialConditions,
-    brawlerRingout::State
+    brawlerRingout::State,
+    brawlerPulse::State
 >;
 
 } // namespace simulatableBrawler
@@ -137,7 +139,7 @@ using State = SimulationStateComposite<
 template <>
 struct SimulationStateVersion<simulatableBrawler::State>
 {
-    static constexpr std::uint8_t value = 15;
+    static constexpr std::uint8_t value = 16;
 };
 
 namespace simulatableBrawler
@@ -182,7 +184,8 @@ using DerivedState = SimulationDerivedComposite<
     // writes it from the start-of-tick movement State; the machine and the guard read it through
     // their ExternalDerived. Until P3 it was computed in SimulatableBrawler::integrate and held in
     // the tick context. Off-wire (see D1), held by the alias above.
-    brawlerGround::GroundSample
+    brawlerGround::GroundSample,
+    brawlerPulse::DerivedState
 >;
 
 class AllState
@@ -361,6 +364,7 @@ public:
     // these two.
     brawlerRadial::StaticDataSet m_radial;
     brawlerProjectile::StaticDataSet m_projectile;
+    brawlerPulse::StaticDataSet m_pulse;
     // [og-brawler-feature-separation A8, A8b] Today's names, kept as read-only views into
     // m_radial and m_projectile so every reader still compiles; writes go through the sets.
     const DAttackCircle& m_attackCircle;
@@ -431,7 +435,8 @@ using SubSimulations = SubSimulationList<
 
     dAttackRadialSimulation::SubSimulation,
     brawlerRingout::SubSimulation,
-    brawlerMovementSimulation::SubSimulation>;
+    brawlerMovementSimulation::SubSimulation,
+    brawlerPulse::SubSimulation>;
 using ExecutionOrder = SubSimulationDependencies_t<SubSimulations>;
 
 template <typename Tuple> struct EveryInputTypeIsAView_;

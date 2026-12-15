@@ -17,6 +17,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Pulse/PulseHitDetectionSystem.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/BrawlerRingoutRespawnSystem.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
@@ -72,6 +73,8 @@ struct BrawlerComposition
 		brawlerRadial::HitDetectionSystem<typename EngineTraitsT::BodyAdapter, typename EngineTraitsT::QueryAdapter>,
 
 		brawlerProjectile::HitDetectionSystem<typename EngineTraitsT::BodyAdapter, typename EngineTraitsT::QueryAdapter>,
+
+		brawlerPulse::HitDetectionSystem,
 
 		brawlerHitRouting::System,
 		brawlerRingout::ScoreSystem,

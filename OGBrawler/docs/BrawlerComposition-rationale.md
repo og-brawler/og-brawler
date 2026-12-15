@@ -48,7 +48,7 @@ no `static_assert` (§3; the one it held went in og-brawler-feature-separation t
 | `Storage`, `NetSync`, `InputResolution`, `Reconciliation` | og-simulation's storage and three peers, `apply_t` of the pack |
 | `RenderSnapshot` | `RenderSnapshotT<kMaxSimulatableSlots * apply_t<brawlerComposition::BodiesPerSlotOf, Simulatables>::value>`: 6 bodies per slot |
 | `IntegrationExecFor`, `IntegrationExec` | the integration executor's bind wrapper and the executor over the pack |
-| `Systems` | the five systems in firing order (§4) |
+| `Systems` | the six systems in firing order (§4) |
 | `SystemsExecFor`, `SystemsExec` | the systems executor's bind wrapper and the executor over `Systems` |
 | `Manager` | og-simulation's `SimulationManager` over the integration executor, the three peers, the systems executor, the storage and the static data |
 
@@ -94,7 +94,7 @@ checks the result: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots`
   saw it fail with routing listed before detection, in og-brawler-tests and in the Unreal Editor build. A10b deleted it with
   the helper (`RadialHitDetectionSystem-rationale.md` §4).
 * **Unreal keeps its types.** Three `static_assert`s in root `Source/OGBrawlerUnreal/BrawlerCompositionUImpl.h` compare
-  Unreal's instantiation with the composition spelled out: `Systems` with the five systems in their order (the four of before
+  Unreal's instantiation with the composition spelled out: `Systems` with the six systems in their order (the four of before
   the move until og-brawler-feature-separation task A10b split the hit detection), `SystemsExec` with the executor over them, and `Manager` with the
   manager over that executor. This is the order fence at the Unreal site. A list that keeps each detection system before routing
   but changes any other position passes og-simulation's declared order and fails the fence; that includes the two detection
@@ -111,7 +111,7 @@ checks the result: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots`
 ## §4 The systems list
 
 `Systems` is og-simulation's `SystemList` (`SimulatableList.h`) of `brawlerRadial::HitDetectionSystem` and
-`brawlerProjectile::HitDetectionSystem`, each over the two adapters, then `brawlerHitRouting::System`,
+`brawlerProjectile::HitDetectionSystem`, each over the two adapters, `brawlerPulse::HitDetectionSystem` (og-brawler-feature-separation task X1, a temporary test feature), then `brawlerHitRouting::System`,
 `brawlerRingout::ScoreSystem` and `brawlerRingout::RespawnSlotSystem`, one per line, with a blank line after each attack's
 (og-brawler-feature-separation task A10b; one hit detection system for both attacks until then), and `SystemsExec` is `apply_t<SystemsExecFor, Systems>`, the shape
 of `IntegrationExec` (§2). A session spells its own `SystemsExec` from `Systems`, so a game hands the session its list, not an
@@ -121,7 +121,7 @@ executor.
 off a spawn point another character occupies, by rewriting the wire-carried `brawlerRingout::InitialConditions::spawnSlot` in its
 `preIntegrate` (the respawn tick) and `postIntegrate` (the death tick). Its position in the list is free: no other system reads or
 writes `spawnSlot`, and the score system reads only the ring-out `State` and `DerivedState`, which it does not write. The golden
-harness (`GoldenTraceScene.h`, og-brawler-tests) takes this struct's `SystemsExec` since A10b, so it carries the same five
+harness (`GoldenTraceScene.h`, og-brawler-tests) takes this struct's `SystemsExec` since A10b, so it carries the same six
 systems in the same order.
 
 **Why og-simulation's `SystemList`, not `SimulatableList`.** `SimulatableList` is the simulatable pack: the systems executor takes
@@ -138,11 +138,11 @@ of what it declares. Outside og-simulation and test code, no system file names `
 grep -nE 'makeSystemView|projectTo<|SimulatableBrawler *[&*]' <the set>
 ```
 
-The set is the five system headers and the headers their hooks call into, under og-brawler's `OGBrawler/`:
+The set is the six system headers and the headers their hooks call into, under og-brawler's `OGBrawler/`:
 `Attack/BrawlerHitRoutingSystem.h`, `Attack/HitTargets.h`, `Attacks/Radial/RadialHitDetectionSystem.h`,
 `Attacks/Radial/RadialHitReport.h`, `Attacks/Radial/RadialHitDetection.h`,
 `Attacks/Projectile/ProjectileHitDetectionSystem.h`, `Attacks/Projectile/ProjectileHitReport.h`,
-`Attacks/Projectile/BrawlerProjectileHitDetection.h`, `BrawlerRingoutScoreSystem.h` and `BrawlerRingoutRespawnSystem.h`.
+`Attacks/Projectile/BrawlerProjectileHitDetection.h`, `Attacks/Pulse/PulseHitDetectionSystem.h` (since X1), `BrawlerRingoutScoreSystem.h` and `BrawlerRingoutRespawnSystem.h`.
 A new system's header, and any header a hook starts to call into, joins the set. P7 saw it fail: a line naming
 `SimulatableBrawler*` added to one system header was printed.
 
@@ -162,7 +162,7 @@ it there is an edit of the fence too.
 
 **Who builds the executor.** `BrawlerSessionGame::emplaceSystems<CompositionT>(systemsExec, bodyAdapter, queryAdapter)` (og-brawler's
 `BrawlerSessionGame.h`) emplaces it with og-simulation's `systemsFromServices` and the two adapters it is handed: each listed
-system that can be built from them is (the two detection systems), and the others (routing, score and respawn slot) are
+system that can be built from them is (the radial's and the projectile's detection systems), and the others (Pulse's detection, routing, score and respawn slot) are
 default-constructed. It names no system (since A10b).
 
 ## §5 Where it came from (og-brawler-bevy task 1)
