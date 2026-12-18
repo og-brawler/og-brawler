@@ -2,6 +2,8 @@
 <!-- lint-external-ref: startSwing -- RETIRED by og-brawler-feature-separation task A14: one of task A13's four block functions of integrate3, folded into the brawlerRadial hooks; named only in the record of where an entry's statement came from. It must NOT resolve -->
 <!-- lint-external-ref: handleDualPress -- RETIRED by og-brawler-feature-separation task A14: one of task A13's four block functions of integrate3, folded into the brawlerRadial hooks; named only in the record of where an entry's statement came from. It must NOT resolve -->
 <!-- lint-external-ref: chainQueuedSwing -- RETIRED by og-brawler-feature-separation task A14: one of task A13's four block functions of integrate3, folded into the brawlerRadial hooks; named only in the record of where an entry's statement came from. It must NOT resolve -->
+<!-- lint-external-ref: MachineDifferentialTest.cpp -- a RETIRED file -- retired by og-brawler-feature-separation G2d: one of the test callers the R0 of 2026-12-08 (A14) listed; kept in that dated record. It must NOT resolve -->
+<!-- lint-external-ref: LegacyMachineOracle.h -- a RETIRED file -- retired by og-brawler-feature-separation G2d: the frozen copies the R0 of 2026-12-08 (A14) listed; kept in that dated record. It must NOT resolve -->
 # `RadialMachine.h` — guards
 
 Every prohibition for the radial swing's part of the attack state machine: its eight hooks in `brawlerRadial` and the

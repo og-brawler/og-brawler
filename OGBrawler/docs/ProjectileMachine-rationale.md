@@ -33,7 +33,8 @@ the header this docs pair and re-homed its two derivations (§2 and §3, the mac
 conditions too. That write is the radial's (`brawlerRadial::onOtherStarted`), and the core makes it right after a
 projectile start or relaunch, on the same tick. Its position among the launch's writes changed: it is now after the
 machine `State`'s and the projectile's. The radial's initial conditions are a different object that `launchHadouken`
-neither reads nor logs, so the order is not observable (the machine differential compares every field every tick).
+neither reads nor logs, so the order is not observable (the machine differential compared every field every tick until
+og-brawler-feature-separation task G2d deleted it).
 
 **Access.** `start` and `whileAttacking` take the projectile's `InitialConditions&` directly (they write the spawn
 request), not the whole `Dependencies&`; the machine's `State&` (written), and the bindings and ground sample by const

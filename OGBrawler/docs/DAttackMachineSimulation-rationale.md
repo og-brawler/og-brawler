@@ -9,6 +9,8 @@
 <!-- lint-external-ref: brawlerInboundHit::DerivedState -- RENAMED by og-brawler-feature-separation task G2b (2026-12-18): now brawlerHitRouting::derivedState::InboundHit; kept in dated history. It must NOT resolve -->
 <!-- lint-external-ref: derivedState.edit<brawlerInboundHit::DerivedState>() -- history spelled with the inbound-hit slice's name before og-brawler-feature-separation task G2b renamed it (now brawlerHitRouting::derivedState::InboundHit). It must NOT resolve -->
 <!-- lint-external-ref: ctx.game.derived.template edit<brawlerInboundHit::DerivedState>() -- history spelled with the inbound-hit slice's name before og-brawler-feature-separation task G2b renamed it (now brawlerHitRouting::derivedState::InboundHit). It must NOT resolve -->
+<!-- lint-external-ref: Attack/LegacyMachineOracle.h -- a RETIRED file -- retired by og-brawler-feature-separation G2d: A0a's legacy oracle, deleted with the machine differential; §11 records where the frozen copy lived. It must NOT resolve -->
+<!-- lint-external-ref: MachineDifferentialTest-rationale.md -- a RETIRED doc -- retired by og-brawler-feature-separation G2d: the machine differential's doc, deleted with its test; §18 records what it compared at A14. It must NOT resolve -->
 # `DAttackMachineSimulation.h` — rationale
 
 The narrative, the derivations and the provenance for the attack state machine: `DAttackState`,
@@ -666,9 +668,9 @@ writes are bit-identical to the legacy path's, signed zeros included. Only the r
 conditions' sequence id differs: `dAttackDirection::classify` picks the forward swing (4) for a stick at
 rest, where the legacy path picked 0 for a left press, and no assertion of the rig reads it.
 
-A frozen copy of both functions stays in og-brawler-tests, in A0a's legacy oracle (namespace
-`legacyMachine`, `Attack/LegacyMachineOracle.h`). It is a test instrument with its own definitions, not a
-caller of these.
+From og-brawler-feature-separation task A0a to task G2d a frozen copy of both functions lived in
+og-brawler-tests, in A0a's legacy oracle (`Attack/LegacyMachineOracle.h`), a test instrument with its own
+definitions, not a caller of these. G2d deleted it with the machine differential that ran it.
 
 <!-- header lines 269-274 -->
 > [hit-resolution T1] Inbound-hit veto. Placeholder signal (always false until T2 threads the
@@ -1117,8 +1119,8 @@ them, and never passes one attack's state to the other.
 Without a relaunch nothing between the old commitment test and the new `isBusy` writes the state they read, so the two
 read the same values.
 
-**What changed in write order.** Only between independent fields, and every changed field is compared every tick by the
-machine differential (`MachineDifferentialTest-rationale.md`):
+**What changed in write order.** Only between independent fields, and every changed field was compared every tick by
+the machine differential (`MachineDifferentialTest-rationale.md`, deleted by og-brawler-feature-separation task G2d):
 * A projectile start or relaunch writes the radial's initial conditions after the machine `State` and the spawn
   request, not between them (`ProjectileMachine-rationale.md` §1). Neither is read in between.
 * The exit to `Idle` also clears the queue now (`brawlerRadial::cancel`). The queue is already invalid there: the exit
@@ -1129,8 +1131,10 @@ machine differential (`MachineDifferentialTest-rationale.md`):
 and `brawlerAttack::disjoint`, with `static_assert`s on both. Two `static_assert`s in this header hold the pairing of the
 features' ids: the radial's `{ 0, 5 }` and the projectile's `{ kHadoukenSequenceSentinel, 1 }` are disjoint, and
 `brawlerRadial::kOtherAttackStarted` is the projectile's one id, so `State::m_activeAttackSequence` and the radial's
-`InitialConditions::activeAttackSequence` still agree on every tick (the differential's pairing invariant). No id value
-changed.
+`InitialConditions::activeAttackSequence` still agree on every tick (the pairing invariant: the machine differential
+checked it until og-brawler-feature-separation task G2d, and
+`PresentationRegistration.ThePoseCarriesTheRadialInitialConditionsActiveSequenceOnEveryTick` compares the two on every
+tick of three golden scenes). No id value changed.
 
 **Pins.** `DAttack.StartPrecedence.HeldProjectilePressAtIdleLaunchesAndDoesNotSwing` and
 `DAttack.StartPrecedence.GuardBlockWhileTheRadialIsIdleFallsThroughToIdle` (`StartPrecedenceTest-rationale.md`), both

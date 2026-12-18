@@ -20,7 +20,6 @@
 #include "OGBrawler/Attacks/Radial/RadialHitReport.h"
 #include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitTargets.h"
-#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/SimCharacterId.h"
 

@@ -23,12 +23,6 @@ struct TargetCapsule
 	float halfHeight;
 };
 
-template <typename BrawlerType>
-const glm::vec3& positionOf(const BrawlerType& brawler)
-{
-	return brawler.getAllState().getState().template get<brawlerMovementSimulation::State>().bodyState.position;
-}
-
 inline TargetCapsule targetCapsuleOf(const brawlerMovementSimulation::StaticData& sd)
 {
 	return TargetCapsule{ sd.capsuleRadius, sd.capsuleHalfHeight };
