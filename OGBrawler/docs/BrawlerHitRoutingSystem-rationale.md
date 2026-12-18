@@ -6,6 +6,7 @@
 <!-- lint-external-ref: BrawlerHitRouter.h -- RETIRED by the OGSim system-API initiative (T10): the free-function routing pass this system replaced. It must NOT resolve -->
 <!-- lint-external-ref: routeInboundHitsAll -- RETIRED with BrawlerHitRouter.h. It must NOT resolve -->
 <!-- lint-external-ref: ASimulationManagerUImpl::m_byRootBodyId -- RETIRED by the OGSim system-API initiative (T8): the adapter-owned map this system's map replaced. It must NOT resolve -->
+<!-- lint-external-ref: brawlerAttack::ReportedHits -- RENAMED by og-brawler-feature-separation task G2b (2026-12-18): now brawlerHitRouting::derivedState::ReportedHits; kept where a dated record (a measured error message, a retired guard, the provenance) names the old spelling. It must NOT resolve -->
 
 The law, the pass, the provenance and the history of the hit-routing system. The
 **prohibitions** are in `BrawlerHitRoutingSystem-guards.md`, and nothing here is a fence except §6,
@@ -36,14 +37,14 @@ pass (§6). Since A12b its answer is data: each reaction row's same-tick precede
 ## 1. What the system is
 
 `brawlerHitRouting::System` is the cross-character half of combat: it applies the hit events every attack's detection
-system reported in this pass (`brawlerAttack::ReportedHits`, since og-brawler-feature-separation task A12b; until then
-it read what the detectors wrote itself) onto each character's inbound-hit slice
-(`brawlerInboundHit::DerivedState`, on the off-wire `DerivedState` composite). The struck character's
-machine reads that slice to enter `HitFlinch`, its movement sub-simulation reads it for the
-knockback, and an attacker's machine reads it to recoil into `GuardFlinch` from a blocked attack. It began as a free
-function, `routeInboundHitsAll` in `BrawlerHitRouter.h`
-(hit-resolution T16), which the engine adapter called with a map it owned. It became this system
-when the OGSim system API landed (og-brawler `361b274`), and the map moved into it (§7).
+system reported in this pass (`brawlerHitRouting::derivedState::ReportedHits`, since og-brawler-feature-separation task
+A12b; until then it read what the detectors wrote itself) onto each character's inbound-hit slice
+(`brawlerHitRouting::derivedState::InboundHit`, on the off-wire `DerivedState` composite; both slices are this system's,
+in `HitRoutingDerivedState.h`). The struck character's machine reads that slice to enter `HitFlinch`, its movement
+sub-simulation reads it for the knockback, and an attacker's machine reads it to recoil into `GuardFlinch` from a
+blocked attack. It began as a free function, `routeInboundHitsAll` in `BrawlerHitRouter.h` (hit-resolution T16), which
+the engine adapter called with a map it owned. It became this system when the OGSim system API landed (og-brawler
+`361b274`), and the map moved into it (§7).
 
 **When it runs.** In `preIntegrate` of tick T+1, after `integrate(T)` and physics step T and before
 `integrate(T+1)`. og-simulation fires `preIntegrate` before `integrateAll` on the prediction,
@@ -83,10 +84,10 @@ and the `OGBrawlerTests` LLT flags, unless the row says otherwise.
 |---|---|---|
 | each hook is defined exactly when it is declared (until og-brawler-feature-separation task P4a: the four hooks, the pristine "present to satisfy the four-hook `SimulationSystem` concept") | og-simulation's `systemsDetail::SystemContract` (`OGSimulation/SystemDependencies.h`), asserted by every executor that lists routing | a hook without its declaration, or a declaration without its hook → `SYSTEM HOOKS:`, measured on og-simulation's neutral systems by its task P2a, not on routing. Until P4a: delete `postIntegrate` → `C2027`, use of the undefined primary template |
 | each hook reads and writes only what its declaration lists (P4a, §7.1) | a hook's handles carry only the declared slices and constant: `OwnedDeps` / `ExternalDeps` `get` and `edit` of another type, `constant<C>()` of an undeclared constant and `of<SimT>()` of an undeclared simulatable each fail a named `static_assert` (`OGSimulation/SimulationDependencies.h`, `OGSimulation/SystemDependencies.h`) | measured by P4a, `OGBrawlerTests` built: a read of the ground sample in the pre hook, or either slice removed from `PreIntegrate` → `DEPENDENCIES: get<T>() / edit<T>() names a type this list does not declare`; the constant removed from `OnCharacterRegistered` → `SYSTEM DEPENDENCIES: constant<C>() names a per-character constant …`; the simulatable removed from it → `SYSTEM DEPENDENCIES: of<SimT>() names a simulatable type …` |
-| detection fires BEFORE routing in the same `preIntegrate` (the pass applies what the detection systems reported in this pass) | since og-brawler-feature-separation task P5, each detection system's pre hook declares `brawlerAttack::ReportedHits&` in its `ExternalDerived`, a write into the slice this pass owns, and og-simulation's timeline check orders it before this pass in every executor that lists both (`RadialHitDetectionSystem-rationale.md` §5, `ProjectileHitDetectionSystem-rationale.md` §4). From A10b until P5 each detection system's `FiresBefore` alias naming routing, asserted by og-simulation (`SYSTEM ORDER:`) | routing listed before the detection systems → EXECUTION ORDER VIOLATION naming `brawlerAttack::ReportedHits`, and the radial's detection without routing → UNOWNED EXTERNAL REF naming it (P5's arms 1 and 2). Until P5 routing listed before a detection system failed `SYSTEM ORDER:`, seen by og-brawler-feature-separation task A10b's arm 1. Until A10b the check was a `static_assert` on og-brawler's own order helper and a trait case, seen to fail by task 9 |
-| the slice stays off the wire | `SimulationDerivedComposite`'s `requires (!(Serializable<Ts> \|\| ...))`; moving it onto the `State` composite fails at the correction gate's `isSimilarTo` | a `SerializableFields` specialization → `C7602`; the slice on `simulatableBrawler::State` → `C7500` (`BrawlerInboundHit-rationale.md` §3) |
-| the reported-hits slice stays off the wire (og-brawler-feature-separation task A12b) | the same requires-clause; `DAttack.SimulatableBrawler.DerivedStateIsOffWire` pins `Serializable<brawlerAttack::ReportedHits>` false | a `SerializableFields` specialization fails the clause, as the inbound slice's does [derived from the inbound slice's row; not run] |
-| a member added to `brawlerAttack::ReportedHits` is cleared with the rest (A12b) | the clear binds the slice as `auto& [reportedEvents, reportedGuardBlocked]` (guards G-09) | a third member → `C3448`, the number of identifiers must match; measured by A12b with a scratch member in `HitEvent.h`, `OGBrawlerTests` built, restored byte-identical |
+| detection fires BEFORE routing in the same `preIntegrate` (the pass applies what the detection systems reported in this pass) | since og-brawler-feature-separation task P5, each detection system's pre hook declares `brawlerHitRouting::derivedState::ReportedHits&` in its `ExternalDerived`, a write into the slice this pass owns, and og-simulation's timeline check orders it before this pass in every executor that lists both (`RadialHitDetectionSystem-rationale.md` §5, `ProjectileHitDetectionSystem-rationale.md` §4). From A10b until P5 each detection system's `FiresBefore` alias naming routing, asserted by og-simulation (`SYSTEM ORDER:`) | routing listed before the detection systems → EXECUTION ORDER VIOLATION naming `brawlerAttack::ReportedHits`, and the radial's detection without routing → UNOWNED EXTERNAL REF naming it (P5's arms 1 and 2). Until P5 routing listed before a detection system failed `SYSTEM ORDER:`, seen by og-brawler-feature-separation task A10b's arm 1. Until A10b the check was a `static_assert` on og-brawler's own order helper and a trait case, seen to fail by task 9 |
+| the slice stays off the wire | `SimulationDerivedComposite`'s `requires (!(Serializable<Ts> \|\| ...))`; moving it onto the `State` composite fails at the correction gate's `isSimilarTo` | a `SerializableFields` specialization → `C7602`; the slice on `simulatableBrawler::State` → `C7500` (`HitRoutingDerivedState-rationale.md` §3) |
+| the reported-hits slice stays off the wire (og-brawler-feature-separation task A12b) | the same requires-clause; `DAttack.SimulatableBrawler.DerivedStateIsOffWire` pins `Serializable<brawlerHitRouting::derivedState::ReportedHits>` false | a `SerializableFields` specialization fails the clause, as the inbound slice's does [derived from the inbound slice's row; not run] |
+| a member added to `brawlerHitRouting::derivedState::ReportedHits` is cleared with the rest (A12b) | the clear binds the slice as `auto& [reportedEvents, reportedGuardBlocked]` (guards G-09) | a third member → `C3448`, the number of identifiers must match; measured by A12b with a scratch member in `HitEvent.h`, `OGBrawlerTests` built, restored byte-identical |
 
 ⚠ The shape's other requirement, a valid `kRoleAffinity` (and `RequiredSimulatables` until task P4a), is held the same
 way; neither was ever a comment here. Until A12b a fifth row held branch 2's ledger substitution (`C2228`); it moved
@@ -102,7 +103,7 @@ over the storage view until then; §5, guards G-02), and walks them four times, 
 
 | step | what it reads | what it writes | guard |
 |---|---|---|---|
-| 1. reset (branch 1) | nothing | every character's slice := `brawlerInboundHit::DerivedState{}` | G-03 |
+| 1. reset (branch 1) | nothing | every character's slice := `brawlerHitRouting::derivedState::InboundHit{}` | G-03 |
 | 2. gather | every attacker's `ReportedHits::events`, attackers ascending | a local list of `brawlerAttack::AttackerHitEvent` | G-02 |
 | 3. order | the gathered events | their order, `brawlerAttack::orderForApplication` (§6) | `HitEvent-guards.md` G-01 |
 | 4. apply | each event's `targetRootBodyId`, resolved through `m_byRootBodyId` (§7) to a character id; a self-hit is skipped | the target's slice, through its handle (`view.of<SimulatableBrawler>().at(id)`, P4a) and `resolveHitReaction` (§4) | G-10 |
@@ -110,13 +111,12 @@ over the storage view until then; §5, guards G-02), and walks them four times, 
 | 6. clear | — | every attacker's `ReportedHits`: no events, the flag false | G-09 |
 
 **The reports.** Each attack's detection system ends its `preIntegrate` with that attack's report function, which
-turns what it detected into `brawlerAttack::HitEvent`s (the target's root body, the reaction row, both directions,
-the attack id) and the attacker's guard-block flag, in the attacker's `ReportedHits` (`HitEvent-rationale.md` §1).
-The detection systems fire before routing in the same pass (§2), and routing is the only reader of the reports and the
-only code that clears them (G-09; since og-brawler-feature-separation task P5 each detection system's pre hook
+turns what it detected into `brawlerAttack::HitEvent`s (the target's root body, the reaction row, both directions, the
+attack id) and the attacker's guard-block flag, in the attacker's `ReportedHits` (`HitRoutingDerivedState-rationale.md`
+§5). The detection systems fire before routing in the same pass (§2), and routing is the only reader of the reports and
+the only code that clears them (G-09; since og-brawler-feature-separation task P5 each detection system's pre hook
 declares the slice it writes as this pass's, §7.1; its `Requires` entry said so until then). This header includes no
-attack
-header and calls no attack function.
+attack header and calls no attack function.
 
 **The branch numbers.** Until A12b the pass ran five numbered loops, and other documents still cite them ("routing
 branch 5"). Branch 1 is step 1. Branch 2 (the swing hits), branch 3 (the shot hits) and branch 5's reading of the
@@ -143,7 +143,7 @@ resolved id is the attacker's exactly when the event's root id is the attacker's
 directions and the dwell, never `wasGuardBlockedThisTick`, so the flag's place among the events is not observable.
 It stays after them, where branch 5 ran after branches 2 and 3 (G-11).
 
-**What each consumer does** (`BrawlerInboundHit-rationale.md` §2 for the full table): the
+**What each consumer does** (`HitRoutingDerivedState-rationale.md` §2 for the full table): the
 machine enters `HitFlinch` from any state on `wasHitThisTick`, and `GuardFlinch` from `Attacking` only on
 `wasGuardBlockedThisTick`. The movement sub-simulation launches a committed hit tick with
 `hitDirectionWorld * knockbackSpeed` (until og-ground-aligned-attacks task 37 the Legacy law used
@@ -274,7 +274,7 @@ removing any one entry stops the build with og-simulation's named message (§2).
 
 | hook | declaration | why exactly this |
 |---|---|---|
-| `preIntegrate` | `PreIntegrate`: `OwnedDerived` of `brawlerInboundHit::DerivedState` and `brawlerAttack::ReportedHits`, against `SimulatableBrawler`, and nothing else | the pass resets and writes every inbound slice, and reads and clears every reported-hits slice (§3). It resolves a target through its own map, so it reads no `CharacterBindings`. The static data it reads (the knockback dwell's `launchDecel`, §4.1) is handed whole to every hook and is not declared |
+| `preIntegrate` | `PreIntegrate`: `OwnedDerived` of `brawlerHitRouting::derivedState::InboundHit` and `brawlerHitRouting::derivedState::ReportedHits`, against `SimulatableBrawler`, and nothing else | the pass resets and writes every inbound slice, and reads and clears every reported-hits slice (§3). It resolves a target through its own map, so it reads no `CharacterBindings`. The static data it reads (the knockback dwell's `launchDecel`, §4.1) is handed whole to every hook and is not declared |
 | `onCharacterRegistered` | `OnCharacterRegistered`: the constant `simulatableBrawler::CharacterBindings`, against `SimulatableBrawler` | it reads the character's capsule id and nothing else |
 | `onCharacterUnregistered` | `OnCharacterUnregistered = SystemDependencies<>` | it erases by id and reads no character |
 
@@ -311,7 +311,7 @@ per-character constant, and refuses any other `T` with a named `static_assert`. 
 Rows 5 to 10 describe the attacks' branches and moved with A12b to the attack report rationales, under the same
 numbers. Row 12's pristine lines 24-27 are split in §A: line 25 names an attack's simulation header and moved with it.
 
-The companion header's own findings are in `BrawlerInboundHit-rationale.md` §4.
+The findings on the inbound-hit slice's own header are in `HitRoutingDerivedState-rationale.md` §4.
 
 **Shape finding for the comment rule (guards G-01).** A realization whose first line is forced ONTO
 the tagged statement by the compiler (the use of a tick does not compile until `/*step*/` is named)

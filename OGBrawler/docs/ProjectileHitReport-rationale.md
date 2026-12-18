@@ -20,10 +20,10 @@ initiative's Revision 3, "Routing: one core system that names no weapon", in its
 ## 1. The report (og-brawler-feature-separation task A12b)
 
 `brawlerProjectile::reportHits(attacker, targets, staticData, reported)` turns what the projectile pass wrote into the
-shooter's `brawlerAttack::ReportedHits` (`HitEvent-rationale.md` §1). `brawlerProjectile::HitDetectionSystem` calls it
-at the end of its `preIntegrate`, after `detectProjectileHits`, for every shooter in ascending id, with one
-`brawlerAttack::HitTargets` built from the same sorted list. The routing system, listed after it, applies the reports
-and clears them (`BrawlerHitRoutingSystem-rationale.md` §3).
+shooter's `brawlerHitRouting::derivedState::ReportedHits` (`HitRoutingDerivedState-rationale.md` §5).
+`brawlerProjectile::HitDetectionSystem` calls it at the end of its `preIntegrate`, after `detectProjectileHits`, for
+every shooter in ascending id, with one `brawlerAttack::HitTargets` built from the same sorted list. The routing system,
+listed after it, applies the reports and clears them (`BrawlerHitRoutingSystem-rationale.md` §3).
 
 * **One event per slot whose outcome this pass is `SlotOutcome::Hit`**, in slot order:
   * `targetRootBodyId`: the slot detection's `struckRootBodyId`;

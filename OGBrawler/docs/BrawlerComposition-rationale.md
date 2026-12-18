@@ -79,14 +79,15 @@ checks the result: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots`
 ## §3 The compile-time checks
 
 * **Each detection system fires before routing, and routing is listed.** Since og-brawler-feature-separation task P5
-  it follows from the data: each detection system's pre hook declares a write of `brawlerAttack::ReportedHits`, the
-  slice routing's pre hook owns, and og-simulation's timeline check, run for every instantiation (Unreal's, the tests'
-  and og-brawler-bevy's), refuses routing listed first (EXECUTION ORDER VIOLATION) and a list without routing
-  (UNOWNED EXTERNAL REF), each naming that slice (`RadialHitDetectionSystem-rationale.md` §5). *Seen failing (P5):*
-  routing moved first in `Systems`, and routing removed from a test executor, each stopped `OGBrawlerTests` at that
-  message. From A10b until P5 both detection systems declared `FiresBefore` and `Requires` naming
-  `brawlerHitRouting::System`, and og-simulation's systems executor asserted every declared order and requirement,
-  with the requirement's roles (`SYSTEM ORDER:`, `SYSTEM REQUIRED:`; the header comment of
+  it follows from the data: each detection system's pre hook declares a write of
+  `brawlerHitRouting::derivedState::ReportedHits`, the slice routing's pre hook owns, and og-simulation's timeline
+  check, run for every instantiation (Unreal's, the tests' and og-brawler-bevy's), refuses routing listed first
+  (EXECUTION ORDER VIOLATION) and a list without routing (UNOWNED EXTERNAL REF), each naming that slice
+  (`RadialHitDetectionSystem-rationale.md` §5). *Seen failing (P5):* routing moved first in `Systems`, and routing
+  removed from a test executor, each stopped `OGBrawlerTests` at that message. From A10b until P5 both detection
+  systems declared `FiresBefore` and `Requires` naming `brawlerHitRouting::System`, and og-simulation's systems
+  executor asserted every declared order and requirement, with the requirement's roles (`SYSTEM ORDER:`, `SYSTEM
+  REQUIRED:`; the header comment of
   `OGSimulation/SystemsExecutor.h` until task P7, which retired both). *Seen failing (og-brawler-feature-separation task A10b):*
   with routing listed between the two detection systems in `Systems`, og-brawler-tests failed to compile at `SYSTEM ORDER:`;
   with routing removed, at `SYSTEM REQUIRED:`. Until A10b the check was a `static_assert` under `SystemsExec` on og-brawler's

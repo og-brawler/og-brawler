@@ -8,6 +8,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attack/HitEvent.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attack/HitReaction.h"
@@ -32,7 +33,7 @@ template <typename HandleT>
 void reportHits(const HandleT& attacker,
                 const brawlerAttack::HitTargets<HandleT>& targets,
                 const simulatableBrawler::StaticData& staticData,
-                brawlerAttack::ReportedHits& reported)
+                brawlerHitRouting::derivedState::ReportedHits& reported)
 {
     const auto& projState =
         attacker.deps.external.template get<brawlerProjectileSimulation::State>();

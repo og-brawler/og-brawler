@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 # `HitEvent.h` — guards
 
-Every prohibition for `brawlerAttack::HitEvent`, `ReportedHits` and the order of application. Each entry has an
-**opaque, stable id**; in the header a single line `// ⛔G-nn` sits exactly where the wrong edit would be typed.
+Every prohibition for `brawlerAttack::HitEvent` and the order of application. Each entry has an **opaque, stable
+id**; in the header a single line `// ⛔G-nn` sits exactly where the wrong edit would be typed.
 
 **If this file and `HitEvent.h` disagree, the header is authoritative and this file is stale.** Fix this file; do not
 soften the header to match it.
@@ -13,7 +13,9 @@ soften the header to match it.
 ⛔ **Nothing in this file is a rationale.** What the pieces are, and why the order has its keys, is in
 `HitEvent-rationale.md`.
 
-**Provenance.** og-brawler-feature-separation task A12a (2026-12-09). G-01 is new.
+**Provenance.** og-brawler-feature-separation task A12a (2026-12-09). G-01 is new. Until task G2b (2026-12-18) this
+file's scope also named `ReportedHits`, which never had an entry here; it is routing's since, and the compiler
+holds its one prohibition (`HitRoutingDerivedState-guards.md`).
 
 A **Score (§9.1)** line cites §9.1 of the comment rule (tools/lint, "What earns a `yes`"), not a section of this file.
 

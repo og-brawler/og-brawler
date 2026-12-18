@@ -196,9 +196,9 @@ task P5, `RadialHitDetectionSystem-rationale.md` §5; the retired `RadialHitDete
 declaration until then), and routing's
 first step resets the whole slice after that (`BrawlerHitRoutingSystem-guards.md` G-03), so a bit set on the slice
 here would be wiped before the machine read it. The detector's output is the radial `DerivedState`'s
-`guardBlockedThisTick`; this copy into `brawlerAttack::ReportedHits::attackerGuardBlocked` and routing's write of it
-(`BrawlerHitRoutingSystem-guards.md` G-11) are the only path from it to the machine. The copy stands before the
-early returns, so an attacker whose swing was blocked and hit nobody still reports it.
+`guardBlockedThisTick`; this copy into `brawlerHitRouting::derivedState::ReportedHits::attackerGuardBlocked` and
+routing's write of it (`BrawlerHitRoutingSystem-guards.md` G-11) are the only path from it to the machine. The copy
+stands before the early returns, so an attacker whose swing was blocked and hit nobody still reports it.
 
 **What breaks if the edit is made.** No melee guard block ever recoils the attacker: the machine's
 `Attacking` case never sees `wasGuardBlockedThisTick`. Measured by poison (og-brawler-feature-separation task A12b,

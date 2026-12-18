@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 <!-- lint-external-ref: MatchesTheRecordedTrace -- a RETIRED Catch2 case name -- og-brawler-feature-separation task A25b split each golden's case by owner (MatchesTheRecordedCoreTrace and its siblings); task 32's measurement records it -->
 <!-- lint-external-ref: SimulationManagerUImpl.cpp -- RENAMED by og-ue-simulationcomponentandmanagersplit task 30 to OGBrawlerSimulationManager.cpp; kept in §7's verbatim carried comment -->
+<!-- lint-external-ref: ctx.game.derived.template get<brawlerInboundHit::DerivedState>() -- history spelled with the inbound-hit slice's name before og-brawler-feature-separation task G2b renamed it (now brawlerHitRouting::derivedState::InboundHit). It must NOT resolve -->
 <!-- ------------------------------------------------------------------ -->
 <!-- LINT ESCAPES for `tools/lint/doc_anchor_lint.ps1`.                  -->
 <!--                                                                     -->
@@ -1435,8 +1436,8 @@ of the ordinary-join margin — a quarter of everything that was left. ~2.5 byte
 **`Dependencies` lists movement's own `DerivedState`** (og-brawler-feature-separation task A28): `OwnedDerived` holds
 it, so `integrate` takes the slice from `deps.ownedDerived`. `ExternalDerived` was empty until og-brawler-feature-separation
 task P4b; since then it lists the inbound-hit slice, as a `const` reference, and the body of `integrate` binds
-`deps.externalDerived.get<brawlerInboundHit::DerivedState>()` to the local `inboundHit`. Hit routing's pre hook owns
-that slice (task P4a); until P4b it was a parameter, as no listed sub-simulation owns it.
+`deps.externalDerived.get<brawlerHitRouting::derivedState::InboundHit>()` to the local `inboundHit`. Hit routing's pre
+hook owns that slice (task P4a); until P4b it was a parameter, as no listed sub-simulation owns it.
 
 ---
 

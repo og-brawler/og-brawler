@@ -16,7 +16,7 @@
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/BrawlerCharacterBindings.h"
 #include "OGBrawler/Movement/MovementRootQuery.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
@@ -103,7 +103,7 @@ void integrate3(float deltaTime,
 	const simulatableBrawler::CharacterBindings& characterBindings)
 {
 	const brawlerGround::GroundSample& ground = deps.externalDerived.get<brawlerGround::GroundSample>();
-	const brawlerInboundHit::DerivedState& inboundHit = deps.externalDerived.get<brawlerInboundHit::DerivedState>();
+	const brawlerHitRouting::derivedState::InboundHit& inboundHit = deps.externalDerived.get<brawlerHitRouting::derivedState::InboundHit>();
 	const dAttackRadialSimulation::State& attackState = deps.external.get<dAttackRadialSimulation::State>();
 	dAttackRadialSimulation::InitialConditions& attackIntialConditions = deps.external.edit<dAttackRadialSimulation::InitialConditions>();
 	brawlerProjectileSimulation::InitialConditions& projectileIC = deps.external.edit<brawlerProjectileSimulation::InitialConditions>();

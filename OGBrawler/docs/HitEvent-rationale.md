@@ -7,7 +7,8 @@ Source: `OGBrawler/Attack/HitEvent.h`. The **prohibitions** are in `HitEvent-gua
 names no weapon"). The design is that initiative's Revision 3, §5.6 ("Routing: one core system that names no weapon"),
 in its workspace outside this repository. A12a adds the core pieces with no reader. Task A12b (2026-12-09) made the
 two weapons report events from their detection systems, put `ReportedHits` in the DerivedState composite and made
-the routing system apply them.
+the routing system apply them. Since og-brawler-feature-separation task G2b (2026-12-18) `ReportedHits` and its
+reservation are routing's, in `HitRoutingDerivedState.h` (`HitRoutingDerivedState-rationale.md` §5 and §6).
 
 ⚠ **This file is not the source of truth for any VALUE.** Where it quotes a number, the code and the tests win.
 
@@ -22,33 +23,21 @@ the routing system apply them.
   * `attackId`: the id the machine's `m_activeAttackSequence` uses for the attack, from the reporting feature's own
     id range.
   Every member has a default, so a value-initialised event is all zeros with a `Normal`, `Stun` row.
-* **`brawlerAttack::ReportedHits`**: one attacker's events of this tick, and `attackerGuardBlocked`. Since A12b it is a
-  core DerivedState slice, off the wire, that no `integrate` reads.
 * **`brawlerAttack::AttackerHitEvent`**: an event and the id of the attacker that reported it. The routing system gathers
   every attacker's events into these, because the order (§3) needs the attacker id and the event does not carry it.
 * **`brawlerAttack::orderForApplication`**: the order in which the routing system applies the gathered events (§3).
+
+An attacker's events of one tick are routing's `brawlerHitRouting::derivedState::ReportedHits`
+(`HitRoutingDerivedState-rationale.md` §5), in `HitRoutingDerivedState.h`, which includes this header.
 
 The header names no weapon. Each weapon's report function (A12b) builds the events from its own rows; a melee row
 contributes only its core `reaction` (design OQ6): the row may hold more, and its direction members stay with
 the weapon.
 
-## 2. The reservation: `kReportedHitsReservation`
+## 2. The reservation (moved)
 
-`ReportedHits`' constructor reserves `kReportedHitsReservation` (8) events once, so a tick with a few hits does not
-allocate. **8 is a reservation that may grow, not a cap** (the user's ruling on design review M7/U10): a ninth event is
-appended and the vector grows. With 8 brawlers, one attacker can report up to 7 swing hits (one per other character)
-and 3 projectile hits (the projectile pool's 3 slots) in one tick, 10 events.
-
-Today the radial also stops a swing at 3 targets (`kMaxHitTargetsPerSwing`), so the most one attacker reports today is
-6. The core constant does not read a weapon's cap, and it names no weapon's constant: a weapon whose cap changes, or a
-new weapon, needs no edit here.
-
-The `static_assert` under `ReportedHits` keeps `events` a `std::vector<HitEvent>`, so the reservation cannot become a
-fixed-size container's capacity by a type change. A copy of a `ReportedHits` copies its events; a `std::vector` copy
-reserves only what it holds, so the copy's reservation is not 8. That costs an allocation on the copy's first append,
-and nothing else.
-
-`HitEventOrder.ReportedHitsReservesAndGrowsPastTheReservation` checks the reservation and a ninth append.
+Since og-brawler-feature-separation task G2b `kReportedHitsReservation` is in `HitRoutingDerivedState.h`, with
+`ReportedHits`: `HitRoutingDerivedState-rationale.md` §6.
 
 ## 3. The order of application
 

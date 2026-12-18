@@ -18,7 +18,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Radial/RadialHitDetection.h"
 #include "OGBrawler/Attacks/Radial/RadialHitReport.h"
-#include "OGBrawler/Attack/HitEvent.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
@@ -37,7 +37,7 @@ struct HitDetectionPreIntegrateDependencies
 	                                         const dAttackRadialSimulation::State&,
 	                                         const brawlerMovementSimulation::State&>;
 	using OwnedDerived        = OwnedDeps<>;
-	using ExternalDerived     = ExternalDeps<dAttackRadialSimulation::DerivedState&, brawlerAttack::ReportedHits&>;
+	using ExternalDerived     = ExternalDeps<dAttackRadialSimulation::DerivedState&, brawlerHitRouting::derivedState::ReportedHits&>;
 	using PhysicsDeclarations = PhysicsDeclarationList<dAttackRadialSimulation::PhysicsDeclaration>;
 	using Constants           = SimulatableConstants<simulatableBrawler::CharacterBindings>;
 	Owned owned; External external; OwnedDerived ownedDerived; ExternalDerived externalDerived;
@@ -97,7 +97,7 @@ public:
 		const brawlerAttack::HitTargets targets(ordered);
 		for (auto& attacker : ordered)
 			brawlerRadial::reportHits(attacker, targets, staticData,
-				attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+				attacker.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
 	}
 
 	void onCharacterRegistered(unsigned int id,

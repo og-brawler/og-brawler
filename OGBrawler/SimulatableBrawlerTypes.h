@@ -30,8 +30,7 @@
 // [hit-resolution T2] Inbound-hit signal carried on the composite DerivedState. Off-wire
 // (no SerializableFields specialization), so including it here adds no bytes to the State
 // composite — see current_state.md §D1.
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
-#include "OGBrawler/Attack/HitEvent.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitReaction.h"
 // [Task 35, re-pointed at movement-sim task 62] THE MOVEMENT SUB-SIM HEADER. Task 35 added this
 // include for `CharacterBindings`; since movement-sim task 11 it has been LOAD-BEARING for a
@@ -164,7 +163,7 @@ using DerivedState = SimulationDerivedComposite<
     // [og-brawler-feature-separation A12b] No longer the ONE such element: the reported-hits slice
     // at the end of this list is the second.
     // Off-wire (see D1) — no SerializableFields entry, and the alias above now enforces it.
-    brawlerInboundHit::DerivedState,
+    brawlerHitRouting::derivedState::InboundHit,
     // [ringout task 2, 2026-09-13] `diedThisTick` — the single-tick death EDGE the
     // authority-side score system consumes (task 4). Off-wire by construction: ring-out's
     // `integrate` clears it unconditionally at the top of every step, including every
@@ -178,7 +177,7 @@ using DerivedState = SimulationDerivedComposite<
     // outside that pass. No integrate reads it. Routing's pre hook owns it, in the OwnedDerived of
     // brawlerHitRouting::System::PreIntegrateDependencies [og-brawler-feature-separation P4a, worded by P7; until P4a
     // in no Dependencies]. Off-wire (see D1), held by the alias above.
-    brawlerAttack::ReportedHits,
+    brawlerHitRouting::derivedState::ReportedHits,
     // [og-brawler-feature-separation P3] The per-tick ground sample, APPENDED. Owned by the ground
     // sub-simulation (brawlerGround::SubSimulation, the first entry of SubSimulations below), which
     // writes it from the start-of-tick movement State; the machine and the guard read it through

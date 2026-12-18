@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 # `TickContext.h` — rationale
 
+<!-- lint-external-ref: derivedState.edit<brawlerInboundHit::DerivedState>() -- history spelled with the inbound-hit slice's name before og-brawler-feature-separation task G2b renamed it (now brawlerHitRouting::derivedState::InboundHit). It must NOT resolve -->
+<!-- lint-external-ref: edit<brawlerInboundHit::DerivedState>() -- history spelled with the inbound-hit slice's name before og-brawler-feature-separation task G2b renamed it (now brawlerHitRouting::derivedState::InboundHit). It must NOT resolve -->
+
 Source: `OGBrawler/Character/TickContext.h`. This file has no guards document: nothing in the header carries a `⛔` tag.
 What the header must keep is held by its two `static_assert`s (§3).
 

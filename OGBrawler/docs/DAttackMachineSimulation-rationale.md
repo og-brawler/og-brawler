@@ -1,10 +1,14 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 <!-- lint-external-ref: wasProjectileBlockedThisTick -- RETIRED by og-attackstatetransition-cleanup task 4: the inbound-slice flag that drove the projectile-block recoil (guard G-04 of DAttackMachineSimulation-guards.md). It must NOT resolve -->
-<!-- lint-external-ref: hasHitGuard -- RETIRED by og-netcode-v2-field-defects task 9: the radial State field the machine's guard-block recoil used to read. It must NOT resolve; the recoil now reads brawlerInboundHit::DerivedState::wasGuardBlockedThisTick -->
+<!-- lint-external-ref: hasHitGuard -- RETIRED by og-netcode-v2-field-defects task 9: the radial State field the machine's guard-block recoil used to read. It must NOT resolve; the recoil now reads brawlerHitRouting::derivedState::InboundHit::wasGuardBlockedThisTick -->
 <!-- lint-external-ref: glm/vec2.hpp -- the third-party glm header vendored under og-simulation/glm; the lint indexes .h/.cpp, not glm's .hpp -->
 <!-- lint-external-ref: glm/common.hpp -- the third-party glm header vendored under og-simulation/glm; the lint indexes .h/.cpp, not glm's .hpp -->
 <!-- lint-external-ref: current_state.md -- an initiative workspace file (og-brawler-hit-resolution) outside this repository; quoted from the pre-conversion header, not a join this document relies on -->
 <!-- lint-external-ref: brawlerHitRouting::System::postIntegrate -- RETIRED by og-brawler-feature-separation task P4a: routing's empty post hook, deleted when routing took the declared system shape; named only in dated R0 records here. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerInboundHit.h -- DELETED by og-brawler-feature-separation task G2b (2026-12-18): the inbound-hit slice is in HitRoutingDerivedState.h since; kept in dated history and R0 records. It must NOT resolve -->
+<!-- lint-external-ref: brawlerInboundHit::DerivedState -- RENAMED by og-brawler-feature-separation task G2b (2026-12-18): now brawlerHitRouting::derivedState::InboundHit; kept in dated history. It must NOT resolve -->
+<!-- lint-external-ref: derivedState.edit<brawlerInboundHit::DerivedState>() -- history spelled with the inbound-hit slice's name before og-brawler-feature-separation task G2b renamed it (now brawlerHitRouting::derivedState::InboundHit). It must NOT resolve -->
+<!-- lint-external-ref: ctx.game.derived.template edit<brawlerInboundHit::DerivedState>() -- history spelled with the inbound-hit slice's name before og-brawler-feature-separation task G2b renamed it (now brawlerHitRouting::derivedState::InboundHit). It must NOT resolve -->
 # `DAttackMachineSimulation.h` — rationale
 
 The narrative, the derivations and the provenance for the attack state machine: `DAttackState`,
@@ -81,9 +85,12 @@ the movement header first. The same holds for an include through any of this hea
 includes, because the failure is in the movement header's own body. So the cycle is not silent: it
 breaks the build in the include order the product uses.
 
-`BrawlerInboundHit.h` is included for `brawlerInboundHit::DerivedState`, which `integrate3` took as
-a plain by-reference parameter until og-brawler-feature-separation task P4b, and has read from its dependencies since
-(`DAttackMachineTypes.h`, whose `Dependencies` lists it, includes the header too):
+`HitRoutingDerivedState.h` is included for `brawlerHitRouting::derivedState::InboundHit`, which `integrate3` took as a
+plain by-reference parameter until og-brawler-feature-separation task P4b, and has read from its dependencies since
+(`DAttackMachineTypes.h`, whose `Dependencies` lists it, includes the header too). Until og-brawler-feature-separation
+task G2b they were `BrawlerInboundHit.h` and `brawlerInboundHit::DerivedState`, the names the removed comment and its R0
+use. The new header includes `HitEvent.h`, `HitReaction.h`, glm and the standard library, none of which reaches this
+header, so there is still no cycle. The removed comment:
 
 <!-- header lines 19-21 -->
 > [hit-resolution T2] brawlerInboundHit::DerivedState — read by integrate3 as a plain
@@ -99,8 +106,9 @@ composite and this slice lives on the `DerivedState` composite.
 
 ⚠ **Since og-brawler-feature-separation task P4b** the slice is an `ExternalDeps` entry after all, of
 `Dependencies::ExternalDerived`, which resolves out of the `DerivedState` composite: routing's pre hook owns it there
-(task P4a), and the body of `integrate3` binds `deps.externalDerived.get<brawlerInboundHit::DerivedState>()` to the
-local `inboundHit`, beside the ground sample (§17). The measurement above is of `External` and is kept as history.
+(task P4a), and the body of `integrate3` binds `deps.externalDerived.get<brawlerHitRouting::derivedState::InboundHit>()`
+to the local `inboundHit`, beside the ground sample (§17). The measurement above is of `External` and is kept as
+history.
 
 `glm/common.hpp` is included for `glm::abs` (§9). Its trailing label read:
 
@@ -151,9 +159,10 @@ rapid-fire period.
 > lift into DAttackMachineSimulationRuntimeTweakables.h is R-P1 cleanup tracked separately.
 
 **R0.** Three corrections:
-* `integrate3` reads the real signal, a `brawlerInboundHit::DerivedState`: a plain by-reference parameter, not an
-  `ExternalDeps` entry, until og-brawler-feature-separation task P4b, and an `ExternalDerived` entry since (§1). Only the legacy `integrate`/`integrate2` gated on a
-  compile-time `false`, until og-brawler-feature-separation task A1 deleted them (§11).
+* `integrate3` reads the real signal, a `brawlerHitRouting::derivedState::InboundHit`: a plain by-reference parameter,
+  not an `ExternalDeps` entry, until og-brawler-feature-separation task P4b, and an `ExternalDerived` entry since (§1).
+  Only the legacy `integrate`/`integrate2` gated on a compile-time `false`, until og-brawler-feature-separation task A1
+  deleted them (§11).
 * The `HitFlinch` case dwells on `State::m_flinchDuration`, not on this constant. The inbound-hit veto
   copies `inboundHit.flinchDuration` (the routed reaction's dwell) into it. `kHitFlinchDuration` is
   only the default member initialiser of `m_flinchDuration`.
@@ -780,7 +789,7 @@ Verified against the tree on 2026-09-23.
 | 2 | 40-41 | "T2 threads the real External; T1 gates on a false placeholder" | `integrate3` reads the real signal as a plain parameter; only the legacy variants keep the placeholder |
 | 3 | 41-42, 378, 514, 850 | `HitFlinch` dwells for `kHitFlinchDuration` | it dwells for `State::m_flinchDuration`, copied from the routed reaction |
 | 4 | 41 | the veto transitions `Idle`/`Attacking` → `HitFlinch` | `integrate3`'s veto fires from any state |
-| 5 | 21 | `BrawlerInboundHit.h` is zero-dependency | it includes `glm/vec2.hpp` and `HitReaction.h`; it reaches nothing that includes this header |
+| 5 | 21 | `BrawlerInboundHit.h` is zero-dependency | it includes `glm/vec2.hpp` and `HitReaction.h`; it reaches nothing that includes this header (since og-brawler-feature-separation task G2b the slice is in `HitRoutingDerivedState.h`, which also includes `HitEvent.h`; still no cycle) |
 | 6 | 89 | `(0,0,1)` is "forwards" | it was the up (turn) axis, defaultUp then; forward was `(1,0,0)` (Z-up frame) |
 | 7 | 89-90 | a `(0,0,0)` aim would reach `normalize()` (as what separates the two) | every read of this slice's aim XY-projects first, where both are the zero vector |
 | 8 | 153-154 | 42 × (1/60) lands BELOW `0.7f` | it lands exactly on `0.7f`; the duration is `0.70000005f` |

@@ -32,9 +32,9 @@ tag sites of G-02, G-10 and G-11 quote new lines. No entry is added or retired.
 
 **Not here, because the compiler holds them** (rationale §2): each hook with its declaration and what each declaration
 lets it read and write (the four-hook `SimulationSystem` concept until task P4a; since task P7 that name is the declared
-shape's concept), detection firing before routing, the inbound slice and the reported-hits slice
-staying off the wire, and a member added to `brawlerAttack::ReportedHits` without a clear (G-09's structured binding
-names exactly two).
+shape's concept), detection firing before routing, the inbound slice and the reported-hits slice staying off the wire,
+and a member added to `brawlerHitRouting::derivedState::ReportedHits` without a clear (G-09's structured binding names
+exactly two).
 
 ---
 
@@ -117,7 +117,7 @@ green; no rig registers two characters in an order the map walks differently fro
 
 ## G-03 — The reset assigns a value-initialised slice, never field by field
 
-**Tag site:** `BrawlerHitRoutingSystem.h`, on `slice = brawlerInboundHit::DerivedState{};`, branch 1.
+**Tag site:** `BrawlerHitRoutingSystem.h`, on `slice = brawlerHitRouting::derivedState::InboundHit{};`, branch 1.
 
 **The fence, verbatim:**
 
@@ -134,7 +134,7 @@ green; no rig registers two characters in an order the map walks differently fro
 
 **The prohibition.** ⛔ Do not replace the assignment with per-field resets, and do not delete it.
 The slice holds three one-shot bools (two since og-attackstatetransition-cleanup task 4) and the resolved reaction beside them (kind, speed, dwell,
-direction, and since og-ground-aligned-attacks task 9 the 3-D `hitDirectionWorld`; `BrawlerInboundHit-rationale.md` §2).
+direction, and since og-ground-aligned-attacks task 9 the 3-D `hitDirectionWorld`; `HitRoutingDerivedState-rationale.md` §2).
 The assignment resets `hitDirectionWorld` too, with no edit here: that is the point of the rule. Routing owns its whole lifecycle, and the
 assignment is what makes a field added later reset with the rest.
 
@@ -150,7 +150,8 @@ stale reaction field is read by the next hit that does not overwrite it. Measure
 ## G-09 — Every reported-hits slice is cleared at the end of this pass
 
 **Tag site:** `BrawlerHitRoutingSystem.h`, on `reportedEvents.clear();` in the last walk of `preIntegrate`, under the
-structured binding `auto& [reportedEvents, reportedGuardBlocked]` of the attacker's `brawlerAttack::ReportedHits`.
+structured binding `auto& [reportedEvents, reportedGuardBlocked]` of the attacker's
+`brawlerHitRouting::derivedState::ReportedHits`.
 
 Added by og-brawler-feature-separation task A12b (2026-12-09). It replaces no comment.
 
@@ -160,8 +161,9 @@ clears them (each detection system's pre hook declares the slice as a write into
 lists a detection system without routing builds, since og-brawler-feature-separation task P5; each detection
 system's `Requires` entry said so until then), so a slice is empty outside the systems'
 pre-integrate pass: the detection systems append in it, and this walk empties it. ⛔ Do not replace the two
-statements with an assignment of `brawlerAttack::ReportedHits{}`: `clear()` keeps the vector's reservation
-(`HitEvent-rationale.md` §2), and a new value would allocate the reservation again for every character on every pass.
+statements with an assignment of `brawlerHitRouting::derivedState::ReportedHits{}`: `clear()` keeps the vector's
+reservation (`HitRoutingDerivedState-rationale.md` §6), and a new value would allocate the reservation again for every
+character on every pass.
 
 **What breaks if the edit is made.** Deleted, the events stay in the slice: the next pass appends to them and
 applies them again, so one hit is applied on every later tick until the next clear. Measured (A12b's arm 3, on the clear as first written,
@@ -205,7 +207,7 @@ shares a root body, as a side effect of a refactor.
 ## G-11 — The guard-block flag is written here, after the reset, never by a report or a detector
 
 **Tag site:** `BrawlerHitRoutingSystem.h`, on the write
-`character.deps.ownedDerived.edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;`
+`character.deps.ownedDerived.edit<brawlerHitRouting::derivedState::InboundHit>().wasGuardBlockedThisTick = true;`
 in the walk after the events are applied (through the handle's declared slice since og-brawler-feature-separation task
 P4a; through `brawlerPtr->editAllState().editDerivedState()` until then).
 

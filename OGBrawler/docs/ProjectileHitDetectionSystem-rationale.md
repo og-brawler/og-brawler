@@ -4,6 +4,7 @@
 <!-- lint-external-ref: brawlerHitDetection::System -- RETIRED by og-brawler-feature-separation task A10b: the old hit detection system, split into brawlerRadial::HitDetectionSystem and brawlerProjectile::HitDetectionSystem; named in history. It must NOT resolve -->
 <!-- lint-external-ref: firesBefore -- RETIRED by og-brawler-feature-separation task A10b: og-brawler's order helper, replaced by the FiresBefore and Requires each detection system declared to og-simulation from A10b until P5 (og-simulation retired both in P7); named in history. It must NOT resolve -->
 <!-- lint-external-ref: BrawlerSystemsExec -- RETIRED name: the Unreal manager's alias of the systems executor (until og-ue-simulationcomponentandmanagersplit task 24a); the order assert's message named it until og-brawler-feature-separation task A10b deleted the assert. It must NOT resolve -->
+<!-- lint-external-ref: brawlerAttack::ReportedHits -- RENAMED by og-brawler-feature-separation task G2b (2026-12-18): now brawlerHitRouting::derivedState::ReportedHits; kept where a dated record (a measured error message, a retired guard, the provenance) names the old spelling. It must NOT resolve -->
 # `ProjectileHitDetectionSystem.h` — rationale
 
 `brawlerProjectile::HitDetectionSystem`: the og-simulation system that runs the projectile detection pass. The **prohibitions** are in
@@ -27,19 +28,19 @@ task A10b (2026-12-09), which listed this system, deleted the old one and its do
   here). Both
   fire in `preIntegrate` since task 20, so the order holds in that pass.
   Since og-brawler-feature-separation task P5 the order follows from what the systems declare (§4): this system's
-  pre hook writes `brawlerAttack::ReportedHits`, which routing's pre hook owns, and og-simulation's timeline refuses
-  an executor that lists routing first (EXECUTION ORDER VIOLATION). From A10b until P5 this system declared the
-  order itself (`FiresBefore`, the retired G-05), and A10b's arm 1 saw og-simulation's `SYSTEM ORDER:` assert FAIL
-  on a list with routing before this system. Its place after the radial's system is not an order (§4).
+  pre hook writes `brawlerHitRouting::derivedState::ReportedHits`, which routing's pre hook owns, and og-simulation's
+  timeline refuses an executor that lists routing first (EXECUTION ORDER VIOLATION). From A10b until P5 this system
+  declared the order itself (`FiresBefore`, the retired G-05), and A10b's arm 1 saw og-simulation's `SYSTEM ORDER:`
+  assert FAIL on a list with routing before this system. Its place after the radial's system is not an order (§4).
 * **Roles.** `AllRoles`, see G-01. Routing must be listed and fire on every role this system fires on: without
   routing nothing owns the slice the pre hook writes (UNOWNED EXTERNAL REF), and an `AuthorityOnly` routing would
   own a slice this `AllRoles` system writes (SYSTEM ROLE, og-simulation's R7) (§4). From A10b until P5 this system
   declared routing in `Requires` (the retired G-06).
 * **The report (og-brawler-feature-separation task A12b).** After `detectProjectileHits`, `preIntegrate` builds one
   `brawlerAttack::HitTargets` from the same sorted list and calls `brawlerProjectile::reportHits` for every shooter
-  in id order, into the shooter's `brawlerAttack::ReportedHits` (`ProjectileHitReport-rationale.md` §1). Routing
-  applies and clears the reports (`BrawlerHitRoutingSystem-rationale.md` §3); the pre hook declares the shooter's
-  `ReportedHits` as a write into routing's slice for that reason (§4). The report makes no adapter call.
+  in id order, into the shooter's `brawlerHitRouting::derivedState::ReportedHits` (`ProjectileHitReport-rationale.md`
+  §1). Routing applies and clears the reports (`BrawlerHitRoutingSystem-rationale.md` §3); the pre hook declares the
+  shooter's `ReportedHits` as a write into routing's slice for that reason (§4). The report makes no adapter call.
 * **Adapters.** The brawler's executor is built with og-simulation's `systemsFromServices`:
   `BrawlerSessionGame::emplaceSystems` emplaces it from the session's body adapter and query adapter, and each
   listed system that can be built from those two is. The session passes `*m_physAdapter` and `*m_queryAdapter`,
@@ -120,21 +121,21 @@ is at namespace scope, so a rig names it without the adapter parameters, and the
 
 | hook | declaration | why each entry |
 |---|---|---|
-| `preIntegrate` | `brawlerProjectile::HitDetectionPreIntegrate`, against `SimulatableBrawler`: `External` the projectile `State` and the machine `State`, both `const`; `ExternalDerived` the projectile `DerivedState` and `brawlerAttack::ReportedHits`, both writable; `PhysicsDeclarations` the projectile's three `PhysicsDeclaration<0>`, `<1>` and `<2>`; `Constants` `simulatableBrawler::CharacterBindings` | the pass reads each shooter's projectile `State` and its three slots' bindings and writes its `DerivedState` (`projectileShooterOf`); the report reads the projectile `State` (the slots), the `DerivedState` (the outcomes) and the target's machine `State` (the flinch choice, `ProjectileHitReport-guards.md` G-01), and writes `ReportedHits` (`ProjectileHitReport-rationale.md` §1); `HitTargets` reads each character's capsule id |
+| `preIntegrate` | `brawlerProjectile::HitDetectionPreIntegrate`, against `SimulatableBrawler`: `External` the projectile `State` and the machine `State`, both `const`; `ExternalDerived` the projectile `DerivedState` and `brawlerHitRouting::derivedState::ReportedHits`, both writable; `PhysicsDeclarations` the projectile's three `PhysicsDeclaration<0>`, `<1>` and `<2>`; `Constants` `simulatableBrawler::CharacterBindings` | the pass reads each shooter's projectile `State` and its three slots' bindings and writes its `DerivedState` (`projectileShooterOf`); the report reads the projectile `State` (the slots), the `DerivedState` (the outcomes) and the target's machine `State` (the flinch choice, `ProjectileHitReport-guards.md` G-01), and writes `ReportedHits` (`ProjectileHitReport-rationale.md` §1); `HitTargets` reads each character's capsule id |
 
 The declaration is minimal: P5 removed each entry in turn, and each removal stopped the build with og-simulation's
 named message (`DEPENDENCIES: get<T>() / edit<T>() names a type this list does not declare` for a list entry, and
 the `bindings<D>()`, `constant<C>()` or `of<SimT>()` message for the others). The static data the hook reads is
 handed whole to every hook and is not declared.
 
-**The order follows from the data.** The pre hook's `brawlerAttack::ReportedHits&` is a write into a slice routing's
-pre hook owns, so og-simulation's timeline wants this hook before routing's in the same phase, as for the radial's
-system (`RadialHitDetectionSystem-rationale.md` §5, which records P5's arms: routing moved before both detection
-systems in `BrawlerComposition::Systems` → EXECUTION ORDER VIOLATION naming `brawlerAttack::ReportedHits`). A list
-without routing leaves the slice with no owner (UNOWNED EXTERNAL REF) [derived from the radial's arm; not run on this
-system]. The failure the reversed order would bring, as the retired G-05 named it: routing would apply the PREVIOUS
-pass's reports, and every projectile reaction would be routed one step after the step whose `integrate` ended the
-shot [derived; not run].
+**The order follows from the data.** The pre hook's `brawlerHitRouting::derivedState::ReportedHits&` is a write into a
+slice routing's pre hook owns, so og-simulation's timeline wants this hook before routing's in the same phase, as for
+the radial's system (`RadialHitDetectionSystem-rationale.md` §5, which records P5's arms: routing moved before both
+detection systems in `BrawlerComposition::Systems` → EXECUTION ORDER VIOLATION naming `brawlerAttack::ReportedHits`). A
+list without routing leaves the slice with no owner (UNOWNED EXTERNAL REF) [derived from the radial's arm; not run on
+this system]. The failure the reversed order would bring, as the retired G-05 named it: routing would apply the PREVIOUS
+pass's reports, and every projectile reaction would be routed one step after the step whose `integrate` ended the shot
+[derived; not run].
 
 **The projectile `DerivedState` is written first (R4).** The pre hook writes a slice the projectile sub-simulation
 owns, which og-simulation's timeline accepts only from a pre hook, because the write comes before the owner

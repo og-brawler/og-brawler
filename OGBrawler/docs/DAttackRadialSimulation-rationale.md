@@ -222,12 +222,12 @@ positions that had moved, so the throw curved.
 
 `guardBlockedThisTick` (task 9) replaced `hasHitGuard`, a `State` member that rode the wire.
 `brawlerHitRouting::System` branch 5 copies it onto the attacker's inbound slice
-(`brawlerInboundHit::DerivedState::wasGuardBlockedThisTick`; since og-brawler-feature-separation task A12b the radial
-report reports it and routing writes it), and the machine recoils into
-`GuardFlinch` on the next tick. A derived signal is recomputed on every replayed tick, so it never
-needs restoring. The limit on that is in task 9's notes: a replay anchored AFTER the detection tick
-does not recompute it. ⭐ **Closed by task 20:** the pass now runs in `preIntegrate` of the consuming
-tick, so a replay anchored at the end of the detection tick re-runs it on its first step.
+(`brawlerHitRouting::derivedState::InboundHit::wasGuardBlockedThisTick`; since og-brawler-feature-separation task A12b
+the radial report reports it and routing writes it), and the machine recoils into `GuardFlinch` on the next tick. A
+derived signal is recomputed on every replayed tick, so it never needs restoring. The limit on that is in task 9's
+notes: a replay anchored AFTER the detection tick does not recompute it. ⭐ **Closed by task 20:** the pass now runs in
+`preIntegrate` of the consuming tick, so a replay anchored at the end of the detection tick re-runs it on its first
+step.
 
 **Where the clear sits.** It is the first thing `integrate` does after reading its dependencies. It
 runs ahead of the Hadouken return, both `deactivate` exits and the idle branch, because every one of

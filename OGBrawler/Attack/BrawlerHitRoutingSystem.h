@@ -12,7 +12,7 @@
 #include "OGSimulation/SystemDependencies.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGBrawler/SimulatableBrawler.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitEvent.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/Movement/MovementQueries.h"
@@ -38,7 +38,7 @@ namespace brawlerHitRouting
         {
             using Owned           = OwnedDeps<>;
             using External        = ExternalDeps<>;
-            using OwnedDerived    = OwnedDeps<brawlerInboundHit::DerivedState, brawlerAttack::ReportedHits>;
+            using OwnedDerived    = OwnedDeps<brawlerHitRouting::derivedState::InboundHit, brawlerHitRouting::derivedState::ReportedHits>;
             using ExternalDerived = ExternalDeps<>;
             Owned owned; External external; OwnedDerived ownedDerived; ExternalDerived externalDerived;
         };
@@ -69,16 +69,16 @@ namespace brawlerHitRouting
 
             for (auto& character : ordered)
             {
-                auto& slice = character.deps.ownedDerived.edit<brawlerInboundHit::DerivedState>();
+                auto& slice = character.deps.ownedDerived.edit<brawlerHitRouting::derivedState::InboundHit>();
                 // ⛔G-03  docs/BrawlerHitRoutingSystem-guards.md
-                slice = brawlerInboundHit::DerivedState{};
+                slice = brawlerHitRouting::derivedState::InboundHit{};
             }
 
             std::vector<brawlerAttack::AttackerHitEvent> events;
             for (const auto& character : ordered)
             {
                 for (const brawlerAttack::HitEvent& event :
-                     character.deps.ownedDerived.get<brawlerAttack::ReportedHits>().events)
+                     character.deps.ownedDerived.get<brawlerHitRouting::derivedState::ReportedHits>().events)
                     events.push_back(brawlerAttack::AttackerHitEvent{ character.id, event });
             }
             brawlerAttack::orderForApplication(events);
@@ -93,22 +93,22 @@ namespace brawlerHitRouting
                     continue;
                 auto target = characters.at(targetId);
                 resolveHitReaction(staticData, event.spec, event.directionXY, event.directionWorld,
-                    target.deps.ownedDerived.edit<brawlerInboundHit::DerivedState>());
+                    target.deps.ownedDerived.edit<brawlerHitRouting::derivedState::InboundHit>());
             }
 
             for (auto& character : ordered)
             {
-                if (character.deps.ownedDerived.get<brawlerAttack::ReportedHits>().attackerGuardBlocked)
+                if (character.deps.ownedDerived.get<brawlerHitRouting::derivedState::ReportedHits>().attackerGuardBlocked)
                 {
                     // ⛔G-11  docs/BrawlerHitRoutingSystem-guards.md
-                    character.deps.ownedDerived.edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;
+                    character.deps.ownedDerived.edit<brawlerHitRouting::derivedState::InboundHit>().wasGuardBlockedThisTick = true;
                 }
             }
 
             for (auto& character : ordered)
             {
                 auto& [reportedEvents, reportedGuardBlocked] =
-                    character.deps.ownedDerived.edit<brawlerAttack::ReportedHits>();
+                    character.deps.ownedDerived.edit<brawlerHitRouting::derivedState::ReportedHits>();
                 // ⛔G-09  docs/BrawlerHitRoutingSystem-guards.md
                 reportedEvents.clear();
                 reportedGuardBlocked = false;
@@ -142,7 +142,7 @@ namespace brawlerHitRouting
                                        const HitReactionSpec& spec,
                                        const glm::vec2& directionXY,
                                        const glm::vec3& directionWorld,
-                                       brawlerInboundHit::DerivedState& slice)
+                                       brawlerHitRouting::derivedState::InboundHit& slice)
         {
             const float dwell = brawlerMovement::knockbackDwell(
                 staticData.m_movementStaticData, spec.knockbackSpeed, spec.lockoutDuration);

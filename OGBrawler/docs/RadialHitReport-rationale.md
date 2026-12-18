@@ -24,10 +24,11 @@ no weapon", in its workspace outside this repository.
 ## 1. The report (og-brawler-feature-separation task A12b)
 
 `brawlerRadial::reportHits(attacker, targets, staticData, reported)` turns what the radial detector wrote into the
-attacker's `brawlerAttack::ReportedHits` (`HitEvent-rationale.md` §1). `brawlerRadial::HitDetectionSystem` calls it
-at the end of its `preIntegrate`, after the detection walk, for every attacker in ascending id, with one
-`brawlerAttack::HitTargets` built from the same sorted list (`HitTargets-rationale.md` §1). The routing system, listed
-after it, applies the reports and clears them (`BrawlerHitRoutingSystem-rationale.md` §3).
+attacker's `brawlerHitRouting::derivedState::ReportedHits` (`HitRoutingDerivedState-rationale.md` §5).
+`brawlerRadial::HitDetectionSystem` calls it at the end of its `preIntegrate`, after the detection walk, for every
+attacker in ascending id, with one `brawlerAttack::HitTargets` built from the same sorted list
+(`HitTargets-rationale.md` §1). The routing system, listed after it, applies the reports and clears them
+(`BrawlerHitRoutingSystem-rationale.md` §3).
 
 * **The guard block (branch 5's reading).** When the radial `DerivedState`'s `guardBlockedThisTick` is set, the report
   sets `attackerGuardBlocked`, before either early return, so a blocked swing that hit nobody still reports it

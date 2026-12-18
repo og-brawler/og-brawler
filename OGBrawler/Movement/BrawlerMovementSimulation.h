@@ -29,7 +29,7 @@
 #include "OGBrawler/BrawlerCharacterBindings.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Character/MovementDirective.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/OGBrawlerLog.h"
@@ -397,7 +397,7 @@ struct Dependencies {
         brawlerMovementSimulation::State>;
     using External = ExternalDeps<const dAttackMachineSimulation::State&>;
     using OwnedDerived = OwnedDeps<brawlerMovementSimulation::DerivedState>;
-    using ExternalDerived = ExternalDeps<const brawlerInboundHit::DerivedState&>;
+    using ExternalDerived = ExternalDeps<const brawlerHitRouting::derivedState::InboundHit&>;
     using InputType = brawlerMovementSimulation::PlayerInputView;
     Owned owned;
     External external;
@@ -557,7 +557,7 @@ static_assert(kMinLaunchSine > 0.0221f,
     "radius): at or below it a normal outlier, not the velocity, decides whether a knockback "
     "launches.");
 
-inline bool writesKnockbackVelocity(const brawlerInboundHit::DerivedState& inboundHit, bool committed)
+inline bool writesKnockbackVelocity(const brawlerHitRouting::derivedState::InboundHit& inboundHit, bool committed)
 {
     return committed && inboundHit.wasHitThisTick && inboundHit.hitDirectionWorld != glm::vec3(0.f);
 }
@@ -737,7 +737,7 @@ void integrate(float deltaSeconds,
     bool rooted)
 {
     DerivedState& derivedState = deps.ownedDerived.edit<DerivedState>();
-    const brawlerInboundHit::DerivedState& inboundHit = deps.externalDerived.get<brawlerInboundHit::DerivedState>();
+    const brawlerHitRouting::derivedState::InboundHit& inboundHit = deps.externalDerived.get<brawlerHitRouting::derivedState::InboundHit>();
     auto& utils   = input.getIntegrationUtils();
     auto& physics = utils.getPhysicsAdapter();
     auto& query   = utils.getQueryAdapter();

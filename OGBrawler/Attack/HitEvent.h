@@ -3,7 +3,6 @@
 // docs/HitEvent-rationale.md · docs/HitEvent-guards.md
 
 #include <algorithm>
-#include <cstddef>
 #include <type_traits>
 #include <vector>
 
@@ -23,21 +22,6 @@ struct HitEvent
     glm::vec3 directionWorld{0.f};
     unsigned int attackId = 0u;
 };
-
-inline constexpr std::size_t kReportedHitsReservation = 8u;
-
-struct ReportedHits
-{
-    ReportedHits() { events.reserve(kReportedHitsReservation); }
-
-    std::vector<HitEvent> events;
-    bool attackerGuardBlocked = false;
-};
-
-static_assert(std::is_same_v<decltype(ReportedHits::events), std::vector<HitEvent>>,
-    "brawlerAttack::ReportedHits::events stays a growable std::vector: kReportedHitsReservation is a "
-    "reservation that may grow, not a cap, and one attacker can report more events than it in one tick. "
-    "Was A12's reservation rule.");
 
 struct AttackerHitEvent
 {

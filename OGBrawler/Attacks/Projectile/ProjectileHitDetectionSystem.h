@@ -15,7 +15,7 @@
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
-#include "OGBrawler/Attack/HitEvent.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 
@@ -31,7 +31,7 @@ struct HitDetectionPreIntegrateDependencies
 	using External            = ExternalDeps<const brawlerProjectileSimulation::State&,
 	                                         const dAttackMachineSimulation::State&>;
 	using OwnedDerived        = OwnedDeps<>;
-	using ExternalDerived     = ExternalDeps<brawlerProjectileSimulation::DerivedState&, brawlerAttack::ReportedHits&>;
+	using ExternalDerived     = ExternalDeps<brawlerProjectileSimulation::DerivedState&, brawlerHitRouting::derivedState::ReportedHits&>;
 	using PhysicsDeclarations = PhysicsDeclarationList<brawlerProjectileSimulation::PhysicsDeclaration<0>,
 	                                                   brawlerProjectileSimulation::PhysicsDeclaration<1>,
 	                                                   brawlerProjectileSimulation::PhysicsDeclaration<2>>;
@@ -78,7 +78,7 @@ public:
 		const brawlerAttack::HitTargets targets(ordered);
 		for (auto& shooter : ordered)
 			brawlerProjectile::reportHits(shooter, targets, staticData,
-				shooter.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+				shooter.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
 	}
 
 private:

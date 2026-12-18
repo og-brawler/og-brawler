@@ -9,6 +9,7 @@
 <!-- lint-external-ref: ActorInstanceHandle.cpp -- Unreal Engine 5.6 source (Engine/Source/Runtime/Engine/Private/Engine/), outside every scan root; read with gh api at commit cdda65ce -->
 <!-- lint-external-ref: HitDetectionSystemsTest.cpp -- DELETED by og-brawler-feature-separation task A24b: its cases are in Attacks/Radial/RadialHitDetectionSystemsTest.cpp and Attacks/Interaction/InteractionHitDetectionSystemsTest.cpp. Named in a dated record, kept as it stood. It must NOT resolve -->
 <!-- lint-external-ref: HitDetectionSystemsTest-rationale.md -- DELETED by og-brawler-feature-separation task A24b: split with its source into the two feature files' rationale docs; the record of A10b's deleted comparison cases is in InteractionHitDetectionSystemsTest-rationale.md. Named in a dated record, kept as it stood. It must NOT resolve -->
+<!-- lint-external-ref: brawlerAttack::ReportedHits -- RENAMED by og-brawler-feature-separation task G2b (2026-12-18): now brawlerHitRouting::derivedState::ReportedHits; kept where a dated record (a measured error message, a retired guard, the provenance) names the old spelling. It must NOT resolve -->
 # `RadialHitDetectionSystem.h` — rationale
 
 `brawlerRadial::HitDetectionSystem`: the og-simulation system that runs the melee detection pass. The **prohibitions** are in
@@ -32,18 +33,18 @@ task A10b (2026-12-09), which listed this system, deleted the old one and its do
   read the `hitsThisTick` written here and its branch 5 `guardBlockedThisTick`). Both
   fire in `preIntegrate` since task 20, so the order holds in that pass.
   Since og-brawler-feature-separation task P5 the order follows from what the systems declare (§5): this system's
-  pre hook writes `brawlerAttack::ReportedHits`, which routing's pre hook owns, and og-simulation's timeline refuses
-  an executor that lists routing first (EXECUTION ORDER VIOLATION). From A10b until P5 this system declared the
-  order itself (`FiresBefore`, the retired G-06); §4 records the helper that declaration replaced.
+  pre hook writes `brawlerHitRouting::derivedState::ReportedHits`, which routing's pre hook owns, and og-simulation's
+  timeline refuses an executor that lists routing first (EXECUTION ORDER VIOLATION). From A10b until P5 this system
+  declared the order itself (`FiresBefore`, the retired G-06); §4 records the helper that declaration replaced.
 * **Roles.** `AllRoles`, see G-01. Routing must be listed and fire on every role this system fires on: without
   routing nothing owns the slice the pre hook writes (UNOWNED EXTERNAL REF), and an `AuthorityOnly` routing would
   own a slice this `AllRoles` system writes (SYSTEM ROLE, og-simulation's R7) (§5). From A10b until P5 this system
   declared routing in `Requires` (the retired G-07).
 * **The report (og-brawler-feature-separation task A12b).** After the walk, `preIntegrate` builds one
   `brawlerAttack::HitTargets` from the same sorted list and calls `brawlerRadial::reportHits` for every attacker in
-  id order, into the attacker's `brawlerAttack::ReportedHits` (`RadialHitReport-rationale.md` §1). Routing applies
-  and clears the reports (`BrawlerHitRoutingSystem-rationale.md` §3); the pre hook declares the attacker's
-  `ReportedHits` as a write into routing's slice for that reason (§5). The report makes no adapter call.
+  id order, into the attacker's `brawlerHitRouting::derivedState::ReportedHits` (`RadialHitReport-rationale.md` §1).
+  Routing applies and clears the reports (`BrawlerHitRoutingSystem-rationale.md` §3); the pre hook declares the
+  attacker's `ReportedHits` as a write into routing's slice for that reason (§5). The report makes no adapter call.
 * **Adapters.** The brawler's executor is built with og-simulation's `systemsFromServices`:
   `BrawlerSessionGame::emplaceSystems` emplaces it from the session's body adapter and query adapter, and each
   listed system that can be built from those two is. The session passes `*m_physAdapter` and `*m_queryAdapter`,
@@ -229,7 +230,7 @@ them without the adapter parameters, and the class aliases them.
 
 | hook | declaration | why each entry |
 |---|---|---|
-| `preIntegrate` | `brawlerRadial::HitDetectionPreIntegrate`, against `SimulatableBrawler`: `External` the radial `InitialConditions` and `State` and the movement `State`, all `const`; `ExternalDerived` the radial `DerivedState` and `brawlerAttack::ReportedHits`, both writable; `PhysicsDeclarations` the radial's `PhysicsDeclaration`; `Constants` `simulatableBrawler::CharacterBindings` | the detector reads the IC, the radial `State` and the radial bindings (its query volumes) and writes the radial `DerivedState` (`brawlerHitDetection::detectRadialHits`, its handle overload); the report reads the IC (the aim), the radial `State` (the sequence id), the radial `DerivedState` (the hits and the guard block) and both characters' movement `State` (the away-from-attacker fallback), and writes `ReportedHits` (`RadialHitReport-rationale.md` §1); `HitTargets` reads each character's capsule id |
+| `preIntegrate` | `brawlerRadial::HitDetectionPreIntegrate`, against `SimulatableBrawler`: `External` the radial `InitialConditions` and `State` and the movement `State`, all `const`; `ExternalDerived` the radial `DerivedState` and `brawlerHitRouting::derivedState::ReportedHits`, both writable; `PhysicsDeclarations` the radial's `PhysicsDeclaration`; `Constants` `simulatableBrawler::CharacterBindings` | the detector reads the IC, the radial `State` and the radial bindings (its query volumes) and writes the radial `DerivedState` (`brawlerHitDetection::detectRadialHits`, its handle overload); the report reads the IC (the aim), the radial `State` (the sequence id), the radial `DerivedState` (the hits and the guard block) and both characters' movement `State` (the away-from-attacker fallback), and writes `ReportedHits` (`RadialHitReport-rationale.md` §1); `HitTargets` reads each character's capsule id |
 | `onCharacterRegistered` | `brawlerRadial::HitDetectionOnCharacterRegistered`: `Constants` `simulatableBrawler::CharacterBindings`, against `SimulatableBrawler` | it reads the capsule id into the map (G-05) |
 | `onCharacterUnregistered` | `SystemDependencies<>` | it erases by id and reads no character |
 
@@ -238,9 +239,9 @@ named message (`DEPENDENCIES: get<T>() / edit<T>() names a type this list does n
 the `bindings<D>()`, `constant<C>()` or `of<SimT>()` message for the others). The static data the hooks read is
 handed whole to every hook and is not declared.
 
-**The order follows from the data.** The pre hook's `brawlerAttack::ReportedHits&` is a write into a slice routing's
-pre hook owns, so og-simulation's timeline wants this hook before routing's in the same phase. Measured by P5, MSVC,
-`OGBrawlerTests` built:
+**The order follows from the data.** The pre hook's `brawlerHitRouting::derivedState::ReportedHits&` is a write into a
+slice routing's pre hook owns, so og-simulation's timeline wants this hook before routing's in the same phase. Measured
+by P5, MSVC, `OGBrawlerTests` built:
 * routing moved before both detection systems in `BrawlerComposition::Systems` → EXECUTION ORDER VIOLATION, naming
   `brawlerAttack::ReportedHits`; the same build also fails `BrawlerCompositionTest.cpp`'s own check of the list, "BrawlerComposition
   over a non-Unreal engine traits type builds the brawler's five systems over that type's adapters";

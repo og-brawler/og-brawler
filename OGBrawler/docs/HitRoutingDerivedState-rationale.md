@@ -1,27 +1,46 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
-# `BrawlerInboundHit.h` — rationale
+# `HitRoutingDerivedState.h` — rationale
 
 <!-- lint-external-ref: hasHitGuard -- RETIRED by og-netcode-v2-field-defects task 9: the radial State's wire flag wasGuardBlockedThisTick replaced. It must NOT resolve -->
 <!-- lint-external-ref: wasProjectileBlockedThisTick -- RETIRED by og-attackstatetransition-cleanup task 4: the slice field that carried a projectile block to its shooter; the machine was its only reader. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerInboundHit.h -- DELETED by og-brawler-feature-separation task G2b (2026-12-18): the inbound-hit slice is in HitRoutingDerivedState.h since; kept in dated history and R0 records. It must NOT resolve -->
+<!-- lint-external-ref: brawlerInboundHit::DerivedState -- RENAMED by og-brawler-feature-separation task G2b (2026-12-18): now brawlerHitRouting::derivedState::InboundHit; kept in dated history. It must NOT resolve -->
+<!-- lint-external-ref: brawlerAttack::ReportedHits -- RENAMED by og-brawler-feature-separation task G2b (2026-12-18): now brawlerHitRouting::derivedState::ReportedHits; kept where a dated record (a measured error message, a retired guard, the provenance) names the old spelling. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerInboundHit-rationale.md -- DELETED by og-brawler-feature-separation task G2b (2026-12-18): merged into this file. It must NOT resolve -->
 
-What the inbound-hit slice is, who writes and reads each field, and why it is shaped as it is. The
-header has **no guards file**: every prohibition its comments carried is held by the compiler (§3),
-and the rest is below. Routing's own prohibitions, including the whole-slice reset, are in
-`BrawlerHitRoutingSystem-guards.md`.
+Source: `OGBrawler/Attack/HitRoutingDerivedState.h`. Routing's two derived slices, in the namespace
+`brawlerHitRouting::derivedState`: `InboundHit`, each character's inbound combat signal of the tick (§1 to §4), and
+`ReportedHits`, the hit events an attacker's detection systems report in the tick (§5, §6). `brawlerHitRouting::System`
+owns both: its pre hook's `OwnedDerived` lists them. The **prohibitions** are in `HitRoutingDerivedState-guards.md`,
+which has no live guard: every prohibition these slices carry is held by the compiler (§3, §6). Routing's own
+prohibitions, including the whole-slice reset and the clear, are in `BrawlerHitRoutingSystem-guards.md`.
 
-**Provenance.** Converted by og-netcode-v2-field-defects task 29 (2026-09-26). The header, as
-committed at og-brawler `967a958`, was 72 lines, md5 `e7c30776…`, and carried 54 comment lines in 4
-runs (the SPDX line aside): one 51-line block and three trailing labels. They are kept VERBATIM in
-[§A](#a-the-removed-comments-verbatim). **Where a section and §A disagree, the section wins.**
+**Provenance.**
+* **The names** (og-brawler-feature-separation task G2b, 2026-12-18). Until G2b the inbound slice was
+  `brawlerInboundHit::DerivedState`, alone in `BrawlerInboundHit.h`, and the reported hits were
+  `brawlerAttack::ReportedHits`, with `kReportedHitsReservation`, in `HitEvent.h`. The user noticed that routing's
+  `OwnedDerived` spelled its two slices in two patterns: the inbound slice in the sub-simulations' pattern, a class
+  named DerivedState in its owner's namespace (og-brawler `8e8f30e`, 2026-07-06), which fits one slice per owner, and
+  the reported hits by their content (task A12a). Routing owns two, so the user ruled, after comparing a struct with a
+  namespace, one lowerCamel namespace that holds both. Members and behaviour are unchanged. This file merges
+  `BrawlerInboundHit-rationale.md` (§1 to §4 and §A, under the same numbers) and the reported-hits parts of
+  `HitEvent-rationale.md` (its §1 entry and its §2, here §5 and §6).
+* **`InboundHit`.** Converted by og-netcode-v2-field-defects task 29 (2026-09-26). The header, as committed at
+  og-brawler `967a958`, was 72 lines, md5 `e7c30776…`, and carried 54 comment lines in 4 runs (the SPDX line aside):
+  one 51-line block and three trailing labels. They are kept VERBATIM in [§A](#a-the-removed-comments-verbatim).
+  **Where a section and §A disagree, the section wins.**
+* **`ReportedHits`.** og-brawler-feature-separation task A12a (2026-12-09) added it to `HitEvent.h` with no reader.
+  Task A12b (2026-12-09) put it in the DerivedState composite, made the two weapons' detection systems write it and
+  made the routing system apply it. The design is that initiative's Revision 3, §5.6 ("Routing: one core system that
+  names no weapon"), in its workspace outside this repository.
 
-⚠ **This file is not the source of truth for any VALUE.** Where it quotes a number, the code and the
-tests win.
+⚠ **This file is not the source of truth for any VALUE.** Where it quotes a number, the code and the tests win.
 
 ---
 
-## 1. What the slice is
+## 1. What the inbound-hit slice is
 
-`brawlerInboundHit::DerivedState` is each character's per-tick inbound combat signal: the hits and
+`brawlerHitRouting::derivedState::InboundHit` is each character's per-tick inbound combat signal: the hits and
 blocks other characters' actions caused it this tick, and the reaction resolved for a hit. It is an
 element of the off-wire `simulatableBrawler::DerivedState` composite.
 
@@ -33,11 +52,11 @@ tick by that character's `integrate`. So it is produced and consumed inside one 
 (og-netcode-v2-field-defects task 20), a resim replay recomputes it on its first replayed tick from
 the restored state, and nothing about it crosses a tick boundary off the wire.
 
-It follows the shape of the sub-simulations' own `DerivedState` classes (`dAttackGuardSimulation::DerivedState`
-is an intentionally empty one, kept for symmetry); this one is not empty. It is one of the two elements of
-the derived composite that are not a sub-simulation's own scratch (the reported-hits slice,
-`brawlerAttack::ReportedHits`, is the other, since og-brawler-feature-separation task A12b): routing, a system, owns
-its lifecycle. Since task P4a routing's pre hook declares it in its `OwnedDerived`; since task P4b the machine
+It has the shape of the sub-simulations' own `DerivedState` classes (`dAttackGuardSimulation::DerivedState` is an
+intentionally empty one, kept for symmetry); this one is not empty, and since G2b it is not named like them. It is one
+of the two elements of the derived composite that are not a sub-simulation's own scratch (the reported-hits slice,
+`ReportedHits` (§5), is the other, since og-brawler-feature-separation task A12b): routing, a system, owns its
+lifecycle. Since task P4a routing's pre hook declares it in its `OwnedDerived`; since task P4b the machine
 (`integrate3`) and movement (`brawlerMovementSimulation::integrate`) declare it in their `ExternalDerived`, as a
 `const` reference, and read it from their `deps`, so an executor over brawlers must list routing
 (`BrawlerHitRoutingSystem-rationale.md` §7.1). Until P4b both took it as a plain by-reference parameter rather than
@@ -45,7 +64,7 @@ through their `Dependencies` (§3).
 
 ---
 
-## 2. The fields
+## 2. The inbound-hit slice's fields
 
 | field | set by (routing branch, `BrawlerHitRoutingSystem-rationale.md` §3) | read by | effect |
 |---|---|---|---|
@@ -73,14 +92,14 @@ same-tick precedence, then the attacker id).
 
 ---
 
-## 3. Held by the compiler
+## 3. Held by the compiler: the inbound-hit slice
 
 Measured by compiling (task 29 unless noted), under the standalone flags and the `OGBrawlerTests`
 LLT flags:
 
 | the pristine's rule | what holds it | the edit, and the error |
 |---|---|---|
-| off-wire: "no SerializableFields specialization, zero bytes on the FSimulationStateSyncBuffer" | `SimulationDerivedComposite`'s `requires (!(Serializable<Ts> \|\| ...))` (og-simulation, movement-sim task 23), plus `STATIC_REQUIRE_FALSE(Serializable<brawlerInboundHit::DerivedState>)` in two brawler test files | add a `SerializableFields` specialization → `C7602` at the `DerivedState` alias in `SimulatableBrawlerTypes.h` |
+| off-wire: "no SerializableFields specialization, zero bytes on the FSimulationStateSyncBuffer" | `SimulationDerivedComposite`'s `requires (!(Serializable<Ts> \|\| ...))` (og-simulation, movement-sim task 23), plus `STATIC_REQUIRE_FALSE(Serializable<brawlerHitRouting::derivedState::InboundHit>)` in two brawler test files | add a `SerializableFields` specialization → `C7602` at the `DerivedState` alias in `SimulatableBrawlerTypes.h` |
 | "Lives on simulatableBrawler::DerivedState (NOT serialized State)" (its decision D1) | the `State` composite's `isSimilarTo` and serialization helpers require every element to be `Serializable` | move the slice onto `simulatableBrawler::State` → `C7500` at the correction gate's `isSimilarTo`, which every production build instantiates. ⚠ The alias itself still compiles; the error is at the first use |
 | "NOT an ExternalDep" (its decision D7) | `ExternalDeps` resolves out of the serialized `State` composite | add it to `dAttackMachineSimulation`'s `Dependencies::External` → `C2338` "UNOWNED EXTERNAL REF" (measured by task 18, `DAttackMachineSimulation-rationale.md` §1) |
 
@@ -93,7 +112,7 @@ bumped the version.
 
 ---
 
-## 4. R0 — what task 29 found false in this header, and what is true
+## 4. R0 — what task 29 found false in the inbound-hit slice's header, and what is true
 
 | # | where (pristine) | the claim | what is true |
 |---|---|---|---|
@@ -111,10 +130,43 @@ reference.
 
 ---
 
+## 5. The reported-hits slice: `ReportedHits`
+
+`brawlerHitRouting::derivedState::ReportedHits` holds one attacker's events of this tick (`brawlerAttack::HitEvent`,
+`HitEvent-rationale.md` §1) and `attackerGuardBlocked`. Since A12b it is a core DerivedState slice, off the wire, that
+no `integrate` reads. Each attack's detection system appends its attacker's events in its pre hook, which declares the
+slice as a write into routing's (`RadialHitDetectionSystem-rationale.md` §5,
+`ProjectileHitDetectionSystem-rationale.md` §4); in the same pass routing applies the events and clears every slice
+(`BrawlerHitRoutingSystem-rationale.md` §3), so it is empty outside that pass.
+
+Off the wire: the `DerivedState` composite's requires-clause refuses a `Serializable` element, and
+`DAttack.SimulatableBrawler.DerivedStateIsOffWire` pins `Serializable<brawlerHitRouting::derivedState::ReportedHits>`
+false (`BrawlerHitRoutingSystem-rationale.md` §2).
+
+## 6. The reservation: `kReportedHitsReservation`
+
+`ReportedHits`' constructor reserves `kReportedHitsReservation` (8) events once, so a tick with a few hits does not
+allocate. **8 is a reservation that may grow, not a cap** (the user's ruling on design review M7/U10): a ninth event is
+appended and the vector grows. With 8 brawlers, one attacker can report up to 7 swing hits (one per other character)
+and 3 projectile hits (the projectile pool's 3 slots) in one tick, 10 events.
+
+Today the radial also stops a swing at 3 targets (`kMaxHitTargetsPerSwing`), so the most one attacker reports today is
+6. The core constant does not read a weapon's cap, and it names no weapon's constant: a weapon whose cap changes, or a
+new weapon, needs no edit here.
+
+The `static_assert` under `ReportedHits` keeps `events` a `std::vector<brawlerAttack::HitEvent>`, so the reservation
+cannot become a fixed-size container's capacity by a type change. A copy of a `ReportedHits` copies its events; a
+`std::vector` copy reserves only what it holds, so the copy's reservation is not 8. That costs an allocation on the
+copy's first append, and nothing else.
+
+`HitEventOrder.ReportedHitsReservesAndGrowsPastTheReservation` checks the reservation and a ninth append.
+
+---
+
 ## §A The removed comments, VERBATIM
 
-Each run is the shipped bytes of the header at md5 `e7c30776…`, with the section its content now
-lives in. ⚠ Several are false: read the section, not the archive (§4). Since og-brawler-feature-separation task P4b
+Each run is the shipped bytes of the inbound-hit slice's header at md5 `e7c30776…`, with the section its content
+now lives in. ⚠ Several are false: read the section, not the archive (§4). Since og-brawler-feature-separation task P4b
 so is the "by-ref parameter (NOT an ExternalDep …)" line (§1).
 
 <!-- pristine lines 9-59 --> → §1, §2 and §3 (corrected: §4)
