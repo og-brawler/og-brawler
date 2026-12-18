@@ -220,9 +220,9 @@ at the stamping site (`BrawlerRosterUImpl.cpp` :: `setCharacterBindings`, `movem
 ⛔ **The pre-conversion header said "THIS sub-simulation's own `PhysicsDeclaration`", and that was
 false.** This file declares no sub-simulation, and the sub-simulation named in the sentence
 immediately before it — `dAttackMachineSimulation` — has **no `PhysicsDeclaration` of any kind**
-(the four that do are radial, guard, projectile and movement; `SimulatableBrawler.h:63-69`). The
-correct wording has been at the stamping site all along: *"the movement sub-simulation's OWN
-PhysicsDeclaration bindings"* (the stamp is `BrawlerRosterUImpl.cpp` :: `setCharacterBindings`; the wording moved to `BrawlerSessionGameUImpl-rationale.md` §7.1 and `BrawlerRosterUImpl-rationale.md` §2, the manager's rationale §10 until og-ue-simulationcomponentandmanagersplit task 28). This header inherited the phrase
+(the four that do are radial, guard, projectile and movement; `simulatableBrawler::PhysicsBodies`
+in `SimulatableBrawlerTypes.h`). The correct wording has been at the stamping site all along: *"the
+movement sub-simulation's OWN PhysicsDeclaration bindings"* (the stamp is `BrawlerRosterUImpl.cpp` :: `setCharacterBindings`; the wording moved to `BrawlerSessionGameUImpl-rationale.md` §7.1 and `BrawlerRosterUImpl-rationale.md` §2, the manager's rationale §10 until og-ue-simulationcomponentandmanagersplit task 28). This header inherited the phrase
 from `BrawlerMovementSimulation.h`, where "this sub-simulation" **was** correct, and kept it through
 the move.
 

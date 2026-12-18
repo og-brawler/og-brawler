@@ -3,7 +3,7 @@
 
 #include "OGSimulation/OGTypes.h"
 // Canonical home for the brawler composite simulation: type aggregates
-// (State, DerivedState, AllState, PlayerInput, StaticData) plus the
+// (State, DerivedState, AllState, PlayerInput, StaticData, PhysicsBodies) plus the
 // list of its sub-simulations, SubSimulations, in the order they run.
 //
 // SimulatableBrawler::integrate runs that list through og-simulation's validating loop.
@@ -61,6 +61,8 @@
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationStateVersion.h"
+#include "OGSimulation/SimulationComposite.h"
+#include "OGSimulation/PhysicsDeclaration.h"
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF
@@ -392,6 +394,35 @@ static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<Sta
     "StaticData::m_attackSimulationStaticData is a read-only view: write through m_radial [og-brawler-feature-separation A8b]");
 static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<StaticData&>().m_projectileStaticData))>>,
     "StaticData::m_projectileStaticData is a read-only view: write through m_projectile [og-brawler-feature-separation A8b]");
+
+// [og-brawler-feature-separation G2a] THE BRAWLER'S PHYSICS BODIES: one declaration per body of a
+// character, and the type of SimulatableBrawler::m_physics. The list order is each slot's body order
+// (the Jolt host numbers a slot's bodies in it), so it sets every body's id. It is not State's order
+// and not SubSimulations' order.
+using PhysicsBodies = SimulationPhysicsComposite<
+    dAttackRadialSimulation::PhysicsDeclaration,
+    dAttackGuardSimulation::PhysicsDeclaration,
+    brawlerProjectileSimulation::PhysicsDeclaration<0>,
+    brawlerProjectileSimulation::PhysicsDeclaration<1>,
+    brawlerProjectileSimulation::PhysicsDeclaration<2>,
+    brawlerMovementSimulation::PhysicsDeclaration>;
+
+// One assertion per declaration in PhysicsBodies above. The concept is parameterised
+// on the GAME's aggregate StaticData, so this header — the one place that knows
+// both — is where it can be checked at all. A declaration that drops a member, or
+// whose bindings are not the shared PhysicsRuntimeBindings, fails HERE instead of
+// hundreds of lines deep inside a generic fold. The projectile's three pool slots
+// are asserted individually: PhysicsDeclaration<Slot> is a class template, so each
+// instantiation is a separate type and only the ones named are checked.
+//
+// ⚠ QUALIFIED ::PhysicsDeclaration — the sub-simulation namespaces each define a
+// STRUCT of that name, so the unqualified spelling is ambiguous here.
+static_assert(::PhysicsDeclaration<dAttackRadialSimulation::PhysicsDeclaration,       simulatableBrawler::StaticData>);
+static_assert(::PhysicsDeclaration<dAttackGuardSimulation::PhysicsDeclaration,        simulatableBrawler::StaticData>);
+static_assert(::PhysicsDeclaration<brawlerProjectileSimulation::PhysicsDeclaration<0>, simulatableBrawler::StaticData>);
+static_assert(::PhysicsDeclaration<brawlerProjectileSimulation::PhysicsDeclaration<1>, simulatableBrawler::StaticData>);
+static_assert(::PhysicsDeclaration<brawlerProjectileSimulation::PhysicsDeclaration<2>, simulatableBrawler::StaticData>);
+static_assert(::PhysicsDeclaration<brawlerMovementSimulation::PhysicsDeclaration,     simulatableBrawler::StaticData>);
 
 // [og-brawler-feature-separation A23] THE BRAWLER'S SUB-SIMULATIONS, IN THE ORDER THEY RUN. This one
 // list is both the declared order and the run order: SimulatableBrawler::integrate hands it to

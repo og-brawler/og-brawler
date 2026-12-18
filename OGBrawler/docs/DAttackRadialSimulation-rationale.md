@@ -63,10 +63,11 @@ still created here because the radial's detection (`brawlerRadial::HitDetectionS
 **`RuntimeBindings` is an alias for `PhysicsRuntimeBindings`, never a per-sim copy.** The
 `PhysicsDeclaration` concept requires `{ d.bindings } -> std::same_as<PhysicsRuntimeBindings&>`, so
 a field-identical copy is a distinct type and does not conform. ⭐ **Compiler-held:** replacing
-the alias with a field-identical struct fails at `SimulatableBrawler.h`'s
+the alias with a field-identical struct fails at `SimulatableBrawlerTypes.h`'s
 `static_assert(::PhysicsDeclaration<dAttackRadialSimulation::PhysicsDeclaration, simulatableBrawler::StaticData>)`
 with C2607, whose note reads *"'dAttackRadialSimulation::RuntimeBindings &' and
-'PhysicsRuntimeBindings &' are different types"* (measured, task 19).
+'PhysicsRuntimeBindings &' are different types"* (measured, task 19, when the assertion stood in
+`SimulatableBrawler.h`; measured again at its new home by og-brawler-feature-separation G2a).
 
 **`PhysicsDeclaration::staticDataOf` is a member TEMPLATE.** It maps the game's aggregate static
 data to this sub-simulation's slice (`m_attackSimulationStaticData`), so the engine-side fold asks

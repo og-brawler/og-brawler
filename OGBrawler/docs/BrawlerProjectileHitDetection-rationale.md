@@ -236,7 +236,7 @@ sub-simulation's `attachmentOffset`), so the spheres are concentric. The Jolt ad
 `simulatableId`, `declarationIndex`, `shapeIndex`, …) first, then −penetration. The two shapes share the
 character's `simulatableId`, and `joltTickWorldHost::slotTemplateOf` numbers the declarations in the
 physics composite's order, where `dAttackRadialSimulation::PhysicsDeclaration` comes before
-`dAttackGuardSimulation::PhysicsDeclaration` (`SimulatableBrawler.h`). So whenever a report holds both,
+`dAttackGuardSimulation::PhysicsDeclaration` (`SimulatableBrawlerTypes.h`). So whenever a report holds both,
 the weapon's `body` entry is first, and the shot hit through a raised, facing guard. The guard shell is
 0.1 m thick and a shot flies at 8 m/s, so at any tick rate below 80 Hz it moves further than the shell per
 tick and can reach both spheres on its first overlapping tick.

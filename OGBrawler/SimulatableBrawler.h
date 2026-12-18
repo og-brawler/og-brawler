@@ -72,31 +72,8 @@ private:
     simulatableBrawler::AllState m_allState;
     simulatableBrawler::AllState m_vizState;
     simulatableBrawler::CharacterBindings m_characterBindings;
-    SimulationPhysicsComposite<
-        dAttackRadialSimulation::PhysicsDeclaration,
-        dAttackGuardSimulation::PhysicsDeclaration,
-        brawlerProjectileSimulation::PhysicsDeclaration<0>,
-        brawlerProjectileSimulation::PhysicsDeclaration<1>,
-        brawlerProjectileSimulation::PhysicsDeclaration<2>,
-        brawlerMovementSimulation::PhysicsDeclaration> m_physics;
+    simulatableBrawler::PhysicsBodies m_physics;
 };
-
-// One assertion per declaration in m_physics above. The concept is parameterised
-// on the GAME's aggregate StaticData, so this header — the one place that knows
-// both — is where it can be checked at all. A declaration that drops a member, or
-// whose bindings are not the shared PhysicsRuntimeBindings, fails HERE instead of
-// hundreds of lines deep inside a generic fold. The projectile's three pool slots
-// are asserted individually: PhysicsDeclaration<Slot> is a class template, so each
-// instantiation is a separate type and only the ones named are checked.
-//
-// ⚠ QUALIFIED ::PhysicsDeclaration — the sub-simulation namespaces each define a
-// STRUCT of that name, so the unqualified spelling is ambiguous here.
-static_assert(::PhysicsDeclaration<dAttackRadialSimulation::PhysicsDeclaration,       simulatableBrawler::StaticData>);
-static_assert(::PhysicsDeclaration<dAttackGuardSimulation::PhysicsDeclaration,        simulatableBrawler::StaticData>);
-static_assert(::PhysicsDeclaration<brawlerProjectileSimulation::PhysicsDeclaration<0>, simulatableBrawler::StaticData>);
-static_assert(::PhysicsDeclaration<brawlerProjectileSimulation::PhysicsDeclaration<1>, simulatableBrawler::StaticData>);
-static_assert(::PhysicsDeclaration<brawlerProjectileSimulation::PhysicsDeclaration<2>, simulatableBrawler::StaticData>);
-static_assert(::PhysicsDeclaration<brawlerMovementSimulation::PhysicsDeclaration,     simulatableBrawler::StaticData>);
 
 template <PhysicsBodyAdapter PhysAdapterT, SpatialQueryAdapter QueryAdapterT>
 void SimulatableBrawler::integrate(
