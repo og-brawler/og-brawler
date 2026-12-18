@@ -7,13 +7,14 @@ reused. The reasoning lives in `BrawlerComposition-rationale.md`.
 
 **If this file and the source disagree, the source is authoritative and this file is stale.**
 
-Two rules of this header are compile-time checks and need no entry: each detection system fires before routing, and
+Three rules of this header are compile-time checks and need no entry: each detection system fires before routing, and
 routing is listed (og-simulation's timeline check, for every executor, since og-brawler-feature-separation task P5:
 each detection system's pre hook writes the reported-hits slice routing's pre hook owns; from task A10b until P5
 og-simulation asserted the `FiresBefore` and `Requires` each detection system declared; until A10b a `static_assert`
-under `SystemsExec` held the order), and Unreal's
-instantiation keeps its types and system order (the three `static_assert`s in root
-`Source/OGBrawlerUnreal/BrawlerCompositionUImpl.h`). Rationale §3.
+under `SystemsExec` held the order); the systems list and its order (og-brawler-tests' `BrawlerCompositionTest.cpp`, one
+`static_assert` for every engine, since task G2c; until then also two of three `static_assert`s in root
+`Source/OGBrawlerUnreal/BrawlerCompositionUImpl.h`); and Unreal's manager keeps its types (the third, on `Manager`,
+which G2c kept). Rationale §3.
 
 ---
 
@@ -38,7 +39,7 @@ pack anywhere but `Simulatables`: every other alias here derives from it.
 
 **Why this is still a tag.** The second half has no compile-time form that is not a restatement of the alias it checks: a
 `static_assert` that `Storage` is `apply_t<SimulationObjectStorage, Simulatables>` repeats the alias's own definition and fails on
-no edit that keeps the two in step. Unreal's order fence pins today's pack (`SimulatableBrawler` alone) at the Unreal site, so a
+no edit that keeps the two in step. Unreal's `Manager` assert pins today's pack (`SimulatableBrawler` alone), so a
 widened pack fails it there, but it cannot tell a second spelling from a deliberate widening. No fence was built for the first
 half: the form considered, a translation unit that declares the same generic names at file scope after including this header,
 would also forbid og-simulation from ever declaring them.

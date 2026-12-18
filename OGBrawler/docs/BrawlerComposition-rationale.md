@@ -94,20 +94,31 @@ checks the result: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots`
   own order helper, a member of the class template with the message it carried in the Unreal header; og-brawler-bevy task 1
   saw it fail with routing listed before detection, in og-brawler-tests and in the Unreal Editor build. A10b deleted it with
   the helper (`RadialHitDetectionSystem-rationale.md` §4).
-* **Unreal keeps its types.** Three `static_assert`s in root `Source/OGBrawlerUnreal/BrawlerCompositionUImpl.h` compare
-  Unreal's instantiation with the composition spelled out: `Systems` with the five systems in their order (the four of before
-  the move until og-brawler-feature-separation task A10b split the hit detection), `SystemsExec` with the executor over them, and `Manager` with the
-  manager over that executor. This is the order fence at the Unreal site. A list that keeps each detection system before routing
-  but changes any other position passes og-simulation's declared order and fails the fence; that includes the two detection
-  systems swapped, an order nothing declares and A10b measured free (`RadialHitDetectionSystem-rationale.md` §5, from the
-  retired `RadialHitDetectionSystem-guards.md` G-06). *Seen failing (task 1):* the score and respawn-slot systems swapped (the first two asserts fail), and the manager's
-  net-sync and input-resolution arguments swapped (the third fails). The fence pins Unreal's instantiation only; another engine's
-  is checked by og-simulation's declared order and its own session's checks.
+* **The systems list has one pin; Unreal keeps its manager.** og-brawler-tests' `BrawlerCompositionTest.cpp` (§6)
+  asserts that `Systems`, over that test's Jolt traits, is the five systems in their order, and this template spells the
+  list the same way for every traits type, so that assert is the list's one pin for every engine. A list that keeps each
+  detection system before routing but changes any other position passes og-simulation's timeline check and fails that
+  assert; that includes the two detection systems swapped, an order nothing declares and A10b measured free
+  (`RadialHitDetectionSystem-rationale.md` §5, from the retired `RadialHitDetectionSystem-guards.md` G-06). The assert
+  stops the `OGBrawlerTests` build (the test's translation unit includes no Unreal header), and so every og-brawler
+  `[@og]` run. An Editor-only build of og-brawler-unreal no longer catches such a reorder, and og-brawler-bevy's C++
+  build, which spells no systems list, never did. *Seen (og-brawler-feature-separation task G2c):* the two detection
+  systems swapped stopped `OGBrawlerTests` on that assert, and the `OGBrawlerUnrealEditor` target built (rc 0; its unity
+  unit holding the composition's users recompiled against the swapped list). One `static_assert` in root
+  `Source/OGBrawlerUnreal/BrawlerCompositionUImpl.h` compares Unreal's `Manager` with the manager spelled out over the
+  composition's own `SystemsExec`: it pins the pack, the three peers, the storage and the argument order, and names no
+  system. *History:* from og-brawler-bevy task 1 until G2c that header held three asserts, the order fence at the Unreal
+  site: `Systems` with the five systems in their order (the four of before the move until A10b split the hit detection),
+  `SystemsExec` with the executor over them, and `Manager` with the manager over that executor. *Seen failing (task 1):*
+  the score and respawn-slot systems swapped (the first two asserts fail), and the manager's net-sync and
+  input-resolution arguments swapped (the third fails). G2c deleted the first two (user ruling, 2026-12-17): Unreal
+  registers no system, yet every system added, removed or reordered edited its header.
 * **The session's core systems and executors are og-simulation's.** og-sim-session's `SessionRuntime::compositionContractsHold`
   asserts that the session's own `Storage`, `Reconciliation`, `InputResolution`, `NetSync`, `ManagerType`, `IntegrationExec` and
   `SystemsExec` are its traits' `Composition`'s (user ruling 2026-10-24: a game uses og-simulation's own core systems and executors).
   The session spells the two executors itself, from this struct's `Simulatables` and `Systems`, so a reordered `Systems` list changes
-  both sides and passes those rows; og-simulation's declared order and, on Unreal, the fence are what fail it.
+  both sides and passes those rows; og-simulation's timeline check (routing before a detection system) and
+  `BrawlerCompositionTest.cpp`'s assert (any reorder) are what fail it.
 
 ## §4 The systems list
 
@@ -158,8 +169,9 @@ specialization.
 before routing follows from what it and routing declare, checked by og-simulation (since og-brawler-feature-separation
 task P5); the two detection systems' order is free, and measured so (A10b's swap,
 `RadialHitDetectionSystem-rationale.md` §5); any other order is the game's choice (the user's ruling, 2026-10-24: a game chooses its systems and their order,
-its static data, its engine through its traits, and its physics backend). On Unreal the fence (§3) pins today's order, so changing
-it there is an edit of the fence too.
+its static data, its engine through its traits, and its physics backend). `BrawlerCompositionTest.cpp`'s assert (§3) pins
+today's order for every engine, so changing it is an edit of that assert too; Unreal repeats no list since
+og-brawler-feature-separation task G2c.
 
 **Who builds the executor.** `BrawlerSessionGame::emplaceSystems<CompositionT>(systemsExec, bodyAdapter, queryAdapter)` (og-brawler's
 `BrawlerSessionGame.h`) emplaces it with og-simulation's `systemsFromServices` and the two adapters it is handed: each listed
@@ -175,7 +187,8 @@ global `EngineTraits` alias. The task moved it here in two steps:
 * **(b) the adaptation.** The struct became this class template over `EngineTraitsT`; its four `EngineTraits::` names became
   `typename EngineTraitsT::` (two in `IntegrationExecFor`, two in the hit detector's alias, which A10b deleted when it listed the
 two detection systems in `Systems`, each with its own two); the G-01 tag points at this file's guards.
-  The Unreal header became the alias `BrawlerCompositionUImpl = BrawlerComposition<EngineTraits>` and the order fence (§3).
+  The Unreal header became the alias `BrawlerCompositionUImpl = BrawlerComposition<EngineTraits>` and the order fence (§3),
+  three asserts; og-brawler-feature-separation task G2c deleted the two that spelled the systems out.
 
 **`using`, not a derived struct.** Unreal names the composition as an alias, so `BrawlerCompositionUImpl` and
 `BrawlerComposition<EngineTraits>` are one type and every member is the instantiation's own. A derived struct would have been a second
@@ -189,4 +202,5 @@ header compiles without any engine header before it. It instantiates the composi
 (the two Jolt adapter aliases), asserts its `Systems` and `IntegrationExec` at compile time, and in
 `BrawlerComposition.ItsSystemsExecutorIsEmplacedOverJoltAdaptersWithoutUnreal` builds a Jolt world and the two adapters, emplaces the
 systems executor through `BrawlerSessionGame::emplaceSystems`, and checks that both hit detection systems hold those two adapters
-and that the score system starts with no entry.
+and that the score system starts with no entry. Its `Systems` assert is the systems list's one pin for every engine since
+og-brawler-feature-separation task G2c (§3); its message says so.

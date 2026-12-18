@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 <!-- lint-external-ref: DeclaredSimulationSystem -- renamed SimulationSystem by og-brawler-feature-separation task P7, when og-simulation retired the earlier system shape; named in history -->
+<!-- lint-external-ref: BrawlerCompositionUImpl::Systems -- a member that exists: BrawlerCompositionUImpl is the alias BrawlerComposition<EngineTraits>, so this is og-brawler's BrawlerComposition::Systems over Unreal's engine traits; no code spells the qualified name since og-brawler-feature-separation task G2c deleted Unreal's Systems assert, so the lint cannot see it -->
 # `BrawlerRingoutRespawnSystem.h` — rationale
 
 `brawlerRingout::RespawnSlotSystem`, og-input-latency task 2d, 2026-11-11. It moves a respawn off a spawn point another
