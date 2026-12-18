@@ -46,7 +46,7 @@ no `static_assert` (§3; the one it held went in og-brawler-feature-separation t
 |---|---|
 | `Simulatables` | `SimulatableList<SimulatableBrawler>`, the pack |
 | `Storage`, `NetSync`, `InputResolution`, `Reconciliation` | og-simulation's storage and three peers, `apply_t` of the pack |
-| `RenderSnapshot` | `RenderSnapshotT<kMaxSimulatableSlots * apply_t<brawlerComposition::BodiesPerSlotOf, Simulatables>::value>`: 6 bodies per slot |
+| `RenderSnapshot` | `RenderSnapshotT<kMaxSimulatableSlots * apply_t<brawlerComposition::BodiesPerSlotOf, Simulatables>::value>`: 7 bodies per slot (Pulse's emitter the seventh, since X1b) |
 | `IntegrationExecFor`, `IntegrationExec` | the integration executor's bind wrapper and the executor over the pack |
 | `Systems` | the six systems in firing order (§4) |
 | `SystemsExecFor`, `SystemsExec` | the systems executor's bind wrapper and the executor over `Systems` |
@@ -67,14 +67,14 @@ the same `preIntegrate` pass; og-simulation's assert of the order each declares 
 system declares its own role affinity (`kRoleAffinity`), and the executor gates every hook on the role the manager hands it.
 
 **The bodies per slot in `RenderSnapshot`** are the number of declarations in the physics composite of the one simulatable in
-`Simulatables`, today 6. Until og-brawler-feature-separation task A23 the alias spelled it as the literal 6; since A23,
+`Simulatables`, today 7 (6 until X1b added Pulse's emitter). Until og-brawler-feature-separation task A23 the alias spelled it as the literal 6; since A23,
 `brawlerComposition::BodiesPerSlotOf`, above the struct, derives it as og-simulation-jolt's `JoltTickWorldHost` sizes its shadow
 state slots: the size of the `SimulationComposite` that the simulatable's `getPhysicsComposite()` returns. It is applied to
 `Simulatables` with `apply_t`, so the pack is still spelled only there (`⛔G-01`), and a pack of more than one simulatable fails
 its `static_assert` until it is given its own body count. The class-scope `static_assert` in og-tickdriver's `TickDriverPresenter`
 checks the result: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots` times the presenter's `kDeclarationsPerSlot`
 (`declarationCountOf` the source's `PhysicsComposite`, the brawler's physics composite). og-brawler-tests'
-`SubSimulationOrderTest.cpp` pins the value, 6, and that it equals the bodies the sub-simulation list declares.
+`SubSimulationOrderTest.cpp` pins the value, 7 (6 until X1b), and that it equals the bodies the sub-simulation list declares.
 
 ## §3 The compile-time checks
 
@@ -111,7 +111,7 @@ checks the result: the snapshot's `kMaxBodies` must equal `kMaxSimulatableSlots`
 ## §4 The systems list
 
 `Systems` is og-simulation's `SystemList` (`SimulatableList.h`) of `brawlerRadial::HitDetectionSystem` and
-`brawlerProjectile::HitDetectionSystem`, each over the two adapters, `brawlerPulse::HitDetectionSystem` (og-brawler-feature-separation task X1, a temporary test feature), then `brawlerHitRouting::System`,
+`brawlerProjectile::HitDetectionSystem`, each over the two adapters, `brawlerPulse::HitDetectionSystem` (og-brawler-feature-separation task X1, a temporary test feature; over the two adapters since X1b), then `brawlerHitRouting::System`,
 `brawlerRingout::ScoreSystem` and `brawlerRingout::RespawnSlotSystem`, one per line, with a blank line after each attack's
 (og-brawler-feature-separation task A10b; one hit detection system for both attacks until then), and `SystemsExec` is `apply_t<SystemsExecFor, Systems>`, the shape
 of `IntegrationExec` (§2). A session spells its own `SystemsExec` from `Systems`, so a game hands the session its list, not an
@@ -162,7 +162,7 @@ it there is an edit of the fence too.
 
 **Who builds the executor.** `BrawlerSessionGame::emplaceSystems<CompositionT>(systemsExec, bodyAdapter, queryAdapter)` (og-brawler's
 `BrawlerSessionGame.h`) emplaces it with og-simulation's `systemsFromServices` and the two adapters it is handed: each listed
-system that can be built from them is (the radial's and the projectile's detection systems), and the others (Pulse's detection, routing, score and respawn slot) are
+system that can be built from them is (the radial's, the projectile's and, since X1b, Pulse's detection systems), and the others (routing, score and respawn slot) are
 default-constructed. It names no system (since A10b).
 
 ## §5 Where it came from (og-brawler-bevy task 1)

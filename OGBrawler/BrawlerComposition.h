@@ -74,7 +74,7 @@ struct BrawlerComposition
 
 		brawlerProjectile::HitDetectionSystem<typename EngineTraitsT::BodyAdapter, typename EngineTraitsT::QueryAdapter>,
 
-		brawlerPulse::HitDetectionSystem,
+		brawlerPulse::HitDetectionSystem<typename EngineTraitsT::BodyAdapter, typename EngineTraitsT::QueryAdapter>,
 
 		brawlerHitRouting::System,
 		brawlerRingout::ScoreSystem,

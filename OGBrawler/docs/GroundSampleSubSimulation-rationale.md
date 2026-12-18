@@ -43,8 +43,8 @@ Each list is the least the one call needs; removing any entry stops the build (Â
   for movement's is `m_movementStaticData`, and `ctx.bindings()` (the one-declaration form) returns the capsule's
   bindings: the two arguments the pre-step passed. The brawler's physics composite (`m_physics` in
   `SimulatableBrawler.h`) lists each declaration once, so the render snapshot's `BodiesPerSlotOf`
-  (`BrawlerComposition.h`) is still 6; og-brawler-tests' `SubSimulationOrderTest.cpp` checks that it equals the number
-  of distinct declarations of the list.
+  (`BrawlerComposition.h`) gains nothing from it: it is 7 (6 until X1b added Pulse's emitter); og-brawler-tests'
+  `SubSimulationOrderTest.cpp` checks that it equals the number of distinct declarations of the list.
 * **`IntegratesBefore` movement.** The sample is taken from movement's `State` at the start of the tick, before movement
   integrates. og-simulation's list check accepts a `const` read of a synced slice whose owner integrates later only from
   a reader that lists that owner in `IntegratesBefore` (og-simulation's `SubSimulationList.h`, task P1); the reader then sees the

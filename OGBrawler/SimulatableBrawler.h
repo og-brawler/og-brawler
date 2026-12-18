@@ -78,7 +78,8 @@ private:
         brawlerProjectileSimulation::PhysicsDeclaration<0>,
         brawlerProjectileSimulation::PhysicsDeclaration<1>,
         brawlerProjectileSimulation::PhysicsDeclaration<2>,
-        brawlerMovementSimulation::PhysicsDeclaration> m_physics;
+        brawlerMovementSimulation::PhysicsDeclaration,
+        brawlerPulse::PhysicsDeclaration> m_physics;
 };
 
 // One assertion per declaration in m_physics above. The concept is parameterised
@@ -97,6 +98,7 @@ static_assert(::PhysicsDeclaration<brawlerProjectileSimulation::PhysicsDeclarati
 static_assert(::PhysicsDeclaration<brawlerProjectileSimulation::PhysicsDeclaration<1>, simulatableBrawler::StaticData>);
 static_assert(::PhysicsDeclaration<brawlerProjectileSimulation::PhysicsDeclaration<2>, simulatableBrawler::StaticData>);
 static_assert(::PhysicsDeclaration<brawlerMovementSimulation::PhysicsDeclaration,     simulatableBrawler::StaticData>);
+static_assert(::PhysicsDeclaration<brawlerPulse::PhysicsDeclaration,                  simulatableBrawler::StaticData>);
 
 template <PhysicsBodyAdapter PhysAdapterT, SpatialQueryAdapter QueryAdapterT>
 void SimulatableBrawler::integrate(

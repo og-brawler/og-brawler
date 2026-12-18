@@ -4,11 +4,18 @@
 
 #include <cstdint>
 #include <tuple>
+#include <vector>
 
+#include "glm/mat4x4.hpp"
 #include "glm/vec3.hpp"
+#include "OGSimulation/PhysicsBodyState.h"
+#include "OGSimulation/PhysicsDeclaration.h"
+#include "OGSimulation/QueryGeometry.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationFieldDescriptors.h"
+#include "OGSimulation/SubSimulationList.h"
+#include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attacks/Pulse/PulseStaticData.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
@@ -35,6 +42,36 @@ public:
     std::uint32_t firedTick = 0u;
     glm::vec3 centre{ 0.f };
     std::uint32_t readyTick = 0u;
+    PhysicsBodyState bodyState;
+};
+
+struct PhysicsDeclaration
+{
+    static const PhysicalObjectDescriptor& descriptor()
+    {
+        static const PhysicalObjectDescriptor body{
+            BodyDescriptor{ .simulatePhysics = true, .enableGravity = false },
+            { ShapeDescriptor{ SphereGeometry{ 0.25f }, CollisionCategories::single(collisionCategory::pulse) } } };
+        return body;
+    }
+    static constexpr const char* name = "PulseEmitter";
+    static constexpr RenderCorrectionMode renderCorrection = RenderCorrectionMode::SnapInRootFrame;
+
+    template <typename GameStaticDataT>
+    static const StaticDataSet& staticDataOf(const GameStaticDataT& gsd) { return gsd.m_pulse; }
+
+    static std::vector<QueryVolumeDescriptor> queryVolumes(const StaticDataSet& sd)
+    {
+        return { QueryVolumeDescriptor{ SphereGeometry{ sd.radius }, CollisionCategories::single(collisionCategory::body),
+            glm::mat4(1.f), collisionCategory::queryRouting } };
+    }
+    static glm::vec3 attachmentOffset(const StaticDataSet&) { return glm::vec3(0.f); }
+
+    using StateType = brawlerPulse::State;
+    static       PhysicsBodyState& bodyStateOf(      StateType& s) { return s.bodyState; }
+    static const PhysicsBodyState& bodyStateOf(const StateType& s) { return s.bodyState; }
+
+    PhysicsRuntimeBindings bindings;
 };
 
 class DerivedState
@@ -53,20 +90,25 @@ struct PlayerInputView
     }
 };
 
+template <typename PhysicsBodyAdapterType>
 class IntegrationUtils
 {
 public:
-    explicit IntegrationUtils(std::uint32_t currentTick)
+    IntegrationUtils(std::uint32_t currentTick, PhysicsBodyAdapterType& physicsBodyAdapter)
         : m_currentTick(currentTick)
+        , m_physicsBodyAdapter(physicsBodyAdapter)
     {}
 
     std::uint32_t getCurrentTick() const { return m_currentTick; }
+    PhysicsBodyAdapterType& getPhysicsAdapter() const { return m_physicsBodyAdapter; }
 
 private:
     std::uint32_t m_currentTick;
+    PhysicsBodyAdapterType& m_physicsBodyAdapter;
 };
 
-using AllInput = SimulationAllInput<PlayerInputView, IntegrationUtils>;
+template <typename PhysicsBodyAdapterType>
+using AllInput = SimulationAllInput<PlayerInputView, IntegrationUtils<PhysicsBodyAdapterType>>;
 
 struct Dependencies
 {
@@ -81,11 +123,20 @@ struct Dependencies
     ExternalDerived externalDerived;
 };
 
-inline void integrate(const AllInput& input, const StaticDataSet& sd, Dependencies deps)
+template <typename PhysicsBodyAdapterType>
+void integrate(const AllInput<PhysicsBodyAdapterType>& input, const StaticDataSet& sd, Dependencies deps,
+               const PhysicsRuntimeBindings& bindings)
 {
     State& state = deps.owned.edit<State>();
     DerivedState& derived = deps.ownedDerived.edit<DerivedState>();
     const std::uint32_t tick = input.getIntegrationUtils().getCurrentTick();
+
+    auto& physics = input.getIntegrationUtils().getPhysicsAdapter();
+    const glm::vec3 bodyPosition = glm::vec3(physics.getBodyTransform(bindings.parentBodyId)[3]) + bindings.attachmentOffset;
+    glm::mat4 bodyTransform(1.f);
+    bodyTransform[3] = glm::vec4(bodyPosition, 1.f);
+    physics.setBodyTransform(bindings.ownBodyId, bodyTransform);
+    state.bodyState.position = bodyPosition;
 
     derived.firedThisTick = input.getPlayerInput().held && tick >= state.readyTick;
     if (!derived.firedThisTick)
@@ -99,7 +150,8 @@ inline void integrate(const AllInput& input, const StaticDataSet& sd, Dependenci
 
 struct SubSimulation
 {
-    using Dependencies = brawlerPulse::Dependencies;
+    using Dependencies        = brawlerPulse::Dependencies;
+    using PhysicsDeclarations = PhysicsDeclarationList<brawlerPulse::PhysicsDeclaration>;
 
     template <typename GameStaticDataT>
     static const StaticDataSet& staticDataOf(const GameStaticDataT& gsd) { return gsd.m_pulse; }
@@ -107,8 +159,9 @@ struct SubSimulation
     template <typename CtxT>
     static void integrate(CtxT& ctx)
     {
-        const IntegrationUtils utils(ctx.game.tick);
-        brawlerPulse::integrate(AllInput(ctx.input, utils), ctx.staticData(), ctx.deps);
+        const IntegrationUtils<typename CtxT::Game::PhysicsAdapter> utils(ctx.game.tick, ctx.game.physics);
+        brawlerPulse::integrate(AllInput<typename CtxT::Game::PhysicsAdapter>(ctx.input, utils), ctx.staticData(), ctx.deps,
+            ctx.bindings());
     }
 };
 
@@ -131,6 +184,10 @@ struct SerializableFields<brawlerPulse::State>
 static_assert(!Serializable<brawlerPulse::DerivedState>,
     "brawlerPulse::DerivedState is off the wire: firedThisTick is written by every integrate, replayed ones included, "
     "so a correction never needs to carry it");
+static_assert(compositeSyncSize<brawlerPulse::State>() == 21u,
+    "brawlerPulse::State::bodyState is off the wire, as the guard's: integrate snaps the body to the capsule every tick, "
+    "so a correction never needs its pose, and a synced PhysicsBodyState (52 B) would not fit og-simulation's 384 B "
+    "CorrectionStateBuffer beside the brawler's other slices");
 static_assert(SimulationState<brawlerPulse::State>);
 static_assert(ValidDependencies<brawlerPulse::Dependencies>);
 
