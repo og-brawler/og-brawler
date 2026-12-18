@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 # `CollisionCategoryConstants.h` — rationale
 
-The narrative, the provenance and the derivations for the seven DAttack-local collision category
+The narrative, the provenance and the derivations for the six DAttack-local collision category
 ids and the four pre-built masks. The header carries the code and nothing else; the fences live
 in `CollisionCategoryConstants-guards.md`; everything below is the *why*.
 
@@ -47,7 +47,7 @@ engine's native object type, ChaosCategoryMapping, whose rows were in the Chaos 
 
 ⭐ The guard that sits on this fact in the header is **G-01**.
 
-## 2. The seven categories
+## 2. The six categories
 
 | id | constant | what it is |
 |---:|---|---|
@@ -57,7 +57,6 @@ engine's native object type, ChaosCategoryMapping, whose rows were in the Chaos 
 | 3 | `projectile` | in-flight projectile body |
 | 4 | `world` | static level geometry (engine: WorldStatic object type) |
 | 5 | `character` | — the header carried no trailing label here; see §5 |
-| 6 | `pulse` | Pulse's emitter body (temporary); see §5.6 |
 
 ⚠ Those one-line descriptions were trailing comments in the header until task 72, and they are
 the clearest single casualty of the zero-prose rule. Measured: five of them, 15 to 58 characters
@@ -138,22 +137,6 @@ Engine channel — user ruling #6, closed 2026-09-04: `ECC_GameTraceChannel6`, f
 is `Damageable`; ch2-5 are body / guard / queryRouting / projectile.
 
 ⚠ The ini tells only half of that story — see guard **G-06**.
-
-### 5.6 `pulse` (6) — Pulse's emitter body
-
-[og-brawler-feature-separation task X1b, 2026-12-18; task X2 removes it with Pulse] The one shape of
-`brawlerPulse::PhysicsDeclaration`'s body (`PulseSimulation-rationale.md` §6). The shape blocks
-nothing and no query searches `pulse`, so the emitter collides with nothing and is found by nothing.
-A `static_assert` beside `character`'s keeps it out of `bodyAndGuard` and `bodyGuardProjectile`.
-
-It is in no engine table, unlike the six above: no `categoryChannels` row, no ini channel and no
-golden scene `kMappedCategories` bit. Jolt builds a moving body's layer from its shape's own
-category and blocking bits, so the body needs no row; the mapped set only filters what a query may
-search and its trace category, and no query names `pulse`. Guard G-01 says a category added here
-goes into both tables (`categoryChannels` and `brawlerStdTraits::kCategoryTable`); its stated
-consequence is a search that names an unmapped category losing it, and no search names `pulse`, so
-X1b leaves both tables as they are (the smaller diff for a temporary category). A query that ever
-searches `pulse` must add the rows first.
 
 ## 6. The pre-built masks
 

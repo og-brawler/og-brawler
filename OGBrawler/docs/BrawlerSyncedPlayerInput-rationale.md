@@ -179,7 +179,7 @@ Nothing in a second file is yours to edit.
 **A field that is not captured yet** (a new button or signal) means editing three places together:
 this struct and its descriptor list (append it, and bump both codec versions, §2), the input packer
 that fills the struct, and the engine-side builder that captures the raw value. A new on/off signal
-should be a bit in `flags` rather than a new member: bit 0 is holdGuard, bit 1 is Pulse's (`brawlerPulse::kInputFlagPulse`), and bits 2 to 7 are free.
+should be a bit in `flags` rather than a new member: bit 0 is holdGuard, and bits 1 to 7 are free.
 
 ## 7. What an input byte costs
 

@@ -16,7 +16,6 @@ namespace collisionCategory
 	// ⛔G-05  docs/CollisionCategoryConstants-guards.md
 	// ⛔G-06  docs/CollisionCategoryConstants-guards.md
 	constexpr uint32_t character = 5;
-	constexpr uint32_t pulse = 6;
 
 	constexpr CollisionCategories bodyAndGuard =
 		CollisionCategories::single(body) | CollisionCategories::single(guard);
@@ -28,9 +27,6 @@ namespace collisionCategory
 		"the movement capsule in every radial swing and projectile query, emitting a SECOND hit "
 		"per swing with the same rootBodyId - which changes the position a root-merged radial hit reports and the block-vs-hit "
 		"classification in the projectile sim. Was fence T2a-2, guard G-04, now retired.");
-	static_assert(!bodyAndGuard.contains(pulse) && !bodyGuardProjectile.contains(pulse),
-		"collisionCategory: `pulse` must stay OUT of the attack masks. Pulse's emitter body is the only `pulse` shape; "
-		"in a mask it would put that body in every radial swing and projectile query.");
 
 	constexpr CollisionCategories worldOnly = CollisionCategories::single(world);
 	constexpr CollisionCategories worldAndCharacter =

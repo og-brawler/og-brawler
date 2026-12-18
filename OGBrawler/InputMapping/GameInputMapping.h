@@ -21,7 +21,6 @@ extern OGBRAWLER_API const ActionDescriptor Jump;
 extern OGBRAWLER_API const ActionDescriptor Look;
 extern OGBRAWLER_API const ActionDescriptor BlockLook;
 extern OGBRAWLER_API const ActionDescriptor HoldGuard;
-extern OGBRAWLER_API const ActionDescriptor Pulse;
 // Movement-scheme switch shortcuts — dev convenience, bound to digit keys 7/8/9/0.
 extern OGBRAWLER_API const ActionDescriptor SetSchemeCameraRelative;
 extern OGBRAWLER_API const ActionDescriptor SetSchemeAimRelative;

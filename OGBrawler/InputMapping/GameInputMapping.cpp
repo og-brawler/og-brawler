@@ -15,7 +15,6 @@ const ActionDescriptor Jump        { "Jump",        ActionValueType::Boolean };
 const ActionDescriptor Look        { "Look",        ActionValueType::Axis2D };
 const ActionDescriptor BlockLook   { "BlockLook",   ActionValueType::Boolean };
 const ActionDescriptor HoldGuard   { "HoldGuard",   ActionValueType::Boolean };
-const ActionDescriptor Pulse       { "Pulse",       ActionValueType::Boolean };
 const ActionDescriptor SetSchemeCameraRelative  { "SetSchemeCameraRelative",  ActionValueType::Boolean };
 const ActionDescriptor SetSchemeAimRelative     { "SetSchemeAimRelative",     ActionValueType::Boolean };
 const ActionDescriptor SetSchemeMoveRelativeAim { "SetSchemeMoveRelativeAim", ActionValueType::Boolean };
@@ -143,17 +142,6 @@ MappingContext buildDefaultContext()
 		mapping.bindings = {
 			{ KeyId::Key_LeftShift, KeyModifier::None },
 			{ KeyId::Gamepad_LeftShoulder, KeyModifier::None },
-		};
-		ctx.actionMappings.push_back(std::move(mapping));
-	}
-
-	// Pulse: F + Gamepad Face Left (X). Held, like HoldGuard.
-	{
-		ActionMapping mapping;
-		mapping.action = &Pulse;
-		mapping.bindings = {
-			{ KeyId::Key_F, KeyModifier::None },
-			{ KeyId::Gamepad_FaceLeft, KeyModifier::None },
 		};
 		ctx.actionMappings.push_back(std::move(mapping));
 	}

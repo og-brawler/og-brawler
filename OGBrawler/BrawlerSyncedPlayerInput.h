@@ -47,8 +47,7 @@ inline constexpr uint8_t kInputFlagHoldGuard = 1u << 0;
 static_assert(kInputFlagHoldGuard == (1u << 0),
     "simulatableBrawler::SyncedPlayerInput::flags - bit 0 is holdGuard, and it is ON THE "
     "RELAYED INPUT RING. Moving it desynchronises every peer that has not shipped the same "
-    "edit. Bit 1 is Pulse's (brawlerPulse::kInputFlagPulse). Bits 2-7 are UNASSIGNED: no reader decodes them and "
-    "the packer writes them as 0. "
+    "edit. Bits 1-7 are UNASSIGNED: no reader decodes them and the packer writes them as 0. "
     "Was the same assertion on the deleted movement input slice's flags byte.");
 
 } // namespace brawlerMovementSimulation
