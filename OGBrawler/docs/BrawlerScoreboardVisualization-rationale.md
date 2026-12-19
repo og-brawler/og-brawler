@@ -145,11 +145,12 @@ clamp bought here would hide the overlap without making the session playable.
 
 ### 3.2 The rows are ordered here, and it is not cosmetic
 
-`SystemsExecutor.h` item 81 states it as a **library contract**: character order within a
-sweep is unordered-map order — unspecified, and machine-varying with registration history.
-The UE layer gathers one row per character by walking exactly such a sweep, so an unsorted
-scoreboard shows two players the same scores in **different rows**, and which player is on
-top depends on who joined first on that machine.
+Item 81 of og-simulation's `SystemsExecutor-rationale.md` (§6) states it as a **library
+contract**: character order within a sweep is unordered-map order — unspecified, and
+machine-varying with registration history. The UE layer gathers one row per character by
+walking exactly such a sweep, so an unsorted scoreboard shows two players the same scores
+in **different rows**, and which player is on top depends on who joined first on that
+machine.
 
 ⛔ **The ordering is folded in here, in pure code, where it is testable** — never at the draw
 site. This is the same move `brawlerRingout::ScoreSystem`'s `postIntegrate` makes with the

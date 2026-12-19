@@ -31,7 +31,7 @@ optimised, where it compiled unoptimised in `BrawlerSessionGameUImpl.cpp`. It ho
 any `BrawlerComposition<EngineTraitsT>`) and deduces the two adapter types from its arguments. Its body is one statement,
 `systemsExec.emplace(systemsFromServices, bodyAdapter, queryAdapter)` (og-brawler-feature-separation task A10b): og-simulation builds each listed
 system from the two adapters when it can and default-constructs it otherwise, and a system that fits neither stops the build
-(`SYSTEM CONSTRUCTION:`, the header comment of `OGSimulation/SystemsExecutor.h`). The two detection systems have no default
+(`SYSTEM CONSTRUCTION:`, og-simulation's `SystemsExecutor-rationale.md` §4). The two detection systems have no default
 constructor, so an adapter that does not convert to `CompositionT`'s adapter types fails to compile there. Until A10b the body
 named the hit detector through a local alias and kept the three statements moved from the Unreal hook byte for byte.
 

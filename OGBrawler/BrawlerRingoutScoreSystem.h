@@ -93,7 +93,7 @@ public:
                      [](const Row& a, const Row& b) { return a.id < b.id; }),
             "brawlerRingout::ScoreSystem::postIntegrate - the rows are not in id order, so the "
             "std::sort above has been deleted or moved. Was guard G-10 (SORT BY ID), retired "
-            "into this check by ringout task 14. SystemsExecutor.h item 81 makes the ordering a "
+            "into this check by ringout task 14. SystemsExecutor-rationale.md §6 (item 81) makes the ordering a "
             "LIBRARY CONTRACT: a system whose per-character effects are non-commutative MUST "
             "impose its own order over the view, or it manufactures a permanent, "
             "input-independent server/client divergence. Deleting the sort ALONE leaves the "
