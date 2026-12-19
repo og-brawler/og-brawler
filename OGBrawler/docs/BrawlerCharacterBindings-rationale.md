@@ -278,12 +278,17 @@ that same body for the root declaration, so the identity holds by construction t
 ## 6. The unfiled OGBrawlerHadouken T34 migration, and why its case is weaker than it looks
 
 **The fact is still true.** Radial (`dAttackRadialSimulation::integrate`'s attachment block), guard
-(`DAttackGuardSimulation.h:261`) and projectile (`BrawlerProjectileSimulation.h:480`) still read a
-bare `bindings.parentBodyId`, while the machine sub-simulation takes a `CharacterBindings`. Folding
-a bindings field into every sub-simulation's `RuntimeBindings` would remove that duplication.
+(`dAttackGuardSimulation::integrate`'s parent read) and projectile (the parent check in its hit
+detection pass, `brawlerProjectile::detectProjectileHits`) still read a bare
+`bindings.parentBodyId`, while the machine sub-simulation takes a `CharacterBindings`. Folding a
+bindings field into every sub-simulation's `RuntimeBindings` would remove that duplication.
 
 ⚠ **Three raw line numbers in one sentence** — the most decay-prone construction this header
 carried. They were re-verified exactly at task 78 (2026-09-11); check them before relying on them.
+(G3b, 2026-12-19: none is left. The guard's and the projectile's were replaced by names when
+`DAttackGuardSimulation.h` and `BrawlerProjectileSimulation.h` moved their comments to docs; the
+projectile's read had moved to its hit detection pass at og-netcode-v2-field-defects task 17, so its
+line no longer showed it.)
 
 **But there is no initiative to point at, and the pre-conversion header used to claim there was.**
 The only specification is one prose paragraph, in the OGBrawlerHadouken initiative's backlog at
