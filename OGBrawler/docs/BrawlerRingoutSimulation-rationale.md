@@ -223,6 +223,17 @@ sub-simulation's is a class template on the two adapter types — and the reason
 beside guard **G-02** uses a local probe type: no other `IntegrationUtils` in this directory can be
 named without instantiating it against adapters ring-out is deliberately not handed.
 
+The call in `SimulatableBrawler::integrate` said the same until og-brawler-feature-separation task A22 moved it into
+`SubSimulation` (§13):
+
+> ⚠ And no bindings argument: ring-out owns no physics body and is handed no adapter, so `integrate` is not a
+> template. It reads the body position through the movement sub-sim's State and writes position through the movement
+> sub-sim's teleport seed — never through the adapter.
+
+✅ Verified for A22: `integrate` is a plain `inline` function of `AllInput`, `StaticData` and `Dependencies`; it reads
+`brawlerMovementSimulation::State::bodyState.position` and writes the movement sub-simulation's teleport seed. Its
+`SubSimulation` declares no `PhysicsDeclarations`, so og-simulation's `ctx.bindings()` would not compile there.
+
 The shape of the file is borrowed, not invented: `StaticData` / `InitialConditions` / `State` /
 `DerivedState` / `PlayerInputView` / `Dependencies` / `integrate`, then the `SerializableFields`
 specializations and the role assertions at the bottom, exactly as
@@ -462,6 +473,10 @@ afterwards. This is the EDGE the authority-side score system consumes (ruling 5:
 the authority tick that detects the death, because the authority never rewinds). The prohibition
 half of this is now an assertion — §1b and retired id **G-03**.
 
+**The slice is listed in `Dependencies`** (og-brawler-feature-separation task A28): `OwnedDerived` holds
+`brawlerRingout::DerivedState` and `ExternalDerived` is empty, so `integrate` takes the slice from `deps.ownedDerived`
+instead of a fourth parameter.
+
 **`PlayerInputView` is empty — it reads no input field and is not on the wire.** Until
 og-syncedInput-rework task 3 this was an empty `PlayerInput` slice with zero serialized fields,
 mirroring `dAttackGuardSimulation::InitialConditions`'s empty specialization; task 4 deleted that
@@ -500,6 +515,15 @@ validator resolves them the way it resolves every read/write pair: the HARD edge
 `InitialConditions&` write) wins and the SOFT edge (the const `State&` read) is dropped —
 `validateOneExternalRef` drops a soft edge whenever `hasHardEdge` holds between the same two sims.
 The declared order that survives is ringout → movement.
+
+**One list since og-brawler-feature-separation task A23.** Until A23 the order was written twice: in
+`simulatableBrawler::ExecutionOrder`, a hand-written tuple that `findFirstViolation` checked at compile time, and in the
+order of the calls in `SimulatableBrawler::integrate`, which is what ran. A comment at each said the two must agree,
+because reordering only the calls compiled silently. Since A23 the brawler's list `simulatableBrawler::SubSimulations`
+is both: `SimulatableBrawler::integrate` hands it to og-simulation's `integrateSubSimulations`, which runs it in list
+order and checks the same edges, so ring-out placed after movement in the list fails the build with
+`EXECUTION ORDER VIOLATION` (seen failing in A23). `ExecutionOrder` is derived from the list, and the test above
+still checks it.
 
 ---
 
@@ -715,3 +739,21 @@ both were repaired in place:
 
 Nothing else in the tree quotes this header's prose. Its declarations are cited widely and all of
 them survive, because the declarations did not move.
+
+---
+
+## 13. `SubSimulation` (og-brawler-feature-separation task A22)
+
+`struct SubSimulation`, after `integrate`, is what is left of ring-out's block in `SimulatableBrawler::integrate`.
+og-simulation's `integrateSubSimulation` (`SubSimulationList.h`) builds `ctx.deps` from `Dependencies` and the two
+composites, and `ctx.input` from `PlayerInputView::from`; `integrate(ctx)` builds `IntegrationUtils(ctx.game.tick)` as
+a named `const` local (`SimulationAllInput` refuses a temporary) and calls `brawlerRingout::integrate`, qualified, with
+the block's three arguments in the block's order. Its context is the brawler's `TickContext` (`TickContext-rationale.md`).
+
+* **Its own `staticDataOf`.** Ring-out declares no `PhysicsDeclarations` (§4), so og-simulation has no declaration to
+  read static data from; `SubSimulation::staticDataOf` returns the game's `m_ringoutStaticData`, which is what the
+  block passed. It is the only one of the brawler's sub-simulations that declares one (P3's ground sample reads
+  movement's declaration's).
+* **Still no `dt`.** Every context carries `ctx.game.dt`; this `integrate(ctx)` does not read it. Guard G-02 holds why,
+  and since A22 also quotes the call site's prohibition.
+<!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->

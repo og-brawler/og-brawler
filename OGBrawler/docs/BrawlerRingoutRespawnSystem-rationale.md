@@ -1,4 +1,6 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: DeclaredSimulationSystem -- renamed SimulationSystem by og-brawler-feature-separation task P7, when og-simulation retired the earlier system shape; named in history -->
+<!-- lint-external-ref: BrawlerCompositionUImpl::Systems -- a member that exists: BrawlerCompositionUImpl is the alias BrawlerComposition<EngineTraits>, so this is og-brawler's BrawlerComposition::Systems over Unreal's engine traits; no code spells the qualified name since og-brawler-feature-separation task G2c deleted Unreal's Systems assert, so the lint cannot see it -->
 # `BrawlerRingoutRespawnSystem.h` — rationale
 
 `brawlerRingout::RespawnSlotSystem`, og-input-latency task 2d, 2026-11-11. It moves a respawn off a spawn point another
@@ -60,9 +62,12 @@ when the occupancy changed during the countdown.
 ## 4. Determinism
 
 `StorageView::forEachSimulatable` walks an unordered map. Two characters choosing in one pass can compete for one free
-slot, so the walk order would decide the winner. The system sorts its rows by id first, and an `OG_CHECK(std::is_sorted…)`
-fails if the sort is deleted. The occupancy test is an "any" over the occupant list, so the list's own order does not
-matter. The slot order is the table's index order.
+slot, so the walk order would decide the winner. The system takes its rows in id order: since og-brawler-feature-separation
+task P6b `rowsInIdOrder` returns the view's `sortedById()`, which og-simulation sorts by id (until P6b the system sorted
+its own rows). An `OG_CHECK(std::is_sorted…)` fails if `rowsInIdOrder` takes them any other way: collecting them in
+storage order (`forEach`) fires it in `RingoutRespawnSlot.TwoSimultaneousRespawnsDoNotShareAFreeSlot`, with the ids added
+in descending order (measured, P6b). The occupancy test is an "any" over the occupant list, so the list's own order does
+not matter. The slot order is the table's index order.
 
 ## 5. Where it is wired
 
@@ -70,3 +75,46 @@ matter. The slot order is the table's index order.
   (`BrawlerCompositionUImpl-rationale.md` §4).
 - The golden harness: `goldenTraceScene::SystemsExec` and its constructor (`GoldenTraceScene.h`, og-brawler-tests), in the
   same order. Both goldens stayed exact with it, so no respawn in either scenario moved.
+
+## 6. The declared shape (since og-brawler-feature-separation task P6b)
+
+Since task P6b (2026-12-12) the system is in og-simulation's declared shape (`SystemDependencies-rationale.md`, in
+og-simulation's docs). Each hook declares what it reads and writes; the executor builds each hook's `SystemView` from
+that declaration, and the hook reaches nothing else. The declarations sit at namespace scope, named with the prefix
+Respawn (`RespawnPreIntegrate`, `RespawnPostIntegrate`), since `brawlerRingout` also holds the score system's.
+
+| hook | declaration | why |
+|---|---|---|
+| `preIntegrate` | `RespawnPreIntegrate`: against `SimulatableBrawler`, `External` holds ring-out's `InitialConditions` (`T&`) and ring-out's `State`, movement's `InitialConditions` and movement's `State` (each `const`); the other three lists are empty | the slot it writes (`spawnSlot`); `respawnIsDue` and `isDead` on the ring-out `State`; a teleport target and a body position for the occupants (§2) |
+| `postIntegrate` | `RespawnPostIntegrate`: the same, and `ExternalDerived` holds ring-out's `DerivedState` (`const`) | the same, and the death edge `diedThisTick` |
+| `onCharacterRegistered` | `SystemDependencies<>` | it checks the spawn radius against the movement static data and reads no character |
+
+The empty `onCharacterUnregistered` and the `RequiredSimulatables` alias were deleted: og-simulation fires a hook only
+when the system declares and defines it.
+
+- **Why the pre hook may not read the derived slice.** Ring-out's `DerivedState` is owned by the ring-out
+  sub-simulation, which integrates after the pre phase, so in `preIntegrate` it has not been written for this tick
+  yet. og-simulation's timeline refuses the read (its R4): the pre declaration given that slice stops the build with
+  `EXECUTION ORDER VIOLATION`, naming `brawlerRingout::DerivedState` and a pre-phase hook (measured, P6b). The pre
+  selector never used it. Until P6b `chooseFor` handed each selector both slices and the pre selector ignored the
+  derived one; the selector now takes the handle and reads the ring-out `State` only. This is P6b's one named change,
+  and it is enforced: a pre selector that reads `DerivedState` through its handle stops the build with og-simulation's
+  access error, `DEPENDENCIES: get<T>() / edit<T>() names a type this list does not declare` (measured, P6b).
+- **The write.** `spawnSlot` is synced state, owned by the ring-out sub-simulation. A system owns no synced state; it
+  writes it through `External` as `T&`, and og-simulation accepts that write: the slice has an owner (R6), and no
+  system that the composition lists before this one reads it (R5). The system owns and writes no derived slice, so its
+  `AuthorityOnly` role passes R7.
+- **The handle is the row.** `rowsInIdOrder` returns the hook's `view.of<SimulatableBrawler>().sortedById()`.
+  `occupantsOtherThan` is a template over the handle type and `chooseFor` over the hook's view; both read and write
+  through each handle's `deps`. No handle is sorted, swapped or assigned: a `SystemHandle`'s copy assignment is deleted,
+  because its `deps` hold references that an assignment would write through. The `deps` refer to the live state, so a
+  slot written for one character is seen by the next one's occupancy read in the same pass (§2).
+- **The declarations are minimal, measured.** Each of the pre declaration's four entries and the post declaration's
+  five, removed in turn, stops the build with the access error at the read or the write that needs it (P6b).
+- **The tripwire.** og-simulation runs `checkAuthorityOnlyStep` before a declared pre hook
+  (`OGSimulation/SystemsExecutor.h`, `firePreIntegrate`), and it checks only `AuthorityOnly` systems. The score system
+  has no pre hook since task P6a, so in the composition this hook is the only place it runs in the pre phase; P6b keeps
+  the hook.
+- **The header asserts `SimulationSystem`** at the definition, because the game's executor alias is in a UE module
+  file the low-level-test target cannot compile. P6b asserted the concept under its name of the time,
+  `DeclaredSimulationSystem`; og-simulation renamed it when it retired the old shape (task P7).

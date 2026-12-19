@@ -2,66 +2,45 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 #include "OGBrawler/InputSequence/InputSequence.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileMotions.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 
-// Static motion-command definitions used by buildPlayerInput.
-//
-// All three motions below fire the same Hadouken (kHadoukenActionId); the
-// machine-sim trigger block routes on the actionId, so the matcher decides
-// which input shapes count. The matcher's tie-break (longer step count wins)
-// means the 3-step quarter arcs beat the 1-step shortcut when both match the
-// same buffer, so a clean QCF-style input is still treated as the intended one.
-//
-// AimRelative WASD mapping (S=Back, A=Down, D=Up; mouse-independent because in
-// AimRelative the WASD keys produce aim-rotated world directions):
-//   1) S -> S+A -> A + LMB   left-handed quarter arc  (Back -> DownBack -> Down)
-//   2) S -> S+D -> D + LMB   right-handed quarter arc (Back -> UpBack   -> Up)
-//   3) Hold S + tap RightAttack (RT)  single-step back-shortcut (Back)
-//
-// Caveat: in CameraRelative / MoveRelativeAim modes the WASD keys produce
-// camera-frame directions but the matcher reference is still aim, so the
-// firing WASD arc rotates with the mouse in those modes. Making the matcher's
-// reference movement-mode-aware is a follow-up.
+// The motion table buildPlayerInput reads. The motions themselves, and the
+// inputs they stand for, are in OGBrawler/Attacks/Projectile/ProjectileMotions.h.
 
-// The back-shortcut's one step (motion 3). Named because the attack machine's
-// held-projectile test (dAttackMachineSimulation::wantsHeldProjectile) reuses it,
-// so "holding back" has one definition.
-inline constexpr inputSequence::MotionStep kBackShortcutStep{ inputSequence::angle::Back, inputSequence::pi / 8.f, 8 };
-
-inline const std::vector<inputSequence::MotionCommand> kGameMotions =
+namespace brawlerAttack
 {
-    // Original — S -> S+A -> A + LMB (left-handed quarter arc)
-    {
-        // steps: oldest to newest
-        {
-            { inputSequence::angle::Back,     inputSequence::pi / 8.f, 8 },
-            { inputSequence::angle::DownBack, inputSequence::pi / 8.f, 8 },
-            { inputSequence::angle::Down,     inputSequence::pi / 8.f, 8 },
-        },
-        /* requiredButtonEdge    = */ 0b01,  // bit 0 = attackLeft
-        /* windowAfterFinalStep  = */ 6,
-        /* actionId              = */ inputSequence::kHadoukenActionId,
-    },
 
-    // Mirror motion — S -> S+D -> D + LMB (right-handed quarter arc)
-    {
-        {
-            { inputSequence::angle::Back,   inputSequence::pi / 8.f, 8 },
-            { inputSequence::angle::UpBack, inputSequence::pi / 8.f, 8 },
-            { inputSequence::angle::Up,     inputSequence::pi / 8.f, 8 },
-        },
-        /* requiredButtonEdge    = */ 0b01,  // attackLeft rising edge
-        /* windowAfterFinalStep  = */ 6,
-        /* actionId              = */ inputSequence::kHadoukenActionId,
-    },
+inline constexpr std::array kFeatureActionIds{ inputSequence::kHadoukenActionId };
 
-    // Back-shortcut — Hold S + tap RightAttack (single-step motion)
-    {
-        {
-            kBackShortcutStep,
-        },
-        /* requiredButtonEdge    = */ 0b10,  // attackRight rising edge
-        /* windowAfterFinalStep  = */ 6,
-        /* actionId              = */ inputSequence::kHadoukenActionId,
-    },
-};
+static_assert([] {
+    for (std::size_t i = 0; i < kFeatureActionIds.size(); ++i)
+        for (std::size_t j = i + 1; j < kFeatureActionIds.size(); ++j)
+            if (kFeatureActionIds[i] == kFeatureActionIds[j])
+                return false;
+    return true;
+}(), "brawlerAttack::kFeatureActionIds: two features share an action id, so triggeredActionId cannot tell which "
+     "feature's motion fired.");
+
+static_assert([] {
+    for (const uint32_t actionId : kFeatureActionIds)
+        if (actionId == inputSequence::kNoMatch)
+            return false;
+    return true;
+}(), "brawlerAttack::kFeatureActionIds: a feature's action id equals inputSequence::kNoMatch, the id that means "
+     "no motion matched, so its motions could never fire it.");
+
+inline const std::vector<inputSequence::MotionCommand>& gameMotions()
+{
+    static const std::vector<inputSequence::MotionCommand> motions{
+        kHadoukenLeftHandedArc,
+        kHadoukenRightHandedArc,
+        kHadoukenBackShortcut,
+    };
+    return motions;
+}
+
+} // namespace brawlerAttack

@@ -21,52 +21,16 @@ header, cited as `<!-- pristine lines A-B -->`. The full comment archive is rati
 **Retired by og-syncedInput-rework task 4:** G-01 and G-02, with the radial `PlayerInput` they stood
 on ([§R](#r-retired-ids)).
 
+**Re-homed by og-brawler-feature-separation task A5:** G-03, the block predicate's outer gate, to `HoldGuard-guards.md`
+G-01, with the predicate ([§R](#r-retired-ids)).
+
+**Added by og-brawler-feature-separation task A23 (2026-12-10):** G-08, the declaration that the radial integrates
+before movement (`IntegratesBefore`, in `SubSimulation`).
+
 **Not here, because a check holds them now** (rationale §6): `StaticData` non-copyable
 (`static_assert`), `DerivedState` reserve-not-resize (`OG_CHECK`), and the Hadouken-sentinel
 return staying ahead of `setInitialConditions` (`OG_CHECK`). Two more were already compiler-held
 before this task: the `RuntimeBindings` alias and the `staticDataOf` member template.
-
----
-
-## G-03 — `wouldGuardBlock`'s outer gate stays POSITIVE (`td < outerShieldAngle`)
-
-**Tag site:** `DAttackRadialSimulation.h`, on `if (td < outerShieldAngle)` in `wouldGuardBlock`.
-
-**The fence, verbatim** <!-- pristine lines 373-374 -->:
-```
-// preserved verbatim), and the POSITIVE `td < outerShieldAngle` gate (NOT a negated
-// early-return) preserves the sim's "NaN falls through to attack-lands" semantics.
-```
-
-**The prohibition.** Do not rewrite the gate as an early return such as
-`if (td >= outerShieldAngle) return false;`.
-
-**Why, re-derived at task 19.** `td = std::acos(dot(...))`. If rounding pushes the dot of two unit
-vectors past 1, `td` is NaN while `normalizedCollisionDirection` is still finite. With the
-positive gate, `NaN < x` is false, the function returns `false`, and the attack lands. With the
-negated early return, `NaN >= x` is also false. Control then falls into the inner test,
-`td < shieldAngle` is false, and the `else` arm reads `side`, on the flat branch
-`simFrame::turnComponent(guardAxis)` (the
-component along the turn axis, `y` in the shipped frame since og-sim-metres-yup task 26) of a finite, near-zero `glm::cross`. That component can have
-either sign, so the swing can be reported as **blocked** on NaN.
-(A NaN from `normalize` of a zero vector propagates into `guardAxis` and `side` and returns `false` under
-both forms. Only the rounding NaN separates them.)
-
-**One branch since og-ground-aligned-attacks task 14b.** From task 7 the predicate computed `td` and
-`side` in one of two branches, flat or the guard's plane, and then ran one shared decision block, so this
-gate had a single site for both. Task 14b retired the flat branch (`DAttackRadialSimulation-rationale.md`
-§7), and with it the unclamped `std::acos` the paragraph above derives from. The remaining computation
-clamps the dot to [−1, 1] before its `acos` and returns `false` on a zero projected direction before the
-gate. Since og-input-latency task 22 that `acos` is `simTrig::acos`, which clamps its input itself. So for finite, non-degenerate inputs the rounding NaN above no longer reaches the gate [derived from
-the clamp]. The gate stays positive, so the fall-through holds again if an unclamped `td` comes back. Keep
-the one decision block: a second copy of it is a second site this tag does not cover.
-
-**What breaks if the edit is made.** Since task 14b, nothing observable for finite inputs: the clamp
-alone keeps `td` finite. The edit removes the second of two defences. If the clamp is then dropped too,
-near-collinear guard contacts become blocks where the shipped predicate lets them through. The detector and
-the block-prediction visualization both change, and no test pins this case.
-
-**Score (§9.1): substitution on the tagged statement → `yes`.**
 
 ---
 
@@ -103,19 +67,20 @@ ticks that leave `integrate` early.
   detector adds both, so it returns early in five places, not three.
 * *"a clear there would leave …"* is true only for a clear placed after the detector's first
   return. A clear at the very top of `detectRadialHits` would run every tick in production, because
-  `brawlerHitDetection::System::postIntegrate` calls it for every character. It would still be
+  the hit detection system calls it for every character in each pass (then in its `postIntegrate`; since
+  og-brawler-feature-separation task A10b, `brawlerRadial::HitDetectionSystem::preIntegrate`). It would still be
   wrong for three reasons. Each single-character rig calls `integrate` and then the detector
   directly, so they would still pass. Nothing else guarantees the call. And it would move the clear
   into a file that owns no part of this slice's lifetime.
 
-**What breaks if the edit is made.** Routing (`BrawlerHitRoutingSystem.h`) iterates
+**What breaks if the edit is made.** Routing (`RadialHitReport.h`) iterates
 `getHitsThisTick()` every pass. A stale entry re-fires the knockback, lockout and stun on
 every remaining tick of the swing: the 13 m throw of movement-sim task 83.
 `HitRouting.RadialHitFiresOnceAcrossTheSwing` is the end-to-end pin.
 
 **R0, og-netcode-v2-field-defects task 20 (2026-09-24).** Detection and routing now run in
 `preIntegrate` of T+1, and the detector ALSO clears `hitsThisTick` and `guardBlockedThisTick`, at
-its very top, before any return (`BrawlerHitDetectionSystem-guards.md` G-13). That is an addition,
+its very top, before any return (`RadialHitDetection-guards.md` G-08). That is an addition,
 not the move this guard forbids, and it answers the "nothing else guarantees the call" objection:
 the pass now runs for every character in storage on every tick, including characters `integrate`
 skips. Consequences for this entry, stated plainly:
@@ -123,7 +88,9 @@ skips. Consequences for this entry, stated plainly:
   `preIntegrate(T+1)`, this clear at the top of `integrate(T+1)`). Deleting it would no longer
   re-fire a hit in production, because the detector's own clear runs first on every pass. What it
   still protects: every single-character rig that calls `integrate` and the detector directly, and
-  the reversed-order outcome the `OGBrawlerSimulationManager.h` `firesBefore` message names (routing
+  the reversed-order outcome the order assert's message named (`RadialHitDetectionSystem-rationale.md` §5 names it since
+  og-brawler-feature-separation task P5, which retired its home from task A10b, `RadialHitDetectionSystem-guards.md`
+  G-06, when the order came to follow from the declared data) (routing
   before detection reads an EMPTY list because this clear ran; without it, routing would read the
   previous pass's list and route every hit one tick late instead of never).
 
@@ -156,7 +123,9 @@ detector and do not delete it. It is a separate id because it is a separate stat
 covers the first statement of the run only (§9.1 clause B).
 
 **What breaks if the edit is made.** `brawlerHitRouting::System` branch 5 copies the flag onto the
-attacker's inbound slice as `wasGuardBlockedThisTick`, and `dAttackMachineSimulation::integrate3`
+attacker's inbound slice as `wasGuardBlockedThisTick` (since og-brawler-feature-separation task A12b in two steps:
+`brawlerRadial::reportHits` reports it and routing writes it, `RadialHitReport-guards.md` G-04 and
+`BrawlerHitRoutingSystem-guards.md` G-11), and `dAttackMachineSimulation::integrate3`
 recoils into `GuardFlinch` on the next tick. A stale `true` recoils the attacker again on every
 tick until something else clears it. Verified 2026-09-23 against `BrawlerHitRoutingSystem.h`
 branch 5. ⚠ Since task 20, branch 5 runs in `preIntegrate` of T+1 and the recoil is on T+1, the
@@ -218,9 +187,37 @@ is recorded in rationale §4.4.
 
 ---
 
+## G-08 — The radial integrates before movement: `IntegratesBefore` names the weapon's capsule read
+
+**Tag site:** `DAttackRadialSimulation.h`, `struct SubSimulation`, on
+`using IntegratesBefore    = SubSimulationList<brawlerMovementSimulation::SubSimulation>;`.
+
+Added by og-brawler-feature-separation task A23 (2026-12-10). It replaces no comment: the edge was hidden (that
+initiative's design, Revision 3, §5.9, edge E3).
+
+**The adapter read.** `integrate`'s attachment block reads the weapon's parent, the capsule, through the physics
+adapter (`physics.getBodyTransform(bindings.parentBodyId)`) and writes the weapon at the capsule's translation plus
+`bindings.attachmentOffset`. Movement writes the capsule's transform, and on a teleport it moves it: the teleport's
+`setBodyTransform` in `brawlerMovementSimulation::integrate`, on the first tick after `BrawlerRoster::writeSpawnTeleport`
+and on a respawn tick. The radial's `Dependencies` name nothing of movement, so
+this declaration is the edge's only statement; og-simulation's `integrateSubSimulations` refuses a list that runs
+movement first, with `SUB-SIMULATION ORDER`.
+
+**The prohibition.** Do not delete this declaration.
+
+**What breaks if the edit is made.** A list with the radial after movement then builds, and on a teleport tick the weapon
+attaches at the teleport's target instead of at the capsule's position before it. Seen in og-brawler-feature-separation
+task A23 (the radial moved last and this declaration deleted): the six Jolt golden traces fail at tick 1, on
+`A.body0.WeaponAxis.position`; the six call journals and the flat and slope byte oracles fail; and
+`SimulatableBrawler.RespawnAttachment.TheRespawnTickAttachesAtThePreTeleportCapsule` fails.
+
+**Score (§9.1):** deletion of the tagged statement → `yes`.
+
+---
+
 ## §R Retired ids
 
-⛔ **Spent forever.** Neither number may appear as a `⛔G-nn` tag again.
+⛔ **Spent forever.** No number here may appear as a `⛔G-nn` tag in this doc again.
 
 ---
 
@@ -322,3 +319,13 @@ BrawlerSyncedPlayerInput-guards.md."* (the value-initialised aim differs from it
 which carried this entry's prohibition from task 2 on, were retired into the assertions in the same
 change (`BrawlerSyncedPlayerInput-guards.md` §R).
 
+
+---
+
+### G-03 — RETIRED (og-brawler-feature-separation task A5, 2026-12-07): moved to `HoldGuard-guards.md` G-01
+
+**Was:** *`wouldGuardBlock`'s outer gate stays POSITIVE (`td < outerShieldAngle`)*, on `if (td < outerShieldAngle)`.
+
+**Why it retired.** Its statement left this header. og-brawler-feature-separation task A4 moved `wouldGuardBlock` into
+`Guard/HoldGuard.h` verbatim, with the tag; task A5 put it in `brawlerGuard::hold` and moved this entry, verbatim after an
+R0 check, to `HoldGuard-guards.md` as G-01, and the tag there now names that doc. ⛔ The number 3 is spent here.

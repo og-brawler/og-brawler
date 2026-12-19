@@ -5,6 +5,7 @@
 #include "OGSimulation/BodySlotOccupancy.h"
 #include "OGSimulation/RenderSnapshot.h"
 #include "OGSimulation/SimulatableList.h"
+#include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationObjectStorage.h"
 #include "OGSimulation/SimulationReconciliation.h"
 #include "OGSimulation/SimulationInputResolution.h"
@@ -14,10 +15,41 @@
 #include "OGSimulation/SimulationManager.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGBrawler/SimulatableBrawler.h"
-#include "OGBrawler/BrawlerHitDetectionSystem.h"
-#include "OGBrawler/BrawlerHitRoutingSystem.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
+#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/BrawlerRingoutRespawnSystem.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
+
+#include <cstddef>
+#include <type_traits>
+#include <utility>
+
+namespace brawlerComposition
+{
+template <typename PhysicsCompositeT>
+struct DeclarationCountOf;
+
+template <typename... DeclarationTs>
+struct DeclarationCountOf<SimulationComposite<DeclarationTs...>>
+	: std::integral_constant<std::size_t, sizeof...(DeclarationTs)>
+{
+};
+
+template <typename... SimulatableTs>
+struct BodiesPerSlotOf
+{
+	static_assert(sizeof...(SimulatableTs) == 1,
+		"BrawlerComposition::RenderSnapshot sizes each slot by the one simulatable's physics composite; a pack of more "
+		"than one simulatable needs its own body count (was the literal 6, og-brawler-feature-separation A23)");
+};
+
+template <typename SimulatableT>
+struct BodiesPerSlotOf<SimulatableT>
+	: DeclarationCountOf<std::remove_cvref_t<decltype(std::declval<const SimulatableT&>().getPhysicsComposite())>>
+{
+};
+} // namespace brawlerComposition
 
 template <typename EngineTraitsT>
 struct BrawlerComposition
@@ -28,7 +60,7 @@ struct BrawlerComposition
 	using NetSync         = apply_t<SimulationNetSync,           Simulatables>;
 	using InputResolution = apply_t<SimulationInputResolution,   Simulatables>;
 	using Reconciliation  = apply_t<SimulationReconciliation,    Simulatables>;
-	using RenderSnapshot  = RenderSnapshotT<kMaxSimulatableSlots * 6>;
+	using RenderSnapshot  = RenderSnapshotT<kMaxSimulatableSlots * apply_t<brawlerComposition::BodiesPerSlotOf, Simulatables>::value>;
 
 	template <typename... SimulatableTs>
 	using IntegrationExecFor = SimulationIntegrationExecutor<
@@ -36,11 +68,11 @@ struct BrawlerComposition
 		SimulatableTs...>;
 	using IntegrationExec = apply_t<IntegrationExecFor, Simulatables>;
 
-	using HitDetectionSystem =
-		brawlerHitDetection::System<typename EngineTraitsT::BodyAdapter, typename EngineTraitsT::QueryAdapter>;
-
 	using Systems = SystemList<
-		HitDetectionSystem,
+		brawlerRadial::HitDetectionSystem<typename EngineTraitsT::BodyAdapter, typename EngineTraitsT::QueryAdapter>,
+
+		brawlerProjectile::HitDetectionSystem<typename EngineTraitsT::BodyAdapter, typename EngineTraitsT::QueryAdapter>,
+
 		brawlerHitRouting::System,
 		brawlerRingout::ScoreSystem,
 		brawlerRingout::RespawnSlotSystem>;
@@ -48,14 +80,6 @@ struct BrawlerComposition
 	template <typename... SystemTs>
 	using SystemsExecFor = SimulationSystemsExecutor<Simulatables, simulatableBrawler::StaticData, SystemTs...>;
 	using SystemsExec = apply_t<SystemsExecFor, Systems>;
-	static_assert(brawlerHitDetection::firesBefore<SystemsExec,
-					  HitDetectionSystem, brawlerHitRouting::System>,
-		"BrawlerSystemsExec must fire brawlerHitDetection::System BEFORE brawlerHitRouting::System "
-		"(firing order is template order): both run in preIntegrate, and routing branch 2 reads "
-		"the hitsThisTick the detector writes earlier in the SAME pass, branch 5 the guard block. "
-		"Reversed, routing reads them after the radial's integrate cleared them and before the "
-		"detector refilled them, so NO melee hit and NO guard block is ever routed - "
-		"og-netcode-v2-field-defects tasks 9 and 20.");
 
 	using Manager = SimulationManager<
 		IntegrationExec, NetSync, InputResolution, Reconciliation,

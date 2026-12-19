@@ -167,11 +167,11 @@ pwsh tools/lint/visualization_hitbox_isolation.ps1
 ```
 
 Fails the build (exit 1) if any scanned visualization translation unit `#include`s a
-hitbox-**resolution** header — currently `BrawlerHitRouting*.h` (`brawlerHitRouting::System`,
-writes `wasHitThisTick`) and `BrawlerInboundHit.h` (the derived-state payload hit
-resolution produces). Matching is on the include's leaf filename, so every path
-spelling is caught; comments are stripped, so a commented-out include is not a
-violation.
+hitbox-**resolution** header — currently `BrawlerHitRouting*.h`
+(`brawlerHitRouting::System`, writes `wasHitThisTick`) and `HitRoutingDerivedState.h`
+(routing's derived state: the payload hit resolution produces, and the hits the attacks
+report to it). Matching is on the include's leaf filename, so every path spelling is
+caught; comments are stripped, so a commented-out include is not a violation.
 
 ### What is scanned — BOTH halves, and how a new unit joins
 
@@ -221,13 +221,13 @@ Sim-state **type** headers (`DAttackMachineSimulation.h`,
 ### 4.1 The transitive reach through the composition root — RULED
 
 `OGBrawlerUEHUD.cpp` includes `OGBrawlerSimulationManager.h`, and that header includes
-`OGBrawler/BrawlerHitRoutingSystem.h` to name the fourth-peer system the manager owns.
+`OGBrawler/Attack/BrawlerHitRoutingSystem.h` to name the fourth-peer system the manager owns.
 So the HUD does compile against a hitbox-resolution header, transitively. Raised
 during review of the input-history panel, judged acceptable there, and **confirmed**
 here so it is not re-litigated:
 
 1. **The HUD names no routing symbol.** `routeInbound`, `wasHitThisTick`,
-   `brawlerHitRouting` and `BrawlerInboundHit` appear **zero** times across
+   `brawlerHitRouting` and `HitRoutingDerivedState` appear **zero** times across
    `OGBrawlerUEHUD.h/.cpp` and the other UE-side visualization units. The invariant
    forbids reaching the **resolver**; compiling against a declaration a unit never
    names is not that.

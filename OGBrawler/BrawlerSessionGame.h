@@ -8,10 +8,8 @@
 
 #include "OGSimulation/BodyId.h"
 #include "OGSimulation/CompilerControl.h"
+#include "OGSimulation/SystemsExecutor.h"
 #include "OGBrawler/SimulatableBrawler.h"
-#include "OGBrawler/BrawlerHitRoutingSystem.h"
-#include "OGBrawler/BrawlerRingoutRespawnSystem.h"
-#include "OGBrawler/BrawlerRingoutScoreSystem.h"
 
 struct BrawlerSessionGame
 {
@@ -48,10 +46,7 @@ template <typename CompositionT, typename BodyAdapterT, typename QueryAdapterT>
 inline void BrawlerSessionGame::emplaceSystems(std::optional<typename CompositionT::SystemsExec>& systemsExec,
 	BodyAdapterT& bodyAdapter, QueryAdapterT& queryAdapter)
 {
-	using BrawlerHitDetectionSystem = typename CompositionT::HitDetectionSystem;
-	systemsExec.emplace(std::piecewise_construct,
-		BrawlerHitDetectionSystem(bodyAdapter, queryAdapter),
-		brawlerHitRouting::System{}, brawlerRingout::ScoreSystem{}, brawlerRingout::RespawnSlotSystem{});
+	systemsExec.emplace(systemsFromServices, bodyAdapter, queryAdapter);
 }
 
 OGSIM_OPTIMIZE_ON

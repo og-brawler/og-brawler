@@ -16,7 +16,7 @@
 #include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationFieldDescriptors.h"
 #include "OGSimulation/SimulationFrame.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawlerLog.h"
 
@@ -229,16 +229,20 @@ struct Dependencies
     using External = ExternalDeps<
         const brawlerMovementSimulation::State&,
         brawlerMovementSimulation::InitialConditions&>;
+    using OwnedDerived = OwnedDeps<brawlerRingout::DerivedState>;
+    using ExternalDerived = ExternalDeps<>;
     using InputType = brawlerRingout::PlayerInputView;
     Owned owned;
     External external;
+    OwnedDerived ownedDerived;
+    ExternalDerived externalDerived;
 };
 
 inline void integrate(const AllInput& input,
                       const StaticData& sd,
-                      Dependencies deps,
-                      DerivedState& derived)
+                      Dependencies deps)
 {
+    DerivedState& derived = deps.ownedDerived.edit<DerivedState>();
     const InitialConditions& ic = deps.owned.get<InitialConditions>();
     State& state = deps.owned.edit<State>();
     const brawlerMovementSimulation::State& movementState =
@@ -285,6 +289,21 @@ inline void integrate(const AllInput& input,
             sd.killPlaneHeight, state.respawnAtTick);
     }
 }
+
+struct SubSimulation
+{
+    using Dependencies = brawlerRingout::Dependencies;
+
+    template <typename GameStaticDataT>
+    static const StaticData& staticDataOf(const GameStaticDataT& gsd) { return gsd.m_ringoutStaticData; }
+
+    template <typename CtxT>
+    static void integrate(CtxT& ctx)
+    {
+        const IntegrationUtils utils(ctx.game.tick);
+        brawlerRingout::integrate(AllInput(ctx.input, utils), ctx.staticData(), ctx.deps);
+    }
+};
 
 class SpawnSlotAllocator
 {
@@ -435,7 +454,8 @@ static_assert(std::is_same_v<
             MemberFieldDesc<&brawlerRingout::State::flags>,
             MemberFieldDesc<&brawlerRingout::State::respawnAtTick>>>,
     "brawlerRingout::State - APPEND ONLY. If you appended a field, append it here too, and "
-    "bump correctionStateBuffer::kWireFormatVersion if anything before it moved.");
+    "bump the brawler's state version (SimulationStateVersion<simulatableBrawler::State> in "
+    "SimulatableBrawlerTypes.h) if anything before it moved.");
 
 static_assert(std::is_same_v<
         decltype(SerializableFields<brawlerRingout::InitialConditions>::get()),

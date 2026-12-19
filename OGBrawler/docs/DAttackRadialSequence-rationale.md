@@ -65,7 +65,7 @@ starts at rest), after it to the back point's.
 
 The angular velocity is **table data**: the authored derivative, not the body's captured
 `angularVelocity`. The hit detector reads its sign to turn the swing plane's tangent into the weapon's
-direction of travel (`BrawlerHitDetectionSystem-rationale.md`), which is the direction a hit throws its
+direction of travel (`RadialHitDetection-rationale.md`, `RadialHitDetection-guards.md` G-05), which is the direction a hit throws its
 target. The captured velocity would answer the same question from the physics engine's integration and so
 could differ between peers; the table value cannot.
 

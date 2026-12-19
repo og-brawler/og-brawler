@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: MatchesTheRecordedTrace -- a RETIRED Catch2 case name -- og-brawler-feature-separation task A25b split each golden's case by owner (MatchesTheRecordedCoreTrace and its siblings); task 32's measurement records it -->
 <!-- lint-external-ref: SimulationManagerUImpl.cpp -- RENAMED by og-ue-simulationcomponentandmanagersplit task 30 to OGBrawlerSimulationManager.cpp; kept in §7's verbatim carried comment -->
+<!-- lint-external-ref: ctx.game.derived.template get<brawlerInboundHit::DerivedState>() -- history spelled with the inbound-hit slice's name before og-brawler-feature-separation task G2b renamed it (now brawlerHitRouting::derivedState::InboundHit). It must NOT resolve -->
 <!-- ------------------------------------------------------------------ -->
 <!-- LINT ESCAPES for `tools/lint/doc_anchor_lint.ps1`.                  -->
 <!--                                                                     -->
@@ -308,6 +310,10 @@ solver's, and the rewind remarks are history (the Jolt world restores and replay
 `JoltPhysicsFactory-rationale.md` §6). The same holds for "Chaos" in the other verbatim blocks of
 this file.*
 
+*Since og-brawler-feature-separation task A6 the `switch (sd.model)` of item 2 is the body of `desiredPlanarVelocity`,
+which follows the two model functions; step 3 calls it in its free branch (`MovementQueries-rationale.md` §5). It is
+still the only place `sd.model` is named, so a new model's `case` goes there.*
+
 > ### R0-03 — FALSE — an arithmetic elision, and the routing that came with it is CANCELLED
 >
 > ⛔ The paragraph below quotes the **margin** cost (10.264 B) and then the quotient
@@ -394,6 +400,8 @@ teleports; never unconditionally per tick.
 >   `simulatableBrawler::SyncedPlayerInput::flags`, the bit constant `kInputFlagHoldGuard` is still
 >   declared in this header (guard G-05 stands on it), and this sub-sim reads the byte through its
 >   own `brawlerMovementSimulation::PlayerInputView`.
+>   *(Since og-brawler-feature-separation task A19 the constant is declared in `BrawlerSyncedPlayerInput.h`, with G-05
+>   re-homed as that doc's G-03, and this sub-sim no longer reads the bit: §13.)*
 
 ---
 
@@ -614,7 +622,7 @@ They cannot disagree, because the bound is written once.
 >
 > ⛔ *"`UCharacterMovementComponent` … the component the factory adopts"* and every other
 > `ACharacter` in this file describe a type this game stopped using at task 19:
-> `AOGBrawlerUECharacter : public APawn` (`OGBrawlerUECharacter.h:49`), and the CMC was
+> `AOGBrawlerUECharacter : public APawn` (`OGBrawlerUECharacter.h:49`; `:47` since og-brawler-feature-separation task A1), and the CMC was
 > retired from the gameplay path at task 15. ⭐ **The useful framing, from task 81's audit:
 > this is not a lone stale file, it is the LAST present-tense site.** Every other place in
 > the tree already reads *pawn* or past tense — the two `OGBrawlerSimulationManager.cpp` comments that
@@ -811,10 +819,10 @@ with its value before and after the edit and the two lists diffed byte-identical
 > ⛔ `OGBrawlerUECharacter.cpp:69` does not contain `InitCapsuleSize`; `:69` is a `// ====`
 > separator. The call is at **`:96`**, `InitCapsuleSize(42.f, 96.0f)`, re-verified
 > 2026-09-11. ⚠ The identical wrong number is duplicated verbatim at
-> `SimulatableBrawlerTypes.h:277` — **routed, not fixed.**
+> `SimulatableBrawlerTypes.h:279` — **routed, not fixed.** <!-- lint-anchor-ignore: the pre-G3 SimulatableBrawlerTypes.h line R0-06 recorded; og-brawler-feature-separation G3 converted the header (2026-12-19) -->
 >
 > ⭐ The `42 / 96` contract is stated at **four** sites and the values agree at all four:
-> this header, `SimulatableBrawlerTypes.h:277`, and `OGBrawlerUECharacter.{h:62,cpp:82}` —
+> this header, `SimulatableBrawlerTypes.h:279`, and `OGBrawlerUECharacter.{h:62,cpp:82}` — <!-- lint-anchor-ignore: the pre-G3 SimulatableBrawlerTypes.h line R0-06 recorded; og-brawler-feature-separation G3 converted the header (2026-12-19) -->
 > the last two opening *"⛔⛔ 42 / 96 IS A CONTRACT"*. Two carry the stale line number and
 > two do not.
 
@@ -828,6 +836,9 @@ call. After the conversion that call happens to sit at `OGBrawlerUECharacter.cpp
 og-ground-aligned-attacks tasks 21 to 21e among them) moved it again: on 2026-11-05 it is
 `OGBrawlerUECharacter.cpp:177`, the line under G-01's tag, so the `:69` in the two carried quotes is stale once
 more. The quotes are kept verbatim; cite G-01.
+
+(G3, 2026-12-19: `SimulatableBrawlerTypes.h`'s copy of the contract, which by then carried no line number, moved to
+`SimulatableBrawlerTypes-rationale.md` §8.5.)
 
 
 <!-- header lines 485-487 -->
@@ -1120,6 +1131,14 @@ walkable, else `kWorldUp`; the movement visualization's probe-sphere reconstruct
 ---
 
 ## 13. `PlayerInput` — the input flags byte
+
+⭐ **[og-brawler-feature-separation task A19, 2026-12-08] WHERE THE BIT IS NOW.** `kInputFlagHoldGuard` and its
+`static_assert` moved verbatim, name and namespace kept, to `BrawlerSyncedPlayerInput.h`, the flags byte's own header
+(`BrawlerSyncedPlayerInput-rationale.md` §9), and guard G-05 went with them as `BrawlerSyncedPlayerInput-guards.md` G-03
+(§R of this header's guards doc). This sub-simulation no longer reads the bit: `integrate` takes a `bool rooted`, which
+`SimulatableBrawler::integrate` gets from `brawlerGuard::rootsCharacter`, and step 1's `frozen` is the movement
+directive's `frozen` (`MovementDirective-rationale.md`). Every present-tense "this header" and "step 1 reads the bit"
+below is the state before A19.
 
 > ### R0-23 — the type this section describes is DELETED since og-syncedInput-rework task 4 (2026-10-03)
 >
@@ -1417,6 +1436,12 @@ of the ordinary-join margin — a quarter of everything that was left. ~2.5 byte
 > the machine sub-sim is declared FIRST in simulatableBrawler::ExecutionOrder and this
 > one LAST, so `findFirstViolation` is satisfied without moving anything.
 
+**`Dependencies` lists movement's own `DerivedState`** (og-brawler-feature-separation task A28): `OwnedDerived` holds
+it, so `integrate` takes the slice from `deps.ownedDerived`. `ExternalDerived` was empty until og-brawler-feature-separation
+task P4b; since then it lists the inbound-hit slice, as a `const` reference, and the body of `integrate` binds
+`deps.externalDerived.get<brawlerHitRouting::derivedState::InboundHit>()` to the local `inboundHit`. Hit routing's pre
+hook owns that slice (task P4a); until P4b it was a parameter, as no listed sub-simulation owns it.
+
 ---
 
 ## 18. Pure helpers — `moveTowards` and `buildTangentFrame`
@@ -1608,6 +1633,15 @@ unchanged, and the bit-identity case pins it against a frozen copy of them (`leg
 ---
 
 ## 20. `machineFreezesMovement`
+
+⭐ **[og-brawler-feature-separation task A19, 2026-12-08] WHERE THE PREDICATES ARE NOW.** `machineFreezesMovement`,
+`machineLaunchesMovement` and `machineLocksMovement` moved verbatim, with their names and their namespace, to
+`Character/MovementDirective.h`, which this header includes. Guard G-22 went with the pair as
+`MovementDirective-guards.md` G-01. `integrate` no longer calls them: it calls `brawlerCharacter::directiveOf` once
+and reads the directive's `frozen`, `launched` (its local `committed`) and `locked`, which are these predicates' values
+(`MovementDirective-rationale.md`). What follows is their history, and still describes them. ⚠ `DAttackState` is
+declared in `Attack/DAttackMachineTypes.h` since og-brawler-feature-separation task A13, not in
+`DAttackMachineSimulation.h` as R0-11 below and the task-62 note say.
 
 > ### R0-11 — UNRESOLVABLE — and it misreads at the site
 >
@@ -1935,6 +1969,14 @@ one place in the file that needs it early.
 > YET: `DAttackState` is {Attacking, Idle, GuardFlinch, HitFlinch} today. The external
 > dependency that will carry them is already declared and already resolved above, so
 > those tasks add their enumerator, their branch in step 3 and nothing else here.
+
+⭐ **[og-brawler-feature-separation task A19, 2026-12-08] Steps 1 and 3 read the movement directive.** Their three
+locals are now `const bool frozen = directive.frozen;`, `const bool committed = directive.launched;` and
+`const bool locked = directive.locked;`, where `directive` is `brawlerCharacter::directiveOf` of the machine's `State`
+and `rooted`, `integrate`'s last parameter (`MovementDirective-rationale.md`). Each field is the predicate the
+paragraphs below name, of the same machine `State`; `frozen` is `rooted ||` the freeze predicate, in the old order. The
+bit is read one call up, by `brawlerGuard::rootsCharacter` in `SimulatableBrawler::integrate`, so the step-1 quote above
+("IS READ HERE") and R0-13's "the bit is READ here" describe the code before A19.
 
 ⭐⭐ **TASK 27 LANDED, AND IT DID NOT ADD AN ENUMERATOR — 2026-09-12.** The paragraph above
 predicted the shape and got it half right. `committed` is now
@@ -2423,7 +2465,8 @@ when this was written; (forward, left) since og-sim-metres-yup task 26), resolve
 once by `brawlerHitRouting::System` as `normalise(XY(target position − attacker position))`. *(⚠ R0, og-netcode-v2-field-defects task 29:
 that was task 27's rule. Since movement-sim task 83 a melee knockback's direction is the swing
 tangent's XY, with this rule as the fallback, and a projectile's is its `spawnDir`
-(`BrawlerHitRoutingSystem-rationale.md` §4). It is still a unit vector in the chart, which is all this
+(`BrawlerHitRoutingSystem-rationale.md` §4; since og-brawler-feature-separation task A12b `RadialHitReport-rationale.md`
+§4.1 and `ProjectileHitReport-rationale.md` §2). It is still a unit vector in the chart, which is all this
 derivation uses.)* `velocityUV` is a pair of **tangent-frame
 channels**, `(a, b)` such that step 5 composes `a·u + b·v + c·up`. Writing `d.x` into `a` and
 `d.y` into `b` therefore looks like a type error, and it is not — it is exact, and it is exact
@@ -2529,8 +2572,9 @@ existing law resolves it. There is no launch or slide branch.
 **The write.** Step 2 computes `face` (§30), then
 `writesKnockbackVelocity(inboundHit, face, walkable, committed)`, and if it holds sets
 `state.velocity = inboundHit.hitDirectionWorld * inboundHit.knockbackSpeed;`. `hitDirectionWorld` is the
-routing's `d` (`BrawlerHitRoutingSystem-rationale.md` §4.4: the normalised swing tangent, an authored
-row direction, or the shot's `spawnDir`). The predicate is false, and the tick is today's, when the tick
+routing's `d`, a report's `directionWorld` since og-brawler-feature-separation task A12b (`RadialHitReport-rationale.md` §4.2
+and `ProjectileHitReport-rationale.md` §4: the normalised swing tangent, an authored row direction, or the shot's
+`spawnDir`). The predicate is false, and the tick is today's, when the tick
 is not a committed hit tick (`committed && inboundHit.wasHitThisTick`), when `d` is
 zero, or under the **flat rule**: `g` (the face when `walkable`, else `simFrame::kUp`) is flat and
 `simFrame::height(d) == 0.f`. A flat attacker's tangent and every `spawnDir` from flat ground are exactly
@@ -2719,9 +2763,12 @@ rule of the first bullet below was the Legacy law's (`attackGroundNormal`, retir
 task 4's and task 13b's record.
 
 `sampleAttackGround(state, sd, bindings, query)`, a template on the query type, is the
-single source of the ground normal the attack code is built in. `SimulatableBrawler::integrate` calls it
-once per tick **before the machine**, from the movement `State` as the tick finds it, and hands the
-`brawlerGround::GroundSample` to the machine and the guard (`BrawlerGroundFrame-rationale.md` §1).
+single source of the ground normal the attack code is built in. The ground sample's sub-simulation,
+`brawlerGround::SubSimulation` (`GroundSampleSubSimulation-rationale.md`), calls it once per tick **before the machine**
+(through `brawlerMovement::attackGroundOf` since og-brawler-feature-separation task A6), from the movement `State` as the
+tick finds it, and writes the `brawlerGround::GroundSample` into the composite's `DerivedState`, where the machine and
+the guard read it (`BrawlerGroundFrame-rationale.md` §1). Until og-brawler-feature-separation task P3
+`SimulatableBrawler::integrate` made the call and handed the sample to the machine and the guard.
 
 - **One sweep:** one `probeGround` sweep (§28). (Until the flip, og-ground-aligned-attacks task 10, the
   shipped knob-off arm returned the default sample with no query, so the knob-off build added no sweep to
@@ -3302,7 +3349,7 @@ apply to the shipped law's separation row too, which is guard G-31's site:
 
 **`inboundHit.hitDirectionXY` is kept.** The movement no longer reads it, but it has readers outside this header:
 - the routing's write (`BrawlerHitRoutingSystem.h`, `slice.hitDirectionXY = knockback ? directionXY : glm::vec2(0.f);`);
-- the golden trace's `hit.inboundDirection` field (`GoldenTraceScene.h`). Deleting the member changes the golden
+- the golden trace's `hit.inboundDirection` field (`CoreGoldenFields.h`). Deleting the member changes the golden
   format, and task 37 is bit-identical with no re-recording;
 - the routing tests and the slope golden's measurement print.
 
@@ -3335,6 +3382,32 @@ change of outcome under either expression.
 
 ---
 
+## 38. `SubSimulation` (og-brawler-feature-separation task A22)
+
+`struct SubSimulation`, after `integrate`, is what is left of movement's block in `SimulatableBrawler::integrate`.
+og-simulation's `integrateSubSimulation` (`SubSimulationList.h`) builds `ctx.deps` from `Dependencies` and the two
+composites, `ctx.input` from `PlayerInputView::from`, and `ctx.staticData()` and `ctx.bindings()` from the one
+`PhysicsDeclarations` entry; `integrate(ctx)` builds the utils as a named `const` local (`SimulationAllInput` refuses a
+temporary) and calls `brawlerMovementSimulation::integrate`, qualified, with the block's arguments in the block's
+order: `ctx.game.dt`, the `AllInput`, the static data, `ctx.deps`, the bindings and `ctx.game.rooted`. That is six
+since og-brawler-feature-separation task P4b; until then there were seven, the sixth
+`ctx.game.derived.template get<brawlerInboundHit::DerivedState>()`, which `integrate` now reads from `ctx.deps`. Its context is the brawler's
+`TickContext` (`TickContext-rationale.md`). Movement still runs last. Until task A23 the comment that said why stood at its
+call in `SimulatableBrawler::integrate`; A23 replaced the six calls with og-simulation's `integrateSubSimulations` over
+the list `simulatableBrawler::SubSimulations`, and the comment's content moves here: [movement-sim task 11] movement's
+position is not free, because its `Dependencies` take `ExternalDeps<const dAttackMachineSimulation::State&>` to read the
+flinch and the committed states, so the machine must integrate first. That edge is declared, so og-simulation's check
+enforces it, not a comment. Since A23 movement is also the target of the `IntegratesBefore` that the machine, the guard
+and the radial declare: each reads the capsule through the physics adapter, which movement moves on a teleport (the
+first tick after `BrawlerRoster::writeSpawnTeleport`, and a respawn tick).
+
+**The tick in the utils.** The block's comment on its utils moves here: [movement-sim task 11] the tick joins `dt` in
+movement's utils, the projectile's shape, because the Cadence model commits a direction on a period boundary and the
+teleport seed stamps it (`state.stepStartTick = tick`). The utils' tick entry above (§14) says the same
+from the declaration's side.
+
+---
+
 ## §X — Coverage
 
 This document carries **every** comment line that left `BrawlerMovementSimulation.h`, except:
@@ -3354,3 +3427,4 @@ the shipped header and these two shipped documents, and asserts in both directio
 comment line was lost and that every fence quoted in the guards doc is byte-identical to the
 bytes it left. It has four poison arms and all four fire. ⚠ That instrument is initiative
 working material and is not distributed with this submodule; what ships here is the result.
+<!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->

@@ -7,10 +7,10 @@
 #include <unordered_map>
 #include <vector>
 
-#include "OGSimulation/SimulatableList.h"
-#include "OGSimulation/StorageView.h"
+#include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationTimeContext.h"
 #include "OGSimulation/SimulationSerialization.h"
+#include "OGSimulation/SystemDependencies.h"
 #include "OGSimulation/SystemsExecutor.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGSimulation/OGAssert.h"
@@ -24,12 +24,25 @@ OGSIM_OPTIMIZE_OFF
 namespace brawlerRingout
 {
 
+struct ScorePostIntegrateDependencies
+{
+    using Owned           = OwnedDeps<>;
+    using External        = ExternalDeps<const brawlerRingout::State&>;
+    using OwnedDerived    = OwnedDeps<>;
+    using ExternalDerived = ExternalDeps<const brawlerRingout::DerivedState&>;
+    Owned owned; External external; OwnedDerived ownedDerived; ExternalDerived externalDerived;
+};
+using ScorePostIntegrate =
+    SystemDependencies<SimulatableDependencies<SimulatableBrawler, ScorePostIntegrateDependencies>>;
+
 class ScoreSystem
 {
 public:
-    using RequiredSimulatables = SimulatableList<SimulatableBrawler>;
-
     static constexpr SystemRoleAffinity kRoleAffinity = SystemRoleAffinity::AuthorityOnly;
+
+    using PostIntegrate           = ScorePostIntegrate;
+    using OnCharacterRegistered   = SystemDependencies<>;
+    using OnCharacterUnregistered = SystemDependencies<>;
 
     uint32_t scoreOf(unsigned int characterId) const
     {
@@ -44,14 +57,8 @@ public:
 
     size_t scoreEntryCount() const { return this->m_scores.size(); }
 
-    void preIntegrate(const SimulationTimeStep& /*step*/,
-                      StorageView<SimulatableBrawler> /*view*/,
-                      const simulatableBrawler::StaticData& /*staticData*/)
-    {
-    }
-
     void postIntegrate(const SimulationTimeStep& step,
-                       StorageView<SimulatableBrawler> view,
+                       SystemView<PostIntegrate> view,
                        const simulatableBrawler::StaticData& /*staticData*/)
     {
         struct Row
@@ -63,16 +70,15 @@ public:
         // ⛔G-03  docs/BrawlerRingoutScoreSystem-guards.md
         std::vector<Row> rows;
         uint32_t deathCount = 0u;
-        view.forEachSimulatable<SimulatableBrawler>(
-            [&rows, &deathCount](unsigned int id, SimulatableBrawler& brawler)
+        view.of<SimulatableBrawler>().forEach(
+            [&rows, &deathCount](const auto& brawler)
             {
-                const auto& allState = brawler.getAllState();
                 const bool died =
-                    allState.getDerivedState().get<brawlerRingout::DerivedState>().diedThisTick;
+                    brawler.deps.externalDerived.template get<brawlerRingout::DerivedState>().diedThisTick;
                 // ∴D-01  docs/BrawlerRingoutScoreSystem-rationale.md
                 const bool alive =
-                    !brawlerRingout::isDead(allState.getState().get<brawlerRingout::State>());
-                rows.push_back(Row{ id, died, alive });
+                    !brawlerRingout::isDead(brawler.deps.external.template get<brawlerRingout::State>());
+                rows.push_back(Row{ brawler.id, died, alive });
                 if (died)
                     ++deathCount;
             });
@@ -87,7 +93,7 @@ public:
                      [](const Row& a, const Row& b) { return a.id < b.id; }),
             "brawlerRingout::ScoreSystem::postIntegrate - the rows are not in id order, so the "
             "std::sort above has been deleted or moved. Was guard G-10 (SORT BY ID), retired "
-            "into this check by ringout task 14. SystemsExecutor.h item 81 makes the ordering a "
+            "into this check by ringout task 14. SystemsExecutor-rationale.md §6 (item 81) makes the ordering a "
             "LIBRARY CONTRACT: a system whose per-character effects are non-commutative MUST "
             "impose its own order over the view, or it manufactures a permanent, "
             "input-independent server/client divergence. Deleting the sort ALONE leaves the "
@@ -110,7 +116,7 @@ public:
     }
 
     void onCharacterRegistered(unsigned int id,
-                               StorageView<SimulatableBrawler> /*view*/,
+                               SystemView<OnCharacterRegistered> /*view*/,
                                const simulatableBrawler::StaticData& /*staticData*/)
     {
         // ⛔G-06  docs/BrawlerRingoutScoreSystem-guards.md
@@ -118,7 +124,7 @@ public:
     }
 
     void onCharacterUnregistered(unsigned int id,
-                                 StorageView<SimulatableBrawler> /*view*/,
+                                 SystemView<OnCharacterUnregistered> /*view*/,
                                  const simulatableBrawler::StaticData& /*staticData*/)
     {
         this->m_scores.erase(id);
@@ -144,10 +150,10 @@ struct RoleBearingStep { bool getIsAuthority() const { return true; } };
 }
 
 static_assert(SimulationSystem<brawlerRingout::ScoreSystem, simulatableBrawler::StaticData>,
-    "brawlerRingout::ScoreSystem must satisfy the SimulationSystem concept: a "
-    "RequiredSimulatables alias naming a SimulatableList<>, a static constant SystemRoleAffinity "
-    "kRoleAffinity, plus preIntegrate / postIntegrate / onCharacterRegistered / "
-    "onCharacterUnregistered taking (step|id, view, staticData). "
+    "brawlerRingout::ScoreSystem must satisfy the SimulationSystem concept, og-simulation's "
+    "system shape: a static constant SystemRoleAffinity "
+    "kRoleAffinity, and each hook it defines declared under its capitalised name (PostIntegrate, "
+    "OnCharacterRegistered, OnCharacterUnregistered) and taking (step|id, SystemView<Decl>, staticData). "
     "Asserted at the definition, not only where SimulationSystemsExecutor instantiates it, "
     "because that instantiation is in OGBrawlerSimulationManager.h - a UE module file the "
     "low-level-test target cannot compile - so the diagnostic would otherwise appear only in "

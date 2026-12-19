@@ -52,10 +52,12 @@ OGBrawlerHadouken T34**, the bindings migration, and is written with its initiat
 `CharacterBindings` is a per-character handle holding one field: the body id of the character's main
 physics capsule. It is **consumed by four places** — `dAttackMachineSimulation::integrate3`
 (`DAttackMachineSimulation.h` :: `integrate3`), the `SimulatableBrawler` composite that owns it
-(`SimulatableBrawler.h:42-43`, `:62`), the hit-routing system through the composite's accessor
-(`BrawlerHitRoutingSystem.h` :: `onCharacterRegistered`), and the tests — and **written in exactly one**, the registration
-path, `BrawlerRosterUImpl.cpp` :: `setCharacterBindings`, reached from the session's `tryRegister` through the brawler's
-hook `BrawlerSessionGameUImpl::afterBodiesCreated` (§5; `OGBrawlerSimulationManager.cpp` until og-ue-simulationcomponentandmanagersplit task 23).
+(`SimulatableBrawler::setCharacterBindings`, `SimulatableBrawler::getCharacterBindings`), the
+hit-routing system through the composite's accessor (`BrawlerHitRoutingSystem.h` ::
+`onCharacterRegistered`), and the tests — and **written in exactly one**, the registration path,
+`BrawlerRosterUImpl.cpp` :: `setCharacterBindings`, reached from the session's `tryRegister`
+through the brawler's hook `BrawlerSessionGameUImpl::afterBodiesCreated` (§5;
+`OGBrawlerSimulationManager.cpp` until og-ue-simulationcomponentandmanagersplit task 23).
 
 A file this small exists for a reason that has nothing to do with the struct: **it is a leaf, and
 being a leaf is the whole product.** Two headers that must not see each other both need this type,
@@ -124,7 +126,8 @@ dependent names. **Task 62 deleted both workarounds** and moved the struct to th
 `machineFreezesMovement` is no longer a template at all — its definition in
 `BrawlerMovementSimulation.h` now opens `inline bool machineFreezesMovement(const
 dAttackMachineSimulation::State&)`, and `inline` became *required* the moment it stopped being a
-template. `integrate` **is still a function template**, on its two adapter types
+template. *(Since og-brawler-feature-separation task A19 that definition, unchanged, is in
+`Character/MovementDirective.h`.)* `integrate` **is still a function template**, on its two adapter types
 (`template <typename PhysicsBodyAdapterType, typename SpatialQueryAdapterType>`), which is
 unrelated to this history. The
 pre-conversion header said "Both templates are gone now", and a reader who checked found a
@@ -179,7 +182,7 @@ and the true picture is the stronger argument:
 | consumer | namespace |
 |---|---|
 | `integrate3` | `dAttackMachineSimulation` (`DAttackMachineSimulation.h`) |
-| the `SimulatableBrawler` composite | **the global namespace** — `SimulatableBrawler.h` declares none, which is why `:62` must spell `simulatableBrawler::CharacterBindings` |
+| the `SimulatableBrawler` composite | **the global namespace** — `SimulatableBrawler.h` declares none, which is why `SimulatableBrawler::m_characterBindings` must spell `simulatableBrawler::CharacterBindings` |
 | the hit-routing read | `brawlerHitRouting` (`BrawlerHitRoutingSystem.h` :: `onCharacterRegistered`) |
 | the tests | global scope |
 
@@ -187,14 +190,17 @@ They are spread across three namespaces and the global scope. **No one sub-simul
 contains them**, which is exactly why the type belongs in the shared, composite-level
 `simulatableBrawler` — where OGBrawlerHadouken T33 originally declared it
 (`SimulatableBrawlerTypes.h`, before T35 moved it out) and where the rest of the composite-level
-vocabulary lives: `SimulatableBrawlerTypes.h:59`, `BrawlerInputPackaging.h:13`,
-`BrawlerMotionMatching.h:82`, `BrawlerVisualizationInputSource.h:65`.
+vocabulary lives: `SimulatableBrawlerTypes.h` (`simulatableBrawler::AllState`),
+`BrawlerInputPackaging.h:13`, `BrawlerMotionMatching.h:82`, `BrawlerVisualizationInputSource.h:65`.
 
 ⚠ **A sentence in `BrawlerMovementSimulation.h` still carries the false form of this
 argument** (*"every real consumer sits in or under `simulatableBrawler`"*), as does
 `SimulatableBrawler.h:41` for the exclusivity claim. Both are **routed, not fixed** — task 78 owns
 only this header and these two documents. See impl/r0_audit_BrawlerCharacterBindings.md §4,
 findings R-1 and R-2.
+(G3, 2026-12-19: `SimulatableBrawler.h`'s comment moved to `SimulatableBrawler-rationale.md` §2,
+with the exclusivity claim corrected there: six of the seven sub-simulations never use the type,
+and the machine is the one that does.)
 
 **And the rename cost nothing.** A namespace needs no include: this header still carries exactly
 one, still compiles standalone (verified at task 78 by compiling a scratch translation unit whose
@@ -219,9 +225,9 @@ at the stamping site (`BrawlerRosterUImpl.cpp` :: `setCharacterBindings`, `movem
 ⛔ **The pre-conversion header said "THIS sub-simulation's own `PhysicsDeclaration`", and that was
 false.** This file declares no sub-simulation, and the sub-simulation named in the sentence
 immediately before it — `dAttackMachineSimulation` — has **no `PhysicsDeclaration` of any kind**
-(the four that do are radial, guard, projectile and movement; `SimulatableBrawler.h:63-69`). The
-correct wording has been at the stamping site all along: *"the movement sub-simulation's OWN
-PhysicsDeclaration bindings"* (the stamp is `BrawlerRosterUImpl.cpp` :: `setCharacterBindings`; the wording moved to `BrawlerSessionGameUImpl-rationale.md` §7.1 and `BrawlerRosterUImpl-rationale.md` §2, the manager's rationale §10 until og-ue-simulationcomponentandmanagersplit task 28). This header inherited the phrase
+(the four that do are radial, guard, projectile and movement; `simulatableBrawler::PhysicsBodies`
+in `SimulatableBrawlerTypes.h`). The correct wording has been at the stamping site all along: *"the
+movement sub-simulation's OWN PhysicsDeclaration bindings"* (the stamp is `BrawlerRosterUImpl.cpp` :: `setCharacterBindings`; the wording moved to `BrawlerSessionGameUImpl-rationale.md` §7.1 and `BrawlerRosterUImpl-rationale.md` §2, the manager's rationale §10 until og-ue-simulationcomponentandmanagersplit task 28). This header inherited the phrase
 from `BrawlerMovementSimulation.h`, where "this sub-simulation" **was** correct, and kept it through
 the move.
 
@@ -272,12 +278,17 @@ that same body for the root declaration, so the identity holds by construction t
 ## 6. The unfiled OGBrawlerHadouken T34 migration, and why its case is weaker than it looks
 
 **The fact is still true.** Radial (`dAttackRadialSimulation::integrate`'s attachment block), guard
-(`DAttackGuardSimulation.h:262`) and projectile (`BrawlerProjectileSimulation.h:474`) still read a
-bare `bindings.parentBodyId`, while the machine sub-simulation takes a `CharacterBindings`. Folding
-a bindings field into every sub-simulation's `RuntimeBindings` would remove that duplication.
+(`dAttackGuardSimulation::integrate`'s parent read) and projectile (the parent check in its hit
+detection pass, `brawlerProjectile::detectProjectileHits`) still read a bare
+`bindings.parentBodyId`, while the machine sub-simulation takes a `CharacterBindings`. Folding a
+bindings field into every sub-simulation's `RuntimeBindings` would remove that duplication.
 
 ⚠ **Three raw line numbers in one sentence** — the most decay-prone construction this header
 carried. They were re-verified exactly at task 78 (2026-09-11); check them before relying on them.
+(G3b, 2026-12-19: none is left. The guard's and the projectile's were replaced by names when
+`DAttackGuardSimulation.h` and `BrawlerProjectileSimulation.h` moved their comments to docs; the
+projectile's read had moved to its hit detection pass at og-netcode-v2-field-defects task 17, so its
+line no longer showed it.)
 
 **But there is no initiative to point at, and the pre-conversion header used to claim there was.**
 The only specification is one prose paragraph, in the OGBrawlerHadouken initiative's backlog at
@@ -286,7 +297,8 @@ The only specification is one prose paragraph, in the OGBrawlerHadouken initiati
 `:962` reads *"Open architectural note (parked, not in T33 scope) — T34"*); and the host initiative
 is itself parked, at *"PHASE 2 COMPLETE — AWAITING USER APPROVAL FOR PHASE 3"* — which is stated in
 that initiative's current_state.md, not its backlog. It is an **UNFILED, PARKED** task, not
-scheduled work. `SimulatableBrawlerTypes.h:41` says the same thing in the tree.
+scheduled work. `SimulatableBrawlerTypes-rationale.md` §2.3 says the same thing (the header's
+comment until G3, 2026-12-19).
 
 ⚠ The pre-conversion header said *"every other mention tags it 'T34 parked'"*. **Three of eight
 do.** The conclusion is unaffected — a section heading that calls the whole note parked is better
@@ -333,6 +345,8 @@ initiative's own tasks 62 and 64, within the preceding two days.** Recent is not
 `BrawlerMovementSimulation.h`'s *"every real consumer sits in or under `simulatableBrawler`"* and
 `SimulatableBrawler.h:41`. A third routed finding,
 `SimulatableBrawler.h:35-36`, still states the **pre-task-13** provenance. See the audit's §4.
+(G3, 2026-12-19: both `SimulatableBrawler.h` comments moved to `SimulatableBrawler-rationale.md`
+§2, corrected there; its R0 table lists them.)
 
 ---
 

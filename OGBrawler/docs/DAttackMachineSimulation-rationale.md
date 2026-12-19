@@ -1,18 +1,34 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 <!-- lint-external-ref: wasProjectileBlockedThisTick -- RETIRED by og-attackstatetransition-cleanup task 4: the inbound-slice flag that drove the projectile-block recoil (guard G-04 of DAttackMachineSimulation-guards.md). It must NOT resolve -->
-<!-- lint-external-ref: hasHitGuard -- RETIRED by og-netcode-v2-field-defects task 9: the radial State field the machine's guard-block recoil used to read. It must NOT resolve; the recoil now reads brawlerInboundHit::DerivedState::wasGuardBlockedThisTick -->
+<!-- lint-external-ref: hasHitGuard -- RETIRED by og-netcode-v2-field-defects task 9: the radial State field the machine's guard-block recoil used to read. It must NOT resolve; the recoil now reads brawlerHitRouting::derivedState::InboundHit::wasGuardBlockedThisTick -->
 <!-- lint-external-ref: glm/vec2.hpp -- the third-party glm header vendored under og-simulation/glm; the lint indexes .h/.cpp, not glm's .hpp -->
 <!-- lint-external-ref: glm/common.hpp -- the third-party glm header vendored under og-simulation/glm; the lint indexes .h/.cpp, not glm's .hpp -->
 <!-- lint-external-ref: current_state.md -- an initiative workspace file (og-brawler-hit-resolution) outside this repository; quoted from the pre-conversion header, not a join this document relies on -->
+<!-- lint-external-ref: brawlerHitRouting::System::postIntegrate -- RETIRED by og-brawler-feature-separation task P4a: routing's empty post hook, deleted when routing took the declared system shape; named only in dated R0 records here. It must NOT resolve -->
+<!-- lint-external-ref: BrawlerInboundHit.h -- DELETED by og-brawler-feature-separation task G2b (2026-12-18): the inbound-hit slice is in HitRoutingDerivedState.h since; kept in dated history and R0 records. It must NOT resolve -->
+<!-- lint-external-ref: brawlerInboundHit::DerivedState -- RENAMED by og-brawler-feature-separation task G2b (2026-12-18): now brawlerHitRouting::derivedState::InboundHit; kept in dated history. It must NOT resolve -->
+<!-- lint-external-ref: derivedState.edit<brawlerInboundHit::DerivedState>() -- history spelled with the inbound-hit slice's name before og-brawler-feature-separation task G2b renamed it (now brawlerHitRouting::derivedState::InboundHit). It must NOT resolve -->
+<!-- lint-external-ref: ctx.game.derived.template edit<brawlerInboundHit::DerivedState>() -- history spelled with the inbound-hit slice's name before og-brawler-feature-separation task G2b renamed it (now brawlerHitRouting::derivedState::InboundHit). It must NOT resolve -->
+<!-- lint-external-ref: Attack/LegacyMachineOracle.h -- a RETIRED file -- retired by og-brawler-feature-separation G2d: A0a's legacy oracle, deleted with the machine differential; §11 records where the frozen copy lived. It must NOT resolve -->
+<!-- lint-external-ref: MachineDifferentialTest-rationale.md -- a RETIRED doc -- retired by og-brawler-feature-separation G2d: the machine differential's doc, deleted with its test; §18 records what it compared at A14. It must NOT resolve -->
 # `DAttackMachineSimulation.h` — rationale
 
 The narrative, the derivations and the provenance for the attack state machine: `DAttackState`,
 `dAttackMachineSimulation::PlayerInputView`, `wantsHeldProjectile`, `wantsProjectile`,
 `followUpSequenceFor` and its two follow-up ids, `followUpPressSequence`, `IntegrationUtils`,
-`swingTickCount`, `State`, `Dependencies`, `launchHadouken`, the three `integrate` variants and
-`dAttackStateName`. The **prohibitions** are in
-`DAttackMachineSimulation-guards.md`; nothing here is a fence. Three sections carry a derivation id
-(`∴D-nn`) because a tag in the header points at them.
+`swingTickCount`, `State`, `Dependencies`, `launchHadouken`, `integrate3` and `dAttackStateName`, and
+the history of the two legacy `integrate` variants og-brawler-feature-separation task A1 deleted (§11). The **prohibitions** are in
+`DAttackMachineSimulation-guards.md`; nothing here is a fence. Until og-brawler-feature-separation task A14
+three sections carried a derivation id (`∴D-nn`) because a tag in the header pointed at them; all three moved
+with their statements (§8.1, §8.2 and §15 are stubs now) and no section here carries a live id.
+
+⚠ **Since og-brawler-feature-separation task A14 (2026-12-08) this header is the core.** Tasks A13 and A14 moved the
+radial's and the projectile's parts into `Attacks/Radial/RadialMachine.h` and
+`Attacks/Projectile/ProjectileMachine.h`, each with its own docs pair, and `integrate3` asks them through eight
+hooks each (§18). The narrative below still describes the machine as one and stays here. Guard ids it names
+were this file's guards doc's; where they moved: G-03, G-05, G-06, G-07 and G-10 are
+`RadialMachine-guards.md` G-01 to G-05, G-08 is `ProjectileMachine-guards.md` G-01, and G-09's classify half is
+`RadialMachine-guards.md` G-06.
 
 **If this file and `DAttackMachineSimulation.h` disagree, the header is authoritative and this file is
 stale.** Fix this file.
@@ -62,7 +78,7 @@ movement → machine. Until og-syncedInput-rework task 3 movement also read this
 > — matching the bindings-as-integrate-param pattern radial/guard/projectile already use.
 
 **The include ban is held by the compiler (measured by task 18).** Re-adding
-`#include "OGBrawler/BrawlerMovementSimulation.h"` to this header fails with `C2653`
+`#include "OGBrawler/Movement/BrawlerMovementSimulation.h"` to this header fails with `C2653`
 (`'dAttackMachineSimulation': is not a class or namespace name`, then a cascade of `C2039`) in every
 translation unit that reaches this header before the movement header. That includes one that
 includes `SimulatableBrawler.h`, the production entry point. The movement header then compiles
@@ -71,8 +87,12 @@ the movement header first. The same holds for an include through any of this hea
 includes, because the failure is in the movement header's own body. So the cycle is not silent: it
 breaks the build in the include order the product uses.
 
-`BrawlerInboundHit.h` is included for `brawlerInboundHit::DerivedState`, which `integrate3` takes as
-a plain by-reference parameter:
+`HitRoutingDerivedState.h` is included for `brawlerHitRouting::derivedState::InboundHit`, which `integrate3` took as a
+plain by-reference parameter until og-brawler-feature-separation task P4b, and has read from its dependencies since
+(`DAttackMachineTypes.h`, whose `Dependencies` lists it, includes the header too). Until og-brawler-feature-separation
+task G2b they were `BrawlerInboundHit.h` and `brawlerInboundHit::DerivedState`, the names the removed comment and its R0
+use. The new header includes `HitEvent.h`, `HitReaction.h`, glm and the standard library, none of which reaches this
+header, so there is still no cycle. The removed comment:
 
 <!-- header lines 19-21 -->
 > [hit-resolution T2] brawlerInboundHit::DerivedState — read by integrate3 as a plain
@@ -80,11 +100,17 @@ a plain by-reference parameter:
 > no include cycle.
 
 **R0.** `BrawlerInboundHit.h` is not "zero-dependency". It includes `glm/vec2.hpp` and
-`OGBrawler/HitReaction.h`, which includes only `<cstdint>`. What is true is that nothing it includes
+`OGBrawler/Attack/HitReaction.h`, which includes only `<cstdint>`. What is true is that nothing it includes
 reaches this header, so there is no cycle. The reason it is a parameter and not an `ExternalDeps`
 entry is a compile error. Measured by task 18: adding it to `Dependencies::External` fails with
 `C2338` "UNOWNED EXTERNAL REF", because `ExternalDeps` resolves out of the serialized `State`
 composite and this slice lives on the `DerivedState` composite.
+
+⚠ **Since og-brawler-feature-separation task P4b** the slice is an `ExternalDeps` entry after all, of
+`Dependencies::ExternalDerived`, which resolves out of the `DerivedState` composite: routing's pre hook owns it there
+(task P4a), and the body of `integrate3` binds `deps.externalDerived.get<brawlerHitRouting::derivedState::InboundHit>()`
+to the local `inboundHit`, beside the ground sample (§17). The measurement above is of `External` and is kept as
+history.
 
 `glm/common.hpp` is included for `glm::abs` (§9). Its trailing label read:
 
@@ -94,7 +120,7 @@ composite and this slice lives on the `DerivedState` composite.
 ```
 
 The machine header also includes the leaf `BrawlerGroundFrame.h` (og-ground-aligned-attacks task 4) for
-`brawlerGround::GroundSample`, the type of `integrate3`'s ground parameter (§17). It is a leaf for the same
+`brawlerGround::GroundSample`, the type of the ground sample `integrate3` reads (§17). It is a leaf for the same
 reason as `BrawlerCharacterBindings.h`: the movement header, which produces the sample, includes this one.
 og-ground-aligned-attacks task 5 added og-simulation's `OGSimulation/SurfaceFrame.h` for the ground-frame
 helpers the two attack writers use (§16), and glm's matrix-transform and 3×3-matrix headers for the
@@ -115,8 +141,9 @@ rotation and `glm::mat3` of the composite swing frame. Since og-input-latency ta
 > an immediate normal swing. This minimum dwell (0.3 s ≈ 18 ticks at 60 Hz) keeps the
 > machine in Attacking for the projectile cast before the normal exit-to-Idle gate fires.
 
-**R0.** The sentinel `kHadoukenSequenceSentinel` is declared in `DAttackSequenceId.h`, which this header
-includes directly (and which the radial header includes too). It is not declared at file scope in
+**R0.** The sentinel `kHadoukenSequenceSentinel` is declared in `AttackId.h` (renamed by
+og-brawler-feature-separation task A14), which this header includes directly (and which
+the radial header includes too). It is not declared at file scope in
 `DAttackRadialSimulation.h`. The rest is true, and 0.3 s is exactly 18 ticks at 60 Hz by
 `swingTickCount`.
 
@@ -134,14 +161,15 @@ rapid-fire period.
 > lift into DAttackMachineSimulationRuntimeTweakables.h is R-P1 cleanup tracked separately.
 
 **R0.** Three corrections:
-* `integrate3` reads the real signal, as a plain by-reference `brawlerInboundHit::DerivedState`
-  parameter, not an `ExternalDeps` entry. Only the legacy `integrate`/`integrate2` still gate on a
-  compile-time `false` (§11).
+* `integrate3` reads the real signal, a `brawlerHitRouting::derivedState::InboundHit`: a plain by-reference parameter,
+  not an `ExternalDeps` entry, until og-brawler-feature-separation task P4b, and an `ExternalDerived` entry since (§1).
+  Only the legacy `integrate`/`integrate2` gated on a compile-time `false`, until og-brawler-feature-separation task A1
+  deleted them (§11).
 * The `HitFlinch` case dwells on `State::m_flinchDuration`, not on this constant. The inbound-hit veto
   copies `inboundHit.flinchDuration` (the routed reaction's dwell) into it. `kHitFlinchDuration` is
   only the default member initialiser of `m_flinchDuration`.
 * `integrate3`'s veto enters `HitFlinch` from **any** state, not from `Idle`/`Attacking` only. It has no
-  origin test. The legacy variants test `!= HitFlinch`.
+  origin test. The legacy variants tested `!= HitFlinch` (deleted by A1, §11).
 
 ---
 
@@ -302,6 +330,10 @@ kHadoukenActionId || wantsHeldProjectile(playerInput)` (§6.4), and the launch i
 the classifier in `Idle`. That is what removes the forward swing the classifier gives a stick inside
 its backpedal cone (`dAttackDirection::kBackpedalConeHalfAngle`, 10°).
 
+⚠ **Since og-brawler-feature-separation task A14** the ordering has a tag. The `Idle` case asks `brawlerProjectile::wantsStart`
+(which is `wantsProjectile`) before `brawlerRadial::wantsStart`, and `break`s after a projectile start: the
+start precedence, guard **G-11**, pinned by `DAttack.StartPrecedence.HeldProjectilePressAtIdleLaunchesAndDoesNotSwing`.
+
 ⚠ **Since og-attackstatetransition-cleanup task 2** the two terms are one function,
 `wantsProjectile(playerInput)`, because the follow-up rule (§14) asks the same question: a press that
 is a projectile input is never a follow-up press. The `Idle` condition is unchanged in value.
@@ -313,7 +345,7 @@ is a projectile input is never a follow-up press. The `Idle` condition is unchan
 
 ⚠ R0, 2026-09-24: "physics queried inside" no longer holds for two of the three. The radial
 (og-netcode-v2-field-defects task 9) and the projectile (task 17) issue no spatial queries: their
-hit detection is `brawlerHitDetection::System`'s. Both still write their own bodies through the
+hit detection is the detection systems' (`brawlerRadial::HitDetectionSystem` and `brawlerProjectile::HitDetectionSystem`; one system until og-brawler-feature-separation task A10b). Both still write their own bodies through the
 physics adapter, and the guard still toggles its shapes.
 
 <!-- header lines 654 -->
@@ -337,6 +369,11 @@ Verified: `dAttackRadialSimulation::integrate` returns on the sentinel before it
 sequence table, after re-parenting the weapon to its owner, and it sets `currenSequenceId` to
 `InvalidAttackSequenceId`. It does not call `setIdlePose` on that path; "idle pose" means the weapon
 is not driven.
+
+⚠ **Since og-brawler-feature-separation task A14** the sentinel is written into the radial's initial conditions by
+`brawlerRadial::onOtherStarted` (it is `brawlerRadial::kOtherAttackStarted`), which `integrate3` calls right
+after `brawlerProjectile::start` and after a relaunch, on the same tick. `launchHadouken` no longer touches the
+radial (§18).
 
 ### 6.3 The commitment window
 
@@ -364,7 +401,7 @@ exactly that trace: one shot on tick 1, `Idle` on tick 19, sequence 4 from tick 
 
 **One definition of "holding back".** `wantsHeldProjectile` is `attackRight` held and
 `inputSequence::stickMatchesStep(moveDirectionWorld, aimDirection, kBackShortcutStep, epsilon)`.
-`kBackShortcutStep` (`GameMotions.h`) is the only step of motion 3 in `kGameMotions`, the matcher's
+`kBackShortcutStep` (`ProjectileMotions.h`) is the only step of motion 3 in `brawlerAttack::gameMotions()`, the matcher's
 back shortcut: within π/8 of dead-back, aim-relative. `inputSequence::stickMatchesStep` is the
 per-entry test `inputSequence::matchSequence` applies, extracted so both call one function. So the
 first shot (the matcher's edge) and every later one (the machine's hold) test the same cone. The
@@ -375,7 +412,8 @@ prohibitions are guard **G-08**.
 `g_moveStickDeadzone`. The machine runs on every peer and in every resimulation, so it may read only
 the wire input and static data; a tweakable can differ between peers. The client already zeroes
 `moveDirectionWorld` below its deadzone, so the machine only has to reject that zero, which
-`dAttackDirection::kMoveMagnitudeEpsilon` does.
+`brawlerAttack::kMoveMagnitudeEpsilon` does (named in the classifier's namespace, `dAttackDirection`, until
+og-brawler-feature-separation task A24d).
 
 **Both routes, one launch.** On the press tick the matcher's trigger and the held test are usually
 both true; either one enters the same `launchHadouken`, once.
@@ -425,6 +463,11 @@ true, the machine fires again: `Attacking -> Attacking`, logged as
   on schedule (`DAttack.AttackTransitions.ProjectileBlockDoesNotFlinchShooter`).
 * **Movement.** The character stays in `Attacking` for the whole stream, so movement stays locked
   (`machineLocksMovement`), as it is for one projectile.
+* ⚠ **Since og-brawler-feature-separation task A14** the repeat and the exit are no longer one `if` / `else if`. The repeat is
+  `brawlerProjectile::whileAttacking`, and the exit runs when neither feature `isBusy`. A relaunch leaves the
+  projectile busy (its id, time 0), so the exit does not run on a repeat tick; without one,
+  `brawlerProjectile::isBusy` is the old `inHadoukenCommitment` and `brawlerRadial::isBusy` the old radial test, so
+  the exit's condition is the old `else if`'s (§18 has the case table).
 
 Pins: `DAttack.AttackTransitions.HeldBackAndAttack2RefiresProjectile` (7 shots, one every period,
 never a real sequence, end tick = shot tick + period) and `DAttack.AttackTransitions.ReleaseStopsFire`
@@ -457,7 +500,8 @@ tick" is true. ⚠ **Since og-netcode-v2-field-defects task 20** the pass is
 and writes the slice inside the tick that reads it, so "set on the prior tick" is no longer literal;
 "about the prior tick" is. The reference to `current_state.md` §D7 points at an initiative workspace outside this
 repository. Its substance is the compile error in §1. "Ahead of the switch" is an ordering, and it
-has no tag.
+has no tag. ⚠ **Since og-brawler-feature-separation task P4b** "passed as a plain integrate3 param" is history:
+`integrate3` reads the slice from `deps.externalDerived` (§1). "NOT via deps.external" stays literally true.
 
 ### 7.2 The two guard-block recoils
 
@@ -471,7 +515,8 @@ arrives the same way:
 > the wire when hit detection moved into brawlerHitDetection::System.
 
 Verified: routing branch 5 copies the radial `DerivedState`'s `guardBlockedThisTick` onto the
-attacker's inbound slice as `wasGuardBlockedThisTick`. `hasHitGuard` exists nowhere in the tree.
+attacker's inbound slice as `wasGuardBlockedThisTick` (since og-brawler-feature-separation task A12b in two steps:
+`brawlerRadial::reportHits` reports the flag and routing writes it). `hasHitGuard` exists nowhere in the tree.
 
 ⚠ **Since og-attackstatetransition-cleanup task 4 (2026-10-04) there is one recoil, not two.** The
 user ruled (2026-10-03) that a blocked projectile does not recoil its shooter. Task 4 deleted the
@@ -511,47 +556,29 @@ any more, so a hit on a block tick stands, with its own reaction and dwell.
 The movement sub-simulation runs **last** in `SimulatableBrawler::integrate`, and the machine runs
 **first**, before the radial. Those two orders are what every derivation below rests on.
 
-### 8.1 The Hadouken entry: no `+ 1` ∴D-01
+### 8.1 The Hadouken entry — re-homed to `ProjectileMachine-rationale.md` §2 (og-brawler-feature-separation task A14)
 
-<!-- header lines 674-679 -->
-> [movement-sim task 84] WRITE SITE 2 of 3, and it has NO `+ 1`. There is no radial
-> here -- the sentinel makes the weapon early-return -- so there is no Invalid arriving
-> a tick late. The machine gates ITSELF on `m_timeInCurrentState < kHadoukenCommitment
-> Seconds`, accumulating `+= dt` from the 0 assigned on the line above with the same
-> `<` predicate swingTickCount replicates, and exits on the first tick the sum reaches
-> the window.
+### ∴D-01 — RETIRED by og-brawler-feature-separation task A14 (2026-12-08): the derivation moved to `ProjectileMachine-rationale.md` §2
 
-Derivation. The machine resets `m_timeInCurrentState` to 0 on the trigger tick T. It adds `dt` at the
-top of every later tick, and it holds `Attacking` while the sum is `< kHadoukenCommitmentSeconds`. So
-it leaves on the first tick where the sum reaches the window, which is
-`T + swingTickCount(kHadoukenCommitmentSeconds, dt)`. The radial set `currenSequenceId` to invalid on
-tick T already (§6.2), so nothing arrives a tick late and there is nothing to add.
-`DAttack.Integrate3.AttackEndTickMatchesTheFirstIdleTick` pins it (18 ticks at 60 Hz).
-⚠ Since og-attackstatetransition-cleanup tasks 4 and 6 that is 45 ticks (§15); the derivation does
-not depend on the length, and the case asserts the relation, not a count.
+**Was:** the derivation of the Hadouken's end tick, `currentTick + swingTickCount(kHadoukenCommitmentSeconds, deltaTime)`
+with no `+ 1`, the tag on that statement in `launchHadouken`.
 
-⚠ **Since og-attackstatetransition-cleanup task 1** the tagged statement is in `launchHadouken`, and
-the repeat (§6.5) is the third route to it, after the matcher's trigger and the held trigger. The
-derivation holds for the repeat unchanged: the repeat resets `m_timeInCurrentState` to 0 on its own
-shot tick T, and the radial was already invalid on T (the sentinel never left). So the next shot, or
-the exit, is on T + `swingTickCount(kHadoukenCommitmentSeconds, dt)`: the value written.
-`DAttack.AttackTransitions.HeldBackAndAttack2RefiresProjectile` pins the write on every shot, and
-`DAttack.AttackTransitions.ReleaseStopsFire` pins the exit after a repeat.
+**Why it retired.** Its subject moved. og-brawler-feature-separation task A13 moved `launchHadouken` into
+`Attacks/Projectile/ProjectileMachine.h` verbatim, with the tag; task A14 gave that header its docs pair and moved
+this section, verbatim after an R0 check, to `ProjectileMachine-rationale.md` §2, which carries that file's D-01.
+⛔ The number 1 is spent in this file.
 
-### 8.2 The `Idle` swing entry: the radial's deactivate tick plus one ∴D-02
+### 8.2 The `Idle` swing entry — re-homed to `RadialMachine-rationale.md` §2 (og-brawler-feature-separation task A14)
 
-<!-- header lines 708-711 -->
-> [movement-sim task 84] WRITE SITE 1 of 3. End tick = the radial's deactivate tick
-> + 1: the edge fires THIS tick (the radial resets its timer to 0 and then adds one
-> dt), it deactivates on `tick + swingTickCount`, and this machine -- which runs
-> BEFORE the radial -- sees that Invalid one tick later and exits then.
+### ∴D-02 — RETIRED by og-brawler-feature-separation task A14 (2026-12-08): the derivation moved to `RadialMachine-rationale.md` §2
 
-Derivation. On tick T the machine writes the new sequence into the radial's `InitialConditions`, and
-the radial, running later on the same tick, takes its edge: `setInitialConditions` resets
-`attackTimer` to 0 and the swing branch adds one `dt`. After k = `swingTickCount(getDuration(), dt)`
-additions, the radial's `<` test fails on tick T + k and it deactivates. The machine runs **before**
-the radial, so it first sees the invalid sequence on tick T + k + 1 and goes `Idle` then. That tick is
-the field's value.
+**Was:** the derivation of the swing's end tick, the radial's deactivate tick plus one, the tag on that statement
+in the `Idle` swing entry.
+
+**Why it retired.** Its subject moved. og-brawler-feature-separation task A13 moved the `Idle` swing entry into
+`Attacks/Radial/RadialMachine.h` verbatim, with the tag; task A14 made it `brawlerRadial::start` and moved this
+section, verbatim after an R0 check, to `RadialMachine-rationale.md` §2, which carries that file's D-01. §8.3's
+"§8.2" is that section now. ⛔ The number 2 is spent in this file.
 
 ### 8.3 The chain
 
@@ -580,7 +607,9 @@ a guard-block tick, and leaves the side-swing path above as it was.
 > [Task 62] Dependencies — OwnedDeps/ExternalDeps layout.
 
 `Dependencies` reads the radial's `State` (for `attackTimer` and `currenSequenceId`) and edits the
-radial's and the projectile's `InitialConditions`. The inbound slice is not in it (§1).
+radial's and the projectile's `InitialConditions`. Its `ExternalDerived` reads two derived slices, as `const`
+references: the ground sample since og-brawler-feature-separation task P3 (§17) and the inbound slice since task P4b
+(§1). Until P4b the inbound slice was not in it.
 
 <!-- header lines 235-244 -->
 > [movement-sim task 32] glm::abs, NOT unqualified abs -- byte-identical to the
@@ -625,10 +654,23 @@ name the origin state. `ogblog::kMaxStringArgBytes` is 32.
 
 ## 11. The legacy `integrate` and `integrate2`
 
-Neither is called in production. `SimulatableBrawler::integrate` calls `integrate3`. The one caller of
-`integrate` is `DAttackAbsQualificationTest.cpp` (the near-pole rig, §9), and `integrate2` has **no
+⚠ **This section is history since og-brawler-feature-separation task A1 (2026-12-07), which deleted
+both from the header.** The quoted blocks below are their pre-conversion comments, kept as the record.
+
+Neither was called in production: `SimulatableBrawler::integrate` calls `integrate3`. The one caller of
+`integrate` was `DAttackAbsQualificationTest.cpp` (the near-pole rig, §9), and `integrate2` had **no
 caller anywhere in the tree**. Both read compile-time `false` placeholders where `integrate3` reads the
 inbound slice.
+
+A1 re-pointed the near-pole rig at `integrate3`, standing still on a flat ground sample with no inbound
+hit. For the rig's three aims, the aim angle and the rotation axis `setRadialSimulationInitialConditions`
+writes are bit-identical to the legacy path's, signed zeros included. Only the radial initial
+conditions' sequence id differs: `dAttackDirection::classify` picks the forward swing (4) for a stick at
+rest, where the legacy path picked 0 for a left press, and no assertion of the rig reads it.
+
+From og-brawler-feature-separation task A0a to task G2d a frozen copy of both functions lived in
+og-brawler-tests, in A0a's legacy oracle (`Attack/LegacyMachineOracle.h`), a test instrument with its own
+definitions, not a caller of these. G2d deleted it with the machine differential that ran it.
 
 <!-- header lines 269-274 -->
 > [hit-resolution T1] Inbound-hit veto. Placeholder signal (always false until T2 threads the
@@ -646,8 +688,8 @@ inbound slice.
 > cancellation) and drop into HitFlinch; the switch below then lands in the HitFlinch case with
 > m_timeInCurrentState freshly reset.
 
-**R0.** In these two variants the placeholder is permanent. T2 gave the real signal to `integrate3`
-only, and as a parameter, not an `ExternalDeps` entry.
+**R0.** In these two variants the placeholder was permanent until A1 deleted them. T2 gave the real
+signal to `integrate3` only, and as a parameter, not an `ExternalDeps` entry.
 
 <!-- header lines 312-314 -->
 > [og-netcode-v2-field-defects task 9] Legacy variant. The guard block now arrives on the
@@ -677,7 +719,8 @@ only, and as a parameter, not an `ExternalDeps` entry.
 
 The four section banners, the `[Task 39]` label above the `SerializableFields` specializations, and six
 inline `/*!sic*/` markers. The markers sat on the two `attackState.attackTimer > 0.3` reads in each of
-`integrate`, `integrate2` and `integrate3`, and not on the `attackTimer < 0.1` reads. They have been there since og-brawler's first public commit, and nothing in
+`integrate`, `integrate2` and `integrate3` (the first two deleted since by og-brawler-feature-separation
+task A1, §11), and not on the `attackTimer < 0.1` reads. They have been there since og-brawler's first public commit, and nothing in
 the tree or its history records what they marked. Candidates, none confirmed: that the timer is the
 radial's value from the previous tick (the machine runs first), or that `0.3` is a `double` literal.
 
@@ -744,11 +787,11 @@ Verified against the tree on 2026-09-23.
 
 | # | pre-conversion lines | the claim | what is true |
 |---|---|---|---|
-| 1 | 31-32 | the Hadouken sentinel lives at file scope in `DAttackRadialSimulation.h` | it is in `DAttackSequenceId.h` |
+| 1 | 31-32 | the Hadouken sentinel lives at file scope in `DAttackRadialSimulation.h` | it is in `AttackId.h` (renamed by og-brawler-feature-separation task A14) |
 | 2 | 40-41 | "T2 threads the real External; T1 gates on a false placeholder" | `integrate3` reads the real signal as a plain parameter; only the legacy variants keep the placeholder |
 | 3 | 41-42, 378, 514, 850 | `HitFlinch` dwells for `kHitFlinchDuration` | it dwells for `State::m_flinchDuration`, copied from the routed reaction |
 | 4 | 41 | the veto transitions `Idle`/`Attacking` → `HitFlinch` | `integrate3`'s veto fires from any state |
-| 5 | 21 | `BrawlerInboundHit.h` is zero-dependency | it includes `glm/vec2.hpp` and `HitReaction.h`; it reaches nothing that includes this header |
+| 5 | 21 | `BrawlerInboundHit.h` is zero-dependency | it includes `glm/vec2.hpp` and `HitReaction.h`; it reaches nothing that includes this header (since og-brawler-feature-separation task G2b the slice is in `HitRoutingDerivedState.h`, which also includes `HitEvent.h`; still no cycle) |
 | 6 | 89 | `(0,0,1)` is "forwards" | it was the up (turn) axis, defaultUp then; forward was `(1,0,0)` (Z-up frame) |
 | 7 | 89-90 | a `(0,0,0)` aim would reach `normalize()` (as what separates the two) | every read of this slice's aim XY-projects first, where both are the zero vector |
 | 8 | 153-154 | 42 × (1/60) lands BELOW `0.7f` | it lands exactly on `0.7f`; the duration is `0.70000005f` |
@@ -759,6 +802,9 @@ Verified against the tree on 2026-09-23.
 
 Also found: two references (20, 591) to `current_state.md` §D7, a file outside this repository. Their
 substance is the compile error in §1.
+
+⚠ **Row 2 since og-brawler-feature-separation task A1:** the legacy variants are deleted, so no variant
+keeps the placeholder (§11).
 
 ⚠ **Task 9 left no false claim in this header.** Its four hunks (the two legacy placeholders, the
 re-pointed projectile-block paragraph, the `Attacking` case's guard-block read) all describe
@@ -807,6 +853,11 @@ followUpPressSequence(playerInput))` when that is not `InvalidAttackSequenceId`.
   and the follow-up test then sees a queue and does nothing. Both buttons on a real swing past 0.3 s
   still give sequence 4.
 
+⚠ **Since og-brawler-feature-separation task A14** `followUpPressSequence` takes the claim as a parameter,
+`followUpPressSequence(playerInput, pressClaimedByAnotherAttack)`, and returns `InvalidAttackSequenceId` when it is
+true. `integrate3` computes it once per `Attacking` tick as `brawlerProjectile::wantsStart(playerInput)`, which is
+`wantsProjectile`, so the value is unchanged (guard **G-09**, now on that line).
+
 The log line keeps its shape, `[Machine.Attacking] queue seq=N (…,timer>0.3,ic=M)`. The button letter
 it used to print (`L` for 2, `R` for 3) is now both buttons' levels, `L=l R=r`, because the button no
 longer decides the sequence.
@@ -849,101 +900,28 @@ follow-up. Both were measured by deleting the gate (the guard's R0).
 
 ### 14.4 Pins
 
-All in `AttackStateTransitionTest.cpp`, tags `[DAttack][AttackTransitions]`:
-`LeftSwingFollowUpWithAttack1`, `RightSwingFollowUpWithAttack2`, `PreviouslyWorkingFollowUpsStillChain`,
-`OppositeOrForwardPressIsNotAFollowUp`, `FirstSwingAfterProjectileIsNormal`,
-`ProjectileInputMidSwingIsNotAFollowUp`, `DualPressCannotHijackProjectile`,
-`FollowUpPressIsTheClassifiedSideWithoutProjectileIntent` and
-`DualPressOnAGuardBlockTickQueuesNothing`. Each one's pre-change result is in
-`AttackStateTransitionTest-rationale.md` §4.
+Tags `[DAttack][AttackTransitions]`, in og-brawler-tests' feature folders since og-brawler-feature-separation task A24b:
+`LeftSwingFollowUpWithAttack1`, `RightSwingFollowUpWithAttack2`, `PreviouslyWorkingFollowUpsStillChain` and
+`OppositeOrForwardPressIsNotAFollowUp` in `RadialAttackStateTransitionTest.cpp`;
+`DualPressCannotHijackProjectile` in `ProjectileAttackStateTransitionTest.cpp`; `FirstSwingAfterProjectileIsNormal`,
+`ProjectileInputMidSwingIsNotAFollowUp`, `FollowUpPressIsTheClassifiedSideWithoutProjectileIntent` and
+`DualPressOnAGuardBlockTickQueuesNothing` in `InteractionAttackStateTransitionTest.cpp`. Each one's pre-change result
+is in §4 of its file's rationale (`RadialAttackStateTransitionTest-rationale.md`,
+`ProjectileAttackStateTransitionTest-rationale.md`, `InteractionAttackStateTransitionTest-rationale.md`).
 
 ---
 
-## 15. The Hadouken commitment is the punish window (og-attackstatetransition-cleanup tasks 4 and 6) ∴D-03
+## 15. The Hadouken commitment — re-homed to `ProjectileMachine-rationale.md` §3 (og-brawler-feature-separation task A14)
 
-**The rulings.** A blocked projectile must not recoil its shooter (§7.2; guards §R, G-04). Instead
-every shot locks its shooter long enough for a blocker close by to punish it (user, 2026-10-03,
-task 4). Task 4 set `kHadoukenCommitmentSeconds` to 0.875 s (53 ticks), sized for a block at the 3 m edge
-of swing reach. The user then shortened it to `0.74167f`, 45 ticks (user, 2026-10-04, task 6), so the
-guaranteed punish now reaches a block within about 2 m. The cost: the rapid-fire stream (§6.5) fires
-one shot per 45 ticks, about 1.33 per second (it was one per 18 ticks before task 4).
+### ∴D-03 — RETIRED by og-brawler-feature-separation task A14 (2026-12-08): the derivation moved to `ProjectileMachine-rationale.md` §3
 
-**Derivation.** The lock must outlast, from the shot tick, the projectile's flight to the blocker, plus
-the blocker's reaction, its input delay and its swing up to the hit:
+**Was:** the derivation of `kHadoukenCommitmentSeconds` (45 ticks as the punish window: k + D_in + r + f), the
+rulings behind it, its pins, and what else the length drives.
 
-`commitment ticks ≥ k + D_in + r + f` = 24 + 6 + 10 + 5 = 45
-
-* **k = 24**, swing start to first hit on a target the blocker aims at. Hit detection registers a
-  target only while the weapon is in the authored segment that holds the target's direction, so k is
-  the start time of the segment holding the aim (local angle 0), counted with `swingTickCount`. For
-  the side swings (sequences 0 and 1) that segment starts at keyframe time 0.4 s: k = 24. For the
-  forward swing (sequence 4) it starts at 0.3 s: k = 18. The slower side swing binds. Distance
-  decides whether the swing reaches at all (0.9 to 3 m), never when it hits.
-* **D_in = 6**, the input delay. An input captured on tick c is applied on c plus the larger of the
-  session floor and the connection tier's delay (`ConnectionTierTable.h`, `ServerInputDelayQueue.h`).
-  The shipped floor is `RelayDelayFloorTicks=6` in `Config/DefaultEngine.ini`, so every player's
-  press lands 6 ticks late. It is a config value, not a sim constant: the pin names it as an
-  assumption and does not read the config.
-* **r = 10**, the reaction budget: 167 ms from seeing the block to pressing.
-* **f = 5**, the flight to the farthest block the lock guarantees. The shot spawns 0.6 m ahead of its
-  shooter and moves 8 m/s, 0.1333 m per tick. Its sphere (radius 0.4) meets the blocker's guard
-  sphere (radius 0.4, 0.3 m above the capsule centre) roughly 0.64 to 0.775 m before the blocker's
-  centre. So a block f ticks after the shot happens with the blocker at about
-  0.6 + 0.1333·f + (0.64 to 0.775) m: for f = 5, 1.9 to 2.0 m.
-
-The numbers k, D_in and the flight formula come from og-attackstatetransition-cleanup task 3's
-research (its §5 and §6). r is the user's choice (task 3's option B: 40 ticks from the block). The
-total, 45, is the user's (task 6). f = 5 is the lead's split of it, keeping k, D_in and r; the user
-may revise it.
-
-**Beyond 2 m the reaction budget shrinks.** Each tick of flight past 5 comes out of r: a side-swing
-punish needs r ≤ 15 − f ticks, a forward-swing punish r ≤ 21 − f. At the 3 m edge of swing reach
-(f = 13) that leaves 2 ticks for a side swing and 8 for a forward swing: possible only when the
-blocker presses before it sees the block. Beyond about 3 m a blocker standing still cannot reach the
-shooter, whatever the lock.
-
-**The literal is a half tick.** 45 ticks exactly would be 45/60 = 0.75 s. A literal on a tick
-boundary can come out one tick off under float accumulation: 0.3 = 18/60 gives 18 only because the
-float sum overshoots. `0.74167f` is 44.5/60 to within a few microseconds and sits half a tick from
-both neighbours, so `swingTickCount` returns 45 at `dt` = `1.f / 60.f` and at the engine's fixed step
-0.016667. `DAttack.AttackTransitions.CommitmentIs45Ticks` pins it: one shot holds `Attacking` for
-exactly 45 ticks at both `dt` values, its end tick is shot tick + 45, and the rapid-fire period is 45.
-
-**The pin.** `DAttack.AttackTransitions.CommitmentLeavesThePunishWindow` computes k from the shipped
-`StaticData` with no physics: for sequences 0, 1 and 4, the segment that holds local angle 0
-(`DAttackRadialSequence::getAttackSegment`), its start keyframe's time
-(`DAttackRadialSequence::getAttackPointTime`), counted with `swingTickCount`. It takes the slowest k
-and checks the commitment against k + 6 + 10 + 5 at both `dt` values. It measures k = 24, 24 and 18.
-The sum is met exactly (45 ≥ 45), with no slack: a commitment one tick shorter (`0.725f`, 44 ticks)
-fails it, and so does a side-swing wind-up one tick longer. Retuning a swing's keyframes, or this
-constant, re-runs the sum.
-
-**What else the length drives.** The same constant is the D-01 end tick (§8.1), so the movement lock
-of a shot lasts 45 ticks; the rapid-fire period (§6.5); and the exit to `Idle` after a single shot.
-
-**Independent of the projectile lifetime.** `brawlerProjectileSimulation::StaticData::maxLifetime` is
-0.875 s (a slot lives 53 ticks). One is how long the shooter is locked, the other how far the shot
-flies. They are different values, and neither may be derived from the other. With the lock shorter
-than the lifetime, two of a stream's shots are in flight at once for 8 ticks (§6.5).
-
-**Range.** Only blocks within about 2 m are guaranteed punishable ("Beyond 2 m" above). Task 3's
-research found blocks happening out to about 8 m, and put the eight blocks in its PIE logs at an
-estimated 3.1 to 4.6 m. A blocker beyond swing reach cannot close the gap in time, and no reach fix
-is planned (user, 2026-10-03).
-
-**No combo after a projectile hit (user, 2026-10-04).** A point-blank projectile HIT does not leave
-its shooter time to land a side swing before the target's 0.65 s stun (`m_projectileHitReaction`,
-hand-authored) ends. Brawler-movement-simulation task 87 chose the 0.65 s for that combo, when the
-lock was 0.3 s. The swing connects 19 ticks after the shooter goes `Idle`: with the shot on tick 1
-and a lock of L ticks, on tick L + 20. The stun is over on tick 41, so the combo needs L ≤ 20. With
-the 45-tick lock the shooter is `Idle` on tick 46 and its swing connects on tick 65, 24 ticks late
-(measured by task 6 with the retired rig; with 53 ticks it was tick 73, 32 late). The user dropped
-the combo under task 4 and kept the 0.65 s stun. The case that pinned the combo,
-HitRouting.ProjectilePointBlankFollowUpWindow, lost its follow-up half; its shot-only half is now
-`HitRouting.ProjectilePointBlankHitStunsOnce`. No test asserts that the combo is impossible: the two
-numbers that rule it out are pinned absolutely instead
-(`DAttack.AttackTransitions.CommitmentIs45Ticks`, and the 0.65 line in
-`HitRouting.ProjectileHitStunsInPlace`). Bringing the combo back means re-choosing one of them.
+**Why it retired.** Its subject moved. og-brawler-feature-separation task A13 moved `kHadoukenCommitmentSeconds`
+into `Attacks/Projectile/ProjectileMachine.h` verbatim, with the tag; task A14 moved this section, verbatim after
+an R0 check, to `ProjectileMachine-rationale.md` §3, which carries that file's D-02. Every "§15" in this file and
+in the test docs names that section now. ⛔ The number 3 is spent in this file.
 
 ---
 
@@ -964,7 +942,7 @@ aim rotation axis (the second bullet).
   renamed it. Task 26 made `simFrame::kTurnAxis` `+Y` and kept this axis's value, built with
   `simFrame::withHeight(glm::vec3(0.f), -1.f)` so its zeros stay `+0`. A `static_assert` after the
   declaration pins those bits (`simFrameDetail::sameBits` against `glm::vec3(0.f, -1.f, 0.f)`), and so do
-  the same assertions after the two other copies of this axis, in `BrawlerHitRoutingSystem.h`'s
+  the same assertions after the two other copies of this axis, in `RadialHitReport.h`'s
   `attackerAimRotation` (in `attackerAimXY` until og-ground-aligned-attacks task 9) and in `DAttackGuardSimulation.h`'s `integrate`. Measured by the task 26 rework:
   `simFrame::kTurnAxis` at any of the three, `-simFrame::kUp` here and `simFrame::kUp * -1.f` in the guard
   sub-simulation each fail to compile (error C2338).
@@ -1055,7 +1033,7 @@ aim rotation axis (the second bullet).
       is unchanged (0 at angle 0, 6.4e-8 at π). Since og-input-latency task 22 the difference at π is 1.75e-7, twice
       `|sin(π)|` of the float π: `simTrig::atan2(1, 4.37e-8)` rounds the half angle to the float π/2 (0x3fc90fdb) where
       `std::atan2` gave the float below it (0x3fc90fda), so the stored angle is the float π itself (derived from
-      those two results; `GroundAlignedMachineTest.cpp`'s pole check, 2e-7 since then).
+      those two results; `InteractionGroundAlignedMachineTest.cpp`'s pole check, 2e-7 since then).
     * **Why it is acceptable.** Every consumer rebuilds the rotation from the pair (`simTrig::rotate(angle, axis)`
       in the radial body, hit detection, the routing and the `up=` log; `glm::rotate` in the visualization), so
       none reads the axis's sign alone. The slope path has always stored whatever `toAngleAxis` returns, and one path replaces two.
@@ -1080,18 +1058,25 @@ aim rotation axis (the second bullet).
 
 ## 17. The ground sample parameter (og-ground-aligned-attacks task 4)
 
-`integrate3` takes a last parameter `const brawlerGround::GroundSample& ground` (`BrawlerGroundFrame.h`),
-the brawler's ground normal for this tick. `SimulatableBrawler::integrate` computes it once per tick,
-before this call, with `brawlerMovementSimulation::sampleAttackGround`, and passes the same sample to the
-guard sub-simulation. Like the inbound slice it is a plain by-reference parameter, not an `ExternalDeps`
-entry: it is not state and has no owner, it is re-sampled from wire-restored movement state every tick
-(`BrawlerGroundFrame-rationale.md` §2).
+`integrate3` reads the brawler's ground normal for this tick, a `const brawlerGround::GroundSample&`
+(`BrawlerGroundFrame.h`), from its dependencies: the first line of its body binds
+`deps.externalDerived.get<brawlerGround::GroundSample>()` to the local `ground`. The sample is the `GroundSample` slice
+of the composite's `DerivedState`, written once per tick, before the machine, by the ground sample's sub-simulation
+`brawlerGround::SubSimulation` (`GroundSampleSubSimulation-rationale.md`) with
+`brawlerMovementSimulation::sampleAttackGround` (through `brawlerMovement::attackGroundOf` since
+og-brawler-feature-separation task A6); the guard reads the same slice. It is off the wire and re-sampled from
+wire-restored movement state every tick (`BrawlerGroundFrame-rationale.md` §2). Until og-brawler-feature-separation task
+P3 it was `integrate3`'s last parameter, `const brawlerGround::GroundSample& ground`, a plain by-reference parameter
+like the inbound slice: `SimulatableBrawler::integrate` computed it before the sub-simulations ran, and the tick context
+carried it. Since og-brawler-feature-separation task P4b the inbound slice is read the same way, from
+`deps.externalDerived` (§1).
 
 `integrate3` forwards it to every `launchHadouken` and `setRadialSimulationInitialConditions` call it
 makes, because those are the two places an attack's frame is fixed: the Hadouken launch writes the
 projectile's spawn position and direction, and the radial initial conditions fix the swing plane for the
-whole swing. The legacy `integrate` and `integrate2` (§11) pass a default `brawlerGround::GroundSample{}`,
-which is `simFrame::kUp`, so they keep their flat behaviour whatever the ground.
+whole swing. The legacy `integrate` and `integrate2` (§11) passed a default `brawlerGround::GroundSample{}`,
+which is `simFrame::kUp`, so they kept their flat behaviour whatever the ground, until
+og-brawler-feature-separation task A1 deleted them.
 
 Both receivers use the sample since og-ground-aligned-attacks task 5 (task 4 added the parameter and
 ignored it): `setRadialSimulationInitialConditions` builds the swing frame and `launchHadouken` the launch
@@ -1101,3 +1086,101 @@ Until og-ground-aligned-attacks task 10 the initiative's compile-time knob was o
 sample was `kUp` in any case and no value the machine wrote changed; since the flip the sample is the
 walkable ground's face normal, and off flat ground the swing frame and the launch follow it. Task 14
 deleted the knob.
+
+
+---
+
+## 18. The core and its two features (og-brawler-feature-separation task A14)
+
+**The shape.** `integrate3` keeps every transition that is not one attack's: the inbound-hit veto, the guard-block
+recoil, the exit to `Idle`, the flinch dwells. Each attack answers eight hooks (`RadialMachine-rationale.md` §1,
+`ProjectileMachine-rationale.md` §1). The core never reads an attack's id range or initial conditions except through
+them, and never passes one attack's state to the other.
+
+| where | the core's calls, in order |
+|---|---|
+| inbound hit | log, `HitFlinch`, time 0, the hit's reaction and dwell, active id `InvalidAttackSequenceId`; then `brawlerRadial::cancel`, `brawlerProjectile::cancel` |
+| `Idle` | if `brawlerProjectile::wantsStart`: `brawlerProjectile::start`, `brawlerRadial::onOtherStarted`, `break`; else if `brawlerRadial::wantsStart`: `brawlerRadial::start`, and if it started `brawlerProjectile::onOtherStarted` |
+| `Attacking`, guard block | log, `GuardFlinch`, time 0, active id invalid, each `cancel`; no `break` (the rest of the case runs, as before) |
+| `Attacking` | `pressClaimedByAnotherAttack = brawlerProjectile::wantsStart` (G-09); `brawlerRadial::whileAttacking`; if `brawlerProjectile::whileAttacking` relaunched, `brawlerRadial::onOtherStarted`; if neither `isBusy`: `brawlerProjectile::chain`, else `brawlerRadial::chain`, else the exit to `Idle` (log, active id invalid, `Idle`, time 0, each `cancel`) |
+
+**The start precedence** is the order of the two `wantsStart` tests (G-11, §6.1).
+
+**The exit is the old one.** Before A14 it was `if (repeat) relaunch; else if (!inHadoukenCommitment && radial idle)
+{ chain or Idle }`. Now `isBusy` is asked after `whileAttacking`:
+
+| relaunch | radial busy | queued | before | after |
+|---|---|---|---|---|
+| yes | any | any | relaunch; the `else if` is skipped | relaunch; `brawlerProjectile::isBusy` is true (its id, time 0): no exit |
+| no | yes | any | the `else if` is false (radial not idle) | `brawlerRadial::isBusy` is true: no exit |
+| no | no | yes | chain, unless in the commitment | `brawlerProjectile::isBusy` is the commitment test; if false, `brawlerProjectile::chain` is false and `brawlerRadial::chain` chains |
+| no | no | no | `Idle`, unless in the commitment | as before, then `Idle` |
+
+Without a relaunch nothing between the old commitment test and the new `isBusy` writes the state they read, so the two
+read the same values.
+
+**What changed in write order.** Only between independent fields, and every changed field was compared every tick by
+the machine differential (`MachineDifferentialTest-rationale.md`, deleted by og-brawler-feature-separation task G2d):
+* A projectile start or relaunch writes the radial's initial conditions after the machine `State` and the spawn
+  request, not between them (`ProjectileMachine-rationale.md` §1). Neither is read in between.
+* The exit to `Idle` also clears the queue now (`brawlerRadial::cancel`). The queue is already invalid there: the exit
+  runs only when `brawlerRadial::chain` found nothing queued.
+* The hit and guard-block cancels keep their order: active id, queue, the radial's initial conditions.
+
+**The ids.** `AttackId.h` (the shared id domain, renamed by A14) adds `brawlerAttack::AttackIdRange`
+and `brawlerAttack::disjoint`, with `static_assert`s on both. Two `static_assert`s in this header hold the pairing of the
+features' ids: the radial's `{ 0, 5 }` and the projectile's `{ kHadoukenSequenceSentinel, 1 }` are disjoint, and
+`brawlerRadial::kOtherAttackStarted` is the projectile's one id, so `State::m_activeAttackSequence` and the radial's
+`InitialConditions::activeAttackSequence` still agree on every tick (the pairing invariant: the machine differential
+checked it until og-brawler-feature-separation task G2d, and
+`PresentationRegistration.ThePoseCarriesTheRadialInitialConditionsActiveSequenceOnEveryTick` compares the two on every
+tick of three golden scenes). No id value changed.
+
+**Pins.** `DAttack.StartPrecedence.HeldProjectilePressAtIdleLaunchesAndDoesNotSwing` and
+`DAttack.StartPrecedence.GuardBlockWhileTheRadialIsIdleFallsThroughToIdle` (`StartPrecedenceTest-rationale.md`), both
+written and seen green on the code before A14; and the machine differential, bit-equal in both loops.
+
+---
+
+## 19. `SubSimulation` (og-brawler-feature-separation task A22)
+
+`struct SubSimulation`, at the end of the namespace, is what is left of the machine's block in
+`SimulatableBrawler::integrate`. og-simulation's `integrateSubSimulation` (`SubSimulationList.h`) builds `ctx.deps`
+from `Dependencies` and the two composites (the derived one since P3, for the ground sample), and `ctx.input` from
+`PlayerInputView::from`; `integrate(ctx)` builds the utils as a named `const` local (`SimulationAllInput` refuses a
+temporary) and makes the one call, `dAttackMachineSimulation::integrate3`, qualified (an unqualified `integrate3` would
+be looked up in the struct first), with the block's arguments in the block's order: six until P3, five from P3 to P4b,
+four since (the sixth, the ground sample, is read from `ctx.deps` since P3, §17, and the fifth, the inbound slice,
+since P4b, §1). It declares no `PhysicsDeclarations`: the machine owns no body.
+Its context is the brawler's `TickContext` (`TickContext-rationale.md`).
+
+| the block's argument (og-brawler `536f40e`) | now |
+|---|---|
+| `dt` | `ctx.game.dt` |
+| `AllInput<PhysAdapterT>(machineInput, machineUtils)` | `AllInput<…>(ctx.input, utils)` |
+| `deps` | `ctx.deps` |
+| `m_characterBindings` | `ctx.game.characterBindings` |
+| `derivedState.edit<brawlerInboundHit::DerivedState>()` | none since og-brawler-feature-separation task P4b: `integrate3` reads it from `ctx.deps` (§1); from A22 to P4b, `ctx.game.derived.template edit<brawlerInboundHit::DerivedState>()` |
+| `ground` | none since P3: `integrate3` reads it from `ctx.deps` (§17); from A22 to P3, the tick context's `ground` member |
+
+Two comments of the old block move here with it:
+
+* **The tick in the utils.** [movement-sim task 84] The tick joins `dt` in the machine's utils, the projectile's and the
+  movement sub-simulation's shape: the machine writes `State::m_attackEndTick`, an absolute tick, on every radial edge
+  (`brawlerRadial::start` and `brawlerRadial::chain` in `RadialMachine.h`), and on every Hadouken launch
+  (`launchHadouken` in `ProjectileMachine.h`). §4's entry on `IntegrationUtils::m_currentTick` says why only the machine can compute it.
+* **The inbound-hit slice.** [hit-resolution T2] The routing system (`brawlerHitRouting::System::preIntegrate`,
+  hit-resolution T3) resets and writes it this step, before any character integrates; `integrate3` reads it, by
+  `const&`, to drive `HitFlinch`. Until og-brawler-feature-separation task P4b it was a plain by-reference argument, as
+  the character bindings are, not an `ExternalDeps` entry, and the context handed it through `edit<>()`, as the
+  block did; since P4b the machine's `ExternalDerived` lists it and the call passes nothing for it (§1,
+  `TickContext-rationale.md` §2).
+
+**`IntegratesBefore` (og-brawler-feature-separation task A23).** `SubSimulation` also declares
+`IntegratesBefore = SubSimulationList<brawlerMovementSimulation::SubSimulation>`; guard G-12 says why. The header names
+movement's `SubSimulation` through a forward declaration beside `class DAttackRadialSequence;`, not through an include:
+the movement header includes this one, so including it here would cycle (§1). og-simulation's order check compares the
+list's types with `std::is_same`, so the declared type is never completed here. The header includes
+`OGSimulation/SubSimulationList.h` for `SubSimulationList`. Since A23 the composite runs its `SubSimulation`s (six, and
+seven since P3 put the ground sample's first) as one list, `simulatableBrawler::SubSimulations`, through og-simulation's `integrateSubSimulations`, which calls
+`integrateSubSimulation` for each in list order.

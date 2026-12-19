@@ -20,89 +20,17 @@ the tests win.
 
 ---
 
-## 1. The block predicate, moved verbatim ∴D-01
+## 1. The block predicate — re-homed to `HoldGuard-rationale.md` (og-brawler-feature-separation task A5)
 
-`projectileGuardBlocks` is the classification `brawlerProjectileSimulation::integrate` ran,
-statement for statement. Its operands:
+### ∴D-01 — RETIRED by og-brawler-feature-separation task A5 (2026-12-07): the derivation moved to `HoldGuard-rationale.md` §5
 
-<!-- BrawlerProjectileSimulation.h lines 498-499 at feee368 -->
-```
-            // T29 — classify guard hits inside the front cone as BLOCKS; everything
-            // else (guard outside the cone, or a plain body hit) is a damage hit.
-```
-<!-- BrawlerProjectileSimulation.h lines 504-507 at feee368 -->
-```
-                // The guard sim rotates the guard body so its forward axis (the first
-                // column of the rotation matrix) points along the target character's
-                // aim direction (see DAttackGuardSimulation.h). The guard body sits at
-                // the character root, so its translation IS the character position.
-```
-<!-- BrawlerProjectileSimulation.h lines 515-517 at feee368 -->
-```
-                // Direction the projectile is travelling INTO the guard is -spawnDir
-                // (spawnDir is the unit launch/travel direction). A guard facing the
-                // incoming projectile (forward ≈ -spawnDir) yields a near-zero angle.
-```
+**Was:** the derivation of `projectileGuardBlocks`, the tag on its declaration: its operands, the guard's plane, the
+zero projection and the pins.
 
-⚠ **R0, 2026-09-24.** The guard transform claim was re-read from `dAttackGuardSimulation::integrate`:
-it writes `rotate(aimAngle, aimRotationAxis)`, the rotation that takes the default forward to the
-aim, with the root translation in column 3, on every tick. Column 0 is the aim only because the
-default forward is the X axis; that value was not re-read here. *(og-ground-aligned-attacks task 6:
-off flat ground the transform is no longer `rotate(aimAngle, aimRotationAxis)` alone. It is
-`glm::mat4(surfaceFrame::tiltMatrix(ground.normal))` times it, G(n)·A(h), with the translation put in
-after the product, so the forward column is the aim projected into the ground plane and the up column
-is the ground normal n. On flat ground the product is not taken and the transform is the rotation
-above. Task 8 reads that up column, §1 "The guard's plane".)* *(og-sim-metres-yup task 5a: the
-forward is now read as `simFrame::forwardColumn(guardTransform)` (`SimulationFrame.h`), the column at
-`kForward`'s index with `kForward`'s sign. In the Z-up frame it was routed in that was column 0, bit for bit, so the
-classification was unchanged; in the Y-up frame (shipped since og-sim-metres-yup task 19) it is column 2 negated, where column 0 would be the
-guard's right.)* "The front cone" is the MIDDLE
-section since T31 (`StaticData::guardMiddleSectionHalfAngle`, 0.25 rad), not the radial's outer
-cone.
-
-**Why it is not `wouldGuardBlock`.** The radial's predicate falls through on NaN and tests two
-sections; this one length-guards the forward and clamps the dot product. User ruling R2 = (i):
-move it unchanged, and unify the two in Backlog task 22 (guards G-06). The pins are
-`BrawlerProjectile.BlockOnGuardFront`, `DamageOnGuardBack`, `DamageOnGuardSide` and
-`BlockIndicatorAtInnerCircle`, whose assertions did not change; only their helper now runs this
-pass before `integrate`. *(og-ground-aligned-attacks task 20b: `DamageOnGuardSide`'s shot was pitched pi/4
-in the vertical plane, in the Z-up frame it was written in and in the Y-up one. Since OQ17 (b) below a
-facing guard blocks a pitched shot, so the case now turns its shot pi/4 to the guard's side in the
-horizontal plane; its assertions did not change.)*
-
-**The guard's plane (og-ground-aligned-attacks task 8, design §3.3; every guard since task 20b, OQ17
-(b)).** The angle is measured in the plane of the guard, whose up is
-`surfaceFrame::surfaceUpOf(guardTransform)`, the pose's image of `simFrame::kUp` (the ground normal on
-a slope, by the task 6 pose above). `incoming = -spawnDir` is projected onto that plane
-(`incoming -= guardUp * dot(incoming, guardUp)`). A zero projection (a shot along the guard's up)
-returns `false`: the shot lands. Otherwise the projection is normalized, and the clamp, `simTrig::acos` and
-half-angle test run on it.
-* **Why the plane.** Rotating a flat configuration by the ground tilt gives the same outcome on the slope
-  (the conjugation identity, 2000 seeded shots). The 3-D angle does not: a shooter on flat ground firing
-  head-on into a guard on the 30° plane meets it at 30°, outside the 0.25 rad middle section, and could
-  never be blocked; in the guard's plane the angle is about 0 and it is blocked.
-* **One branch since task 20b.** Task 8 kept a flat branch: a flat guard used `-spawnDir` and the 3-D
-  angle, by the initiative's flat rule, so a pitched shot into a flat guard counted its pitch. No shot was
-  pitched while the initiative's knob was off; since the flip (task 10) a shot launched along a slope is
-  (task 5, `G·h_L`). So a shooter on the 30° plane firing down at a defender on the flat foot met a facing
-  guard at 30° and could never be blocked head-on, the mirror of the case above (design §11 OQ17). The
-  user ruled OQ17 (b) on 2026-11-01 ("yes go ahead with b"): the flat gate (guard G-09, retired) is gone
-  and the projection runs for every guard. A horizontal shot into a flat guard gets the same decision as
-  before; its direction can move in the last bits (a unit vector is normalized again), which could flip a
-  block only exactly at the 0.25 rad edge.
-* **The zero projection.** Before task 20b only a tilted guard could reach it, and task 8 measured the
-  explicit return inert there. Since task 20b a vertical shot onto a flat guard reaches it too, and the
-  return is load-bearing (guards G-12): with it deleted, `projectileGuardBlocks(guard, ±guardUp, pi)`
-  returned `true` in the test build.
-* **The pins** (`GroundAlignedProjectileBlockTest.cpp`, task 20b): a shot pitched ±30° (an along-slope
-  launch) into a facing flat guard blocks, 16 of 16, where the 3-D angle (at least 0.5235984 rad) never
-  did; the same shots into a flat guard turned 0.3 rad away are hits, 32 of 32, and at 0.2 rad blocks; a
-  shot along a flat guard's up is a hit with no marker, and the predicate says "not blocked" even with a
-  half angle of pi. Task 8's flat grid is re-stated as `FlatGuardBlocksInItsPlaneAndKeepsTodaysMarkerBits`:
-  its outcome oracle is today's predicate on the shot's horizontal direction, all 1260 shots block (the 504
-  pitched ±0.3 rad ones only in the plane), and every block marker keeps today's bits.
-
-`projectileGuardBlocks` has no caller outside this pass (task 8 grep over `Source/` and `Plugins/`).
+**Why it retired.** Its subject moved. og-brawler-feature-separation task A4 moved `projectileGuardBlocks` into
+`Guard/HoldGuard.h` verbatim, with the tag; task A5 put it in `brawlerGuard::hold`, and moved this section, verbatim
+after an R0 check, to `HoldGuard-rationale.md` §5, which carries that file's D-01. The pass now asks
+`brawlerGuard::respond` (`GuardSeam.h`) with a `brawlerGuard::Missile`. ⛔ The number 1 is spent in this file.
 
 The block MARKER (T30, the inner-circle entry point) is not computed here. The pass hands the
 guard body's translation to `integrate` in `SlotDetection::targetRootPosition`, and `integrate`
@@ -148,7 +76,7 @@ pre-task tree:
 
 The detector walks the shooters in the sorted order the system hands it, but no step above reads
 anything an earlier shooter wrote, so the outcome is the same in any order. The sort
-(`BrawlerHitDetectionSystem-guards.md` G-11) is kept as a fence, not because this pass needs it.
+(`ProjectileHitDetectionSystem-guards.md` G-03) is kept as a fence, not because this pass needs it.
 
 **What the pass writes.** Only `DerivedState::detectedThisTick` of each shooter, reset first
 (G-01). `integrate` reads it in the same step, ends the slot with `endReason` equal to the outcome
@@ -175,7 +103,7 @@ collision-channel setup, which was read, not measured. The code did not change; 
 ## 3. Timing: the step's OWN tick, and the reaction lands in the same step
 
 The pass queries each slot at its closed-form position on `step.getTick()`, in that step's
-`preIntegrate` (`BrawlerHitDetectionSystem-guards.md` G-14). `integrate` of the same step snaps
+`preIntegrate` (`ProjectileHitDetectionSystem-guards.md` G-04). `integrate` of the same step snaps
 the body to that same position and ends the slot there. Consequences, measured in
 HitRouting.ProjectilePointBlankFollowUpWindow (fire on tick 1, target at point blank):
 
@@ -308,7 +236,7 @@ sub-simulation's `attachmentOffset`), so the spheres are concentric. The Jolt ad
 `simulatableId`, `declarationIndex`, `shapeIndex`, …) first, then −penetration. The two shapes share the
 character's `simulatableId`, and `joltTickWorldHost::slotTemplateOf` numbers the declarations in the
 physics composite's order, where `dAttackRadialSimulation::PhysicsDeclaration` comes before
-`dAttackGuardSimulation::PhysicsDeclaration` (`SimulatableBrawler.h`). So whenever a report holds both,
+`dAttackGuardSimulation::PhysicsDeclaration` (`SimulatableBrawlerTypes.h`). So whenever a report holds both,
 the weapon's `body` entry is first, and the shot hit through a raised, facing guard. The guard shell is
 0.1 m thick and a shot flies at 8 m/s, so at any tick rate below 80 Hz it moves further than the shell per
 tick and can reach both spheres on its first overlapping tick.
@@ -338,7 +266,7 @@ none of them a `body` entry first with a guard entry behind it, and every shot h
 guard (`dot(spawnDir, guardUp) = 0`), so neither rule of task 20b moves them. Both goldens are exact.
 
 **What did not change.** The projectile's hurtbox is still the two spheres; projectiles get no capsule
-test (the user's request was the melee band, task 20, `BrawlerHitDetectionSystem-rationale.md` §11). It
+test (the user's request was the melee band, task 20, `RadialHitDetection-rationale.md` §5). It
 is an open question for G4.
 
 **The pins** (`BrawlerProjectileHitDetectionTest.cpp`, task 20b). Each runs a scripted report through
@@ -356,3 +284,24 @@ predicate that read either body instead of the struck character's guard would ch
 
 **The wire.** Together with §1's plane rule this changes which shots are blocked without moving a byte,
 so the correction version went 13 → 14 (`CorrectionStateBufferCodec.h`).
+<!-- lint-external-ref: correctionStateBuffer::kWireFormatVersion -- deleted by og-brawler-feature-separation task W4b (og-simulation's correction-state constant; the brawler declares its state version since W3); kept in the history -->
+
+---
+
+## 7. The namespace: `brawlerProjectile` (og-brawler-feature-separation task A10a)
+
+Since og-brawler-feature-separation task A10a (2026-12-09) `ProjectileShooter`, `projectileShooterOf` and
+`detectProjectileHits` are in namespace `brawlerProjectile`, the projectile feature's: its machine hooks and the report function
+`brawlerProjectile::reportHits` (routing's branch 3, its routing function until og-brawler-feature-separation task A12b)
+are there too. Until A10a they were in `brawlerHitDetection`, the hit-detection
+system's namespace, because the pass began (og-netcode-v2-field-defects task 17) as that system's second half. The
+system that calls it now is `brawlerProjectile::HitDetectionSystem` (`ProjectileHitDetectionSystem.h`), in the same
+namespace, so it calls the pass unqualified.
+
+Until og-brawler-feature-separation task A24c the header ended with three using-declarations in `brawlerHitDetection`,
+one per name. They kept every caller that named the old namespace building unedited: the old hit detection system, which
+called the three unqualified from inside that namespace, and three og-brawler-tests files that called the pass through
+the old namespace (`BrawlerProjectileHitDetectionTest.cpp`, `BrawlerProjectileSimulationTest.cpp`,
+`GroundAlignedProjectileBlockTest.cpp`). og-brawler-feature-separation task A10b deleted the old system. A24c re-spelled
+the three test calls `brawlerProjectile::detectProjectileHits` and removed the declarations, so the three names are
+reached only through `brawlerProjectile`.
