@@ -1391,11 +1391,15 @@ its subject was re-triaged as rationale rather than a fence, so they now land on
 | `BrawlerCharacterBindings-guards.md:230` | `BrawlerMovementSimulation.h:43-44`, quoted verbatim | the fence is deleted (G-18) — **dangles** | <!-- lint-anchor-ignore: this row CITES a citation -- the pair is `<another doc>:line :: <this header>:line`, i.e. exactly the dangling inbound pointer the row exists to report. The first element is a .md by construction, which the PAIR rule cannot accept. -->
 | `BrawlerMovementVisualization.h:334` | *“the derivation is at `kProbeShrink`”* | lands on **G-03**, which is the prohibition; the derivation is in the rationale doc — **two hops, wrong doc** |
 | `BrawlerMovementVisualization.h:424` | *“`BrawlerMovementSimulation.h`’s `kProbeShrink` block”* | same |
-| `SimulatableBrawlerTypes.h:266` | *“Read `hoverPullDownAccel`’s comment in …”* | that member carries no tag — **dangles** |
-| `SimulatableBrawlerTypes.h:262-267` | *“Read `hoverPullDownAccel`’s comment … before moving it”* | same |
-| `SimulatableBrawlerTypes.h:284` | *“read `hoverDampingRatio`’s comment in …”* | that member carries no tag — **dangles** |
+| `SimulatableBrawlerTypes.h:266` | *“Read `hoverPullDownAccel`’s comment in …”* | that member carries no tag — **dangles** | <!-- lint-anchor-ignore: a pre-G3 line of SimulatableBrawlerTypes.h, which og-brawler-feature-separation G3 converted (2026-12-19); this row records the dangling pointer as it stood -->
+| `SimulatableBrawlerTypes.h:262-267` | *“Read `hoverPullDownAccel`’s comment … before moving it”* | same | <!-- lint-anchor-ignore: a pre-G3 line of SimulatableBrawlerTypes.h, which og-brawler-feature-separation G3 converted (2026-12-19); this row records the dangling pointer as it stood -->
+| `SimulatableBrawlerTypes.h:284` | *“read `hoverDampingRatio`’s comment in …”* | that member carries no tag — **dangles** | <!-- lint-anchor-ignore: a pre-G3 line of SimulatableBrawlerTypes.h, which og-brawler-feature-separation G3 converted (2026-12-19); this row records the dangling pointer as it stood -->
 | `RoundVsPacketBudgetTest.cpp:475` | *“recorded at the “ADDING A MOVEMENT MODEL” block”* | the block is gone — **dangles** | <!-- lint-anchor-ignore: the old RoundVsPacketBudgetTest.cpp's line; og-input-latency task P5-26 re-based the file, so the pointer is history twice over -->
 | `OgTagAliases.cpp:30` | *“Task 11 shipped an “ADDING A MOVEMENT MODEL” instruction”* | past tense; survives as history, but the block it names is gone |
+
+(G3, 2026-12-19: the comment the three `SimulatableBrawlerTypes.h` rows cite moved to
+`SimulatableBrawlerTypes-rationale.md` §8.3, which now points at `BrawlerMovementSimulation-rationale.md` §7, ∴D-03
+and ∴D-04, instead of the header.)
 
 ⭐ **The mechanism, stated so it is not re-discovered.** The measured lesson from the phase so far
 is that the one thing surviving every scale of decay is *a tag at the named declaration*. That

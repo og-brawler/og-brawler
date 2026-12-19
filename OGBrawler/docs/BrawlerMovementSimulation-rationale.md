@@ -819,10 +819,10 @@ with its value before and after the edit and the two lists diffed byte-identical
 > ⛔ `OGBrawlerUECharacter.cpp:69` does not contain `InitCapsuleSize`; `:69` is a `// ====`
 > separator. The call is at **`:96`**, `InitCapsuleSize(42.f, 96.0f)`, re-verified
 > 2026-09-11. ⚠ The identical wrong number is duplicated verbatim at
-> `SimulatableBrawlerTypes.h:279` — **routed, not fixed.**
+> `SimulatableBrawlerTypes.h:279` — **routed, not fixed.** <!-- lint-anchor-ignore: the pre-G3 SimulatableBrawlerTypes.h line R0-06 recorded; og-brawler-feature-separation G3 converted the header (2026-12-19) -->
 >
 > ⭐ The `42 / 96` contract is stated at **four** sites and the values agree at all four:
-> this header, `SimulatableBrawlerTypes.h:279`, and `OGBrawlerUECharacter.{h:62,cpp:82}` —
+> this header, `SimulatableBrawlerTypes.h:279`, and `OGBrawlerUECharacter.{h:62,cpp:82}` — <!-- lint-anchor-ignore: the pre-G3 SimulatableBrawlerTypes.h line R0-06 recorded; og-brawler-feature-separation G3 converted the header (2026-12-19) -->
 > the last two opening *"⛔⛔ 42 / 96 IS A CONTRACT"*. Two carry the stale line number and
 > two do not.
 
@@ -836,6 +836,9 @@ call. After the conversion that call happens to sit at `OGBrawlerUECharacter.cpp
 og-ground-aligned-attacks tasks 21 to 21e among them) moved it again: on 2026-11-05 it is
 `OGBrawlerUECharacter.cpp:177`, the line under G-01's tag, so the `:69` in the two carried quotes is stale once
 more. The quotes are kept verbatim; cite G-01.
+
+(G3, 2026-12-19: `SimulatableBrawlerTypes.h`'s copy of the contract, which by then carried no line number, moved to
+`SimulatableBrawlerTypes-rationale.md` §8.5.)
 
 
 <!-- header lines 485-487 -->

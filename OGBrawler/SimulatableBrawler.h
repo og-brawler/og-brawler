@@ -1,5 +1,6 @@
 #pragma once
 // SPDX-License-Identifier: BUSL-1.1
+// docs/SimulatableBrawler-rationale.md · docs/SimulatableBrawler-guards.md
 
 #include "OGSimulation/OGExport.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
@@ -34,14 +35,6 @@ public:
     const simulatableBrawler::AllState& getVizState() const { return m_vizState; }
     simulatableBrawler::AllState& editVizState() { return m_vizState; }
 
-    // Per-character bindings (T33). Populated ONCE at registration time
-    // (OGBrawlerSimulationManager::tryRegister) from the authoritative parentBodyId.
-    // Consumed by the machine sub-sim's integrate3 (the Hadouken trigger reads the
-    // capsule transform on-demand from it). [movement-sim task 62] Defined in
-    // BrawlerCharacterBindings.h, the leaf header — it is NOT in BrawlerMovementSimulation.h
-    // any more. [movement-sim task 64] And the namespace is `simulatableBrawler`, not
-    // `brawlerMovementSimulation`: the old name recorded a file the struct passed through, and
-    // movement is the one sub-sim that never uses the type. The leaf header says why.
     void setCharacterBindings(const simulatableBrawler::CharacterBindings& cb) { m_characterBindings = cb; }
     const simulatableBrawler::CharacterBindings& getCharacterBindings() const { return m_characterBindings; }
 
@@ -86,17 +79,8 @@ void SimulatableBrawler::integrate(
     auto& state        = m_allState.editState();
     auto& derivedState = m_allState.editDerivedState();
 
-    // [og-ground-aligned-attacks task 4, og-brawler-feature-separation P3] THE PER-TICK GROUND SAMPLE is
-    // no longer taken here: brawlerGround::SubSimulation, the first entry of SubSimulations, takes it
-    // before the machine from the same wire-restored movement State and writes it into DerivedState,
-    // where the machine and the guard read it. rooted stays a pre-step: a function of the input, not a slice.
     const bool rooted = brawlerGuard::rootsCharacter(input);
 
-    // [og-brawler-feature-separation A22, A23] The tick context, built once: og-simulation's
-    // integrateSubSimulations runs SubSimulations (the member alias of simulatableBrawler::SubSimulations)
-    // in list order and, for each, builds its dependencies, input view, static data and bindings from it;
-    // each SubSimulation::integrate(ctx) builds its utils and makes its one call. dt, tick and rooted are
-    // const members.
     brawlerCharacter::TickContext<PhysAdapterT, QueryAdapterT, simulatableBrawler::StaticData, decltype(m_physics)> tickContext{
         .state             = state,
         .input             = input,
@@ -116,30 +100,8 @@ void SimulatableBrawler::integrate(
 template <PhysicsBodyAdapter PhysAdapterT>
 void SimulatableBrawler::firstResimStep(PhysAdapterT& adapter, int32_t physicsStep)
 {
-    // Resim body correction is applied by the host, not here. The Jolt configuration's
-    // step driver pushes the restored body states through
-    // SimulationIntegrationExecutor::pushCorrectedBodyStatesAll before the first replayed
-    // step (the former Chaos configuration, removed by og-session-runtime tasks 3-6,
-    // wrote them onto the particles in its first-resim-step hook). Direct adapter writes
-    // here would bypass that push.
     (void)adapter;
     (void)physicsStep;
+    // ⛔G-01  docs/SimulatableBrawler-guards.md
 
-    // ⭐ [movement-sim task 50] THIS IS A NO-OP AGAIN, which is what architecture §3.5 always
-    // claimed it was. Task 11 cleared the movement sub-sim's off-wire command marker here,
-    // because step 6' depended on scratch a correction could not restore. Ruling #27 (A) put
-    // `State::positionCmd` ON THE WIRE and made `kFlagHasCommand` step 6's gate, so the data
-    // the replay needs now arrives with the correction and there is nothing left to
-    // invalidate.
-    //
-    // ⛔ THE CLEAR WAS NEVER THE FIX, on either path, and re-adding one would REGRESS both:
-    //   * an ADOPTED correction had already zeroed the scratch by whole-struct assignment
-    //     (`SimulationReconciliation.h`, `editState() = cache.getState(idx)`, over a state
-    //     `injectCorrectionState` DEFAULT-CONSTRUCTED before `readInto`), so the clear was
-    //     redundant there;
-    //   * an AGREEING anchor keeps the client's own prediction —
-    //     `tryInsertingCorrectState` only overwrites the slot `if (!predictionWasCorrect)` —
-    //     so the restored data was VALID and the clear DISCARDED a good push-out for a tick.
-    // Both rows are pinned in `SimulatableBrawlerTest.cpp`
-    // (`ReplayAfterAdoptionReproducesContactClamp`, `AgreeingAnchorKeepsPushOut`).
 }
