@@ -82,8 +82,8 @@ OGSIM_OPTIMIZE_OFF
 //
 //   ⛔ WHAT IS *NOT* THE SIM'S POSITION: the mesh on screen. The capsule outline is drawn at
 //   `state.bodyState.position` deliberately -- the visible character body is
-//   `AOGBrawlerUECharacter::HumanoidMesh`, drawn at the ENGINE's current interpolated pose with
-//   a `-(halfHeight + rideHeight)` offset. Outline and mesh disagreeing is expected; the
+//   `UOGBrawlerDebugPresenterComponent::HumanoidMesh`, drawn at the ENGINE's current interpolated
+//   pose with a `-(halfHeight + rideHeight)` offset. Outline and mesh disagreeing is expected; the
 //   outline is the authority on what the simulation believes.
 //////////////////////////////////////////////////////////////////////////////////////////////
 

@@ -175,9 +175,9 @@ the simulation's own steps, so its residual-lifetime arithmetic lines up with th
 ## 6. The facing rule (research R2, question Q-R1)
 
 A remote brawler has no live aim on this peer. Unreal has always drawn it as if it aimed at `simFrame::kForward`: its
-humanoid faces world forward (`AOGBrawlerUECharacter::Tick`), and the pass hands the radial and target passes the same
-`kForward` as `tmpAimInput`. Q-R1 calls this a known bug, and the user ruled that a visible fix ships behind a switch that
-stays off until he has looked.
+humanoid faces world forward (`UOGBrawlerDebugPresenterComponent::TurnToAim`), and the pass hands the radial and target
+passes the same `kForward` as `tmpAimInput`. Q-R1 calls this a known bug, and the user ruled that a visible fix ships
+behind a switch that stays off until he has looked.
 
 `FacingRule` is that switch, for the presentation layer:
 
@@ -191,8 +191,8 @@ The rule decides the remote's `tmpAimInput` in the pass and the facing in `poseF
 always uses its live aim. The target pass uses the aim to filter which defenders' arcs it draws, so the rule is visible
 there with the legacy arcs on (pinned).
 
-Unreal's humanoid facing is `OGBrawlerUECharacter.cpp`'s own code and does not read this rule; moving it onto
-`poseFrameOf` is a later task's change.
+Unreal's humanoid facing is `OGBrawlerDebugPresenterComponent.cpp`'s own code and does not read this rule; moving it
+onto `poseFrameOf` is a later task's change.
 
 ## 7. `presentationInputOf`, `poseFrameOf` and `BrawlerPoseFrame`
 

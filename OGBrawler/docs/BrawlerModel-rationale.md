@@ -28,8 +28,8 @@ model converts.
   hull or cylinder part converts the same way (the tests use it for both).
 
 The defaults `kDefaultLatitudeSegments` (12) and `kDefaultLongitudeSegments` (16) are the values Unreal's
-`AOGBrawlerUECharacter::RebuildHumanoidMesh` passes (`LatSegs`, `LonSegs` in `OGBrawlerUECharacter.cpp`). Nothing
-checks that pair across the two files; the test pins 221 and 384.
+`UOGBrawlerDebugPresenterComponent::RebuildHumanoidMesh` passes (`LatSegs`, `LonSegs` in
+`OGBrawlerDebugPresenterComponent.cpp`). Nothing checks that pair across the two files; the test pins 221 and 384.
 
 ## 3. The axis map, as verified (task 34)
 
@@ -44,10 +44,10 @@ The Backlog's map, Unreal → sim: X forward → −Z, Y right → +X, Z up → 
   (1, 0, 0)) = (0, −1, 0), so it is true. The map is a reflection (determinant −1).
 
 **The facing yaw is baked in.** Unreal turns the body mesh so that its local **+Y** faces the aim
-(`humanoidDefaultForward`, (0, 1, 0), turned about Unreal's +Z, in `AOGBrawlerUECharacter::Tick` in
-`OGBrawlerUECharacter.cpp`), so the authored parts' "front" is +Y. The model turns that front to the sim's forward: after
-the axis map, +Y is `kRight`, and the quarter turn about `kUp` that takes `kRight` to `kForward` takes `kForward` to
-`kLeft`. So:
+(`humanoidDefaultForward`, (0, 1, 0), turned about Unreal's +Z, in `UOGBrawlerDebugPresenterComponent::TurnToAim` in
+`OGBrawlerDebugPresenterComponent.cpp`), so the authored parts' "front" is +Y. The model turns that front to the sim's
+forward: after the axis map, +Y is `kRight`, and the quarter turn about `kUp` that takes `kRight` to `kForward` takes
+`kForward` to `kLeft`. So:
 
 | authored (Unreal axes, cm) | model (sim frame, m) | header constant |
 |---|---|---|
@@ -106,8 +106,9 @@ about either engine's normal-map convention. `BrawlerModel.TheTangentSignKeepsUn
 
 ## 6. Where the model sits: `rootToModelOffset`
 
-Unreal attaches the mesh to the capsule at (0, 0, −(capsule half-height + ride height)) cm: the constructor's
-`SetRelativeLocation` with `kRideHeightMirror` in `OGBrawlerUECharacter.cpp`. The model's feet are at its origin, so a
+Unreal places the mesh at (0, 0, −(capsule half-height + ride height)) cm from the capsule: the `debug` presenter's
+`SetRelativeLocation` with `kRideHeightMirror` in `OGBrawlerDebugPresenterComponent.cpp`, below a component at the
+capsule's origin. The model's feet are at its origin, so a
 host places it at `root + rootToModelOffset`, where `rootToModelOffset` is `kUp` · −(capsuleHalfHeight + rideHeight).
 
 The caller passes the two lengths from the brawler's movement static data (`capsuleHalfHeight` 0.96 m and `rideHeight`
