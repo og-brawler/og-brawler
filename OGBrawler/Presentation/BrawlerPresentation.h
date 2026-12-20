@@ -17,11 +17,16 @@
 #include "OGBrawler/Attacks/Radial/DAttackTargetVisualizationTwo.h"
 #include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 #include "OGBrawler/Presentation/AimArrowVisualization.h"
+#include "OGBrawler/Presentation/BrawlerModel.h"
+#include "OGBrawler/Presentation/BrawlerPresentationInput.h"
 #include "OGBrawler/Presentation/VizPalette.h"
 #include "OGBrawler/Presentation/PresentationOptions.h"
 #include "OGBrawler/Presentation/VizContext.h"
 #include "OGBrawler/Attacks/Projectile/ProjectilePresentation.h"
 #include "OGBrawler/Attacks/Radial/RadialPresentation.h"
+#include "OGBrawler/Attack/AttackId.h"
+#include "OGBrawler/Attack/HitReaction.h"
+#include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/SimCharacterId.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationFrame.h"
@@ -30,6 +35,7 @@
 #include "glm/gtc/quaternion.hpp"
 #include "glm/vec3.hpp"
 
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -184,9 +190,39 @@ VisualizedFrame visualizeBrawler(SessionT& session, unsigned int ownKey, const L
     return VisualizedFrame{displayVizState, vizPlayerInput, displayClock.predictionTick};
 }
 
-inline constexpr std::uint32_t kPoseFlagLocal = 1u << 0;
-inline constexpr std::uint32_t kPoseFlagSupported = 1u << 1;
-inline constexpr std::uint32_t kPoseFlagFrozen = 1u << 2;
+static_assert(static_cast<std::uint8_t>(PresentedMachineState::Attacking) == static_cast<std::uint8_t>(DAttackState::Attacking)
+        && static_cast<std::uint8_t>(PresentedMachineState::Idle) == static_cast<std::uint8_t>(DAttackState::Idle)
+        && static_cast<std::uint8_t>(PresentedMachineState::GuardFlinch) == static_cast<std::uint8_t>(DAttackState::GuardFlinch)
+        && static_cast<std::uint8_t>(PresentedMachineState::HitFlinch) == static_cast<std::uint8_t>(DAttackState::HitFlinch)
+        && kDAttackStateCount == 4u,
+    "brawlerPresentation::PresentedMachineState mirrors DAttackState value for value, and the machine has exactly these "
+    "four states: presentationInputOf copies the state by value, so a reordered or added machine state must be mirrored "
+    "here. Was BrawlerPresentationInput-rationale.md section 2, the machine state.");
+
+static_assert(static_cast<std::uint8_t>(PresentedHitReaction::Stun) == static_cast<std::uint8_t>(HitReactionKind::Stun)
+        && static_cast<std::uint8_t>(PresentedHitReaction::Knockback) == static_cast<std::uint8_t>(HitReactionKind::Knockback),
+    "brawlerPresentation::PresentedHitReaction mirrors HitReactionKind value for value: presentationInputOf copies the "
+    "reaction by value. Was BrawlerPresentationInput-rationale.md section 2, the hit reaction.");
+
+static_assert(kNoSwingSequence == InvalidAttackSequenceId && kThrowSequence == kHadoukenSequenceSentinel,
+    "brawlerPresentation::kNoSwingSequence and kThrowSequence are the machine's two sequence sentinels, "
+    "InvalidAttackSequenceId and kHadoukenSequenceSentinel: presentationInputOf copies the active sequence id as it is. "
+    "Was BrawlerPresentationInput-rationale.md section 2, the swing sequence.");
+
+static_assert(dAttackRadialSimulation::kMaxHitTargetsPerSwing <= 255u,
+    "brawlerPresentation::PresentationInput::hitTargetCount is one byte: it counts the radial State's hit-target ledger, "
+    "which must stay at most 255 entries long. Was BrawlerPresentationInput-rationale.md section 2, the hit-target count.");
+
+inline constexpr std::uint32_t kPoseFlagLocal = kPresentationFlagLocal;
+inline constexpr std::uint32_t kPoseFlagSupported = kPresentationFlagSupported;
+inline constexpr std::uint32_t kPoseFlagFrozen = kPresentationFlagFrozen;
+inline constexpr std::uint32_t kPoseFlagMask = kPoseFlagLocal | kPoseFlagSupported | kPoseFlagFrozen;
+
+static_assert(kPoseFlagLocal == 1u << 0 && kPoseFlagSupported == 1u << 1 && kPoseFlagFrozen == 1u << 2
+        && (kPoseFlagMask & kPresentationFlagRingedOut) == 0u,
+    "brawlerPresentation::kPoseFlag*: the pose frame's flag bits keep their values (a host's pose record copies them), "
+    "and the ring-out bit of PresentationInput::flags never reaches a pose frame. Was BrawlerPresentation-rationale.md "
+    "section 7.");
 
 struct BrawlerPoseFrame
 {
@@ -200,6 +236,95 @@ struct BrawlerPoseFrame
     unsigned int activeAttackSequence = InvalidAttackSequenceId;
 };
 
+inline glm::vec2 authoredPlanarOf(const glm::vec3& simVector)
+{
+    return glm::vec2(glm::dot(simVector, brawlerModel::kAuthoredXToModel), glm::dot(simVector, brawlerModel::kAuthoredYToModel));
+}
+
+inline std::int32_t ticksOf(float seconds, float stepSeconds)
+{
+    return stepSeconds > 0.f ? static_cast<std::int32_t>(std::lround(seconds / stepSeconds)) : 0;
+}
+
+inline PresentationInput presentationFactsOf(const simulatableBrawler::State& state, const PresentationClock& clock,
+    SimCharacterId simId, const glm::vec3& presentedRoot, bool hasLiveLocalInput, const glm::vec3& aim)
+{
+    const dAttackGuardSimulation::State& guard = state.get<dAttackGuardSimulation::State>();
+    const brawlerMovementSimulation::State& movement = state.get<brawlerMovementSimulation::State>();
+    const dAttackMachineSimulation::State& machine = state.get<dAttackMachineSimulation::State>();
+    const dAttackRadialSimulation::State& radial = state.get<dAttackRadialSimulation::State>();
+    const std::uint8_t supportBits = static_cast<std::uint8_t>(
+        (movement.flags & brawlerMovementSimulation::kFlagSupportMask) >> brawlerMovementSimulation::kFlagSupportShift);
+
+    PresentationInput input;
+    input.simId = simId;
+    input.clock = clock;
+    input.flags = (hasLiveLocalInput ? kPresentationFlagLocal : 0u)
+        | (supportBits != static_cast<std::uint8_t>(brawlerMovementSimulation::SupportState::Unsupported) ? kPresentationFlagSupported : 0u)
+        | ((movement.flags & brawlerMovementSimulation::kFlagFrozen) != 0u ? kPresentationFlagFrozen : 0u)
+        | (brawlerRingout::isDead(state.get<brawlerRingout::State>()) ? kPresentationFlagRingedOut : 0u);
+    input.root = presentedRoot;
+    input.facing = facingRotationOf(horizontalFacingOf(aim));
+    input.guardUp = dAttackVisualizationUtils::guardBodyUp(guard);
+    input.simFacingWorld = authoredPlanarOf(horizontalFacingOf(guard.bodyState.rotation * simFrame::kForward));
+    input.planarVelocityWorld = authoredPlanarOf(movement.velocity) * static_cast<float>(brawlerModel::kAuthoredUnitsPerModelUnit);
+    input.machineState = static_cast<PresentedMachineState>(static_cast<std::uint8_t>(machine.m_currentState));
+    input.hitReaction = static_cast<PresentedHitReaction>(static_cast<std::uint8_t>(machine.m_hitReaction));
+    for (const SimCharacterId target : radial.hitTargets)
+        input.hitTargetCount = static_cast<std::uint8_t>(input.hitTargetCount + (target != SimCharacterId::None ? 1u : 0u));
+    input.swingSequence = machine.m_activeAttackSequence;
+    input.ticksInState = ticksOf(machine.m_timeInCurrentState, clock.stepSeconds);
+    input.swingTicks = ticksOf(radial.attackTimer, clock.stepSeconds);
+    input.respawnAtTick = state.get<brawlerRingout::State>().respawnAtTick;
+    return input;
+}
+
+template <typename LocalInputT>
+PresentationInput presentationInputOf(const simulatableBrawler::State& state, const PresentationClock& clock,
+    SimCharacterId simId, const glm::vec3& presentedRoot, const LocalInputT* localInput,
+    FacingRule facingRule = kDefaultFacingRule)
+{
+    const bool hasLiveLocalInput = localInput != nullptr && localInput->hasInputComponent();
+    const glm::vec3 aim = hasLiveLocalInput ? localInput->buildAimDirection()
+                                            : remoteFacingOf(facingRule, state.get<dAttackGuardSimulation::State>());
+    PresentationInput input = presentationFactsOf(state, clock, simId, presentedRoot, hasLiveLocalInput, aim);
+    if constexpr (requires(const LocalInputT& source) { source.buildLatestVisualizationInput(); })
+    {
+        if (hasLiveLocalInput)
+            input.intent = InputIntent{authoredPlanarOf(aim), authoredPlanarOf(localInput->buildLatestVisualizationInput().moveDirectionWorld)};
+    }
+    return input;
+}
+
+template <typename RuntimeT, typename LocalInputT>
+std::optional<PresentationInput> presentationInputOf(const RuntimeT& runtime, SimCharacterId simId,
+    const glm::vec3& presentedRoot, const LocalInputT* localInput, FacingRule facingRule = kDefaultFacingRule)
+{
+    if (simId == SimCharacterId::None)
+        return std::nullopt;
+    const simulatableBrawler::AllState* const displayVizState = runtime.findDisplayVizState(toStorageKey(simId));
+    const auto* const snapshot = runtime.getDisplaySnapshot();
+    if (displayVizState == nullptr || snapshot == nullptr)
+        return std::nullopt;
+    return presentationInputOf(displayVizState->getState(),
+        PresentationClock{snapshot->clock.predictionTick, snapshot->clock.stepDeltaSeconds}, simId, presentedRoot, localInput,
+        facingRule);
+}
+
+inline BrawlerPoseFrame poseFrameOf(const PresentationInput& input)
+{
+    BrawlerPoseFrame frame;
+    frame.simId = input.simId;
+    frame.tintIndex = vizPalette::tintIndexFor(input.simId);
+    frame.flags = input.flags & kPoseFlagMask;
+    frame.rootPosition = input.root;
+    frame.facing = input.facing;
+    frame.guardUp = input.guardUp;
+    frame.machineState = static_cast<DAttackState>(input.machineState);
+    frame.activeAttackSequence = input.swingSequence;
+    return frame;
+}
+
 template <typename RuntimeT, typename LocalInputT>
 std::optional<BrawlerPoseFrame> poseFrameOf(const RuntimeT& runtime, SimCharacterId simId, const glm::vec3& presentedRoot,
     const LocalInputT* localInput, FacingRule facingRule = kDefaultFacingRule)
@@ -209,27 +334,11 @@ std::optional<BrawlerPoseFrame> poseFrameOf(const RuntimeT& runtime, SimCharacte
     const simulatableBrawler::AllState* const displayVizState = runtime.findDisplayVizState(toStorageKey(simId));
     if (displayVizState == nullptr)
         return std::nullopt;
-
     const simulatableBrawler::State& state = displayVizState->getState();
-    const dAttackGuardSimulation::State& guard = state.get<dAttackGuardSimulation::State>();
-    const brawlerMovementSimulation::State& movement = state.get<brawlerMovementSimulation::State>();
     const bool hasLiveLocalInput = localInput != nullptr && localInput->hasInputComponent();
-    const glm::vec3 aim = hasLiveLocalInput ? localInput->buildAimDirection() : remoteFacingOf(facingRule, guard);
-    const std::uint8_t supportBits = static_cast<std::uint8_t>(
-        (movement.flags & brawlerMovementSimulation::kFlagSupportMask) >> brawlerMovementSimulation::kFlagSupportShift);
-
-    BrawlerPoseFrame frame;
-    frame.simId = simId;
-    frame.tintIndex = vizPalette::tintIndexFor(simId);
-    frame.flags = (hasLiveLocalInput ? kPoseFlagLocal : 0u)
-        | (supportBits != static_cast<std::uint8_t>(brawlerMovementSimulation::SupportState::Unsupported) ? kPoseFlagSupported : 0u)
-        | ((movement.flags & brawlerMovementSimulation::kFlagFrozen) != 0u ? kPoseFlagFrozen : 0u);
-    frame.rootPosition = presentedRoot;
-    frame.facing = facingRotationOf(horizontalFacingOf(aim));
-    frame.guardUp = dAttackVisualizationUtils::guardBodyUp(guard);
-    frame.machineState = state.get<dAttackMachineSimulation::State>().m_currentState;
-    frame.activeAttackSequence = state.get<dAttackMachineSimulation::State>().m_activeAttackSequence;
-    return frame;
+    const glm::vec3 aim = hasLiveLocalInput ? localInput->buildAimDirection()
+                                            : remoteFacingOf(facingRule, state.get<dAttackGuardSimulation::State>());
+    return poseFrameOf(presentationFactsOf(state, PresentationClock{}, simId, presentedRoot, hasLiveLocalInput, aim));
 }
 
 } // namespace brawlerPresentation

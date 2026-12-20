@@ -4,8 +4,9 @@
 Source: `OGBrawler/Presentation/BrawlerPresentation.h`. Guards: `BrawlerPresentation-guards.md` (G-01 … G-03). Tests:
 og-brawler-tests' `PresentationDrawListTest.cpp` (the pass, against a copy of the pass's sequence and through the draw
 list; with `RadialDrawPinsTest.cpp` and `ProjectileDrawPinsTest.cpp`, each group's calls, §3), `PresentationConceptTest.cpp` (the concept the pass reads the session through, the facing rule, `poseFrameOf`) and
-`RadialPresentationRegistrationTest.cpp` (`registerVizVolumes`) and `InteractionPresentationRegistrationTest.cpp` (the
-pose's active attack sequence).
+`RadialPresentationRegistrationTest.cpp` (`registerVizVolumes`), `InteractionPresentationRegistrationTest.cpp` (the
+pose's active attack sequence) and `Presentation/PresentationInputTest.cpp` (`presentationInputOf` and the pose frame on
+real runs, §7).
 
 ## 1. What it is for
 
@@ -193,13 +194,34 @@ there with the legacy arcs on (pinned).
 Unreal's humanoid facing is `OGBrawlerUECharacter.cpp`'s own code and does not read this rule; moving it onto
 `poseFrameOf` is a later task's change.
 
-## 7. `poseFrameOf` and `BrawlerPoseFrame`
+## 7. `presentationInputOf`, `poseFrameOf` and `BrawlerPoseFrame`
 
-One per brawler per frame, for a host that draws the body itself (task 16's Bevy host first): the sim id, the tint index
-(`vizPalette::tintIndexFor`), flags (`kPoseFlagLocal`, `kPoseFlagSupported`, `kPoseFlagFrozen`, from the movement state's
-flags as Unreal's `vizGround` reads them), the root position the host's presenter placed, the facing, the guard body's up,
-the machine state and the machine's active attack sequence. Without a display state, or for `SimCharacterId::None`, it answers
-`std::nullopt`.
+**`presentationInputOf`** fills a `PresentationInput`, the record of one character's simulation facts for a
+presentation (`BrawlerPresentationInput-rationale.md`). It has two overloads:
+
+* `presentationInputOf(state, clock, simId, presentedRoot, localInput, facingRule)` reads one character's
+  `simulatableBrawler::State` and a `PresentationClock`;
+* `presentationInputOf(runtime, simId, presentedRoot, localInput, facingRule)` reads the runtime's
+  `findDisplayVizState` and `getDisplaySnapshot` (the clock is the snapshot's `clock.predictionTick` and
+  `clock.stepDeltaSeconds`) and answers `std::nullopt` for `SimCharacterId::None`, a character without a display state,
+  or a missing display snapshot.
+
+Both build the facts with `presentationFactsOf` and then add the intent: only for live local input
+(`hasInputComponent()` true) whose type also has `buildLatestVisualizationInput()`. The intent's aim is
+`buildAimDirection()` (read once; the facing uses the same value) and its move the visualization input's
+`moveDirectionWorld`, both mapped onto the authored ground plane by `authoredPlanarOf`. An input type with only the aim
+gives no intent. `ticksOf` turns the simulation's seconds into whole ticks.
+
+**`poseFrameOf`**, one per brawler per frame, is the debug view of the same facts for a host that draws the body itself:
+the sim id, the tint index (`vizPalette::tintIndexFor`), flags (`kPoseFlagLocal`, `kPoseFlagSupported`,
+`kPoseFlagFrozen`, from the movement state's flags as Unreal's `vizGround` reads them), the root position the host's
+presenter placed, the facing, the guard body's up, the machine state and the machine's active attack sequence.
+`poseFrameOf(const PresentationInput&)` copies them from the record; the flags are masked to `kPoseFlagMask`, so the
+record's ring-out bit never reaches a frame, and the `kPoseFlag*` values are the record's `kPresentationFlag*` values
+(asserted). The runtime overload reads only `findDisplayVizState` and the local input's `hasInputComponent` and
+`buildAimDirection`, never the display snapshot or the visualization input, so a runtime and an input type with only
+those members still compile; it builds the facts with an empty clock and returns their frame. Without a display state,
+or for `SimCharacterId::None`, it answers `std::nullopt`.
 
 The facing is the rotation about `simFrame::kTurnAxis` that takes `simFrame::kForward` to the horizontal facing. It is
 built from a dot and a cross product (the half-angle quaternion, normalised), not from an angle: og-brawler is a sim-trig
@@ -207,8 +229,8 @@ root (`tools/lint/sim_trig_lint.ps1`), and the quaternion needs no trigonometry.
 `kOppositeFacingCosineMargin` of straight back is a half turn about the turn axis. The model's own −90° yaw is baked into
 `brawlerModel::buildBrawlerModel` (task 34), so a host applies this rotation to the model as it is.
 
-The anim fields R2's sketch lists for host art (timers, sequence ticks, velocities) are not in the frame yet; the first
-host that needs one adds it.
+The fields a host's animation reads (the tick counts, the swing sequence, the hit-target count, the velocity, the
+intent) are in the record, not in the frame.
 
 ## 8. The optimize pair
 
