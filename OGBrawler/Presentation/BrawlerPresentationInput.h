@@ -31,6 +31,7 @@ enum class PresentedHitReaction : std::uint8_t
 
 inline constexpr std::uint32_t kNoSwingSequence = 0xFFFFFFFFu;
 inline constexpr std::uint32_t kThrowSequence = 0xFFFFFFFEu;
+inline constexpr std::uint32_t kNoTriggeredAction = 0u;
 
 inline constexpr std::uint32_t kPresentationFlagLocal = 1u << 0;
 inline constexpr std::uint32_t kPresentationFlagSupported = 1u << 1;
@@ -41,6 +42,14 @@ struct PresentationClock
 {
     std::uint32_t displayTick = 0u;
     float stepSeconds = 0.f;
+};
+
+struct NewestInputActions
+{
+    bool attackLeft = false;
+    bool attackRight = false;
+    std::uint32_t triggeredActionId = kNoTriggeredAction;
+    std::optional<std::uint32_t> appliesAtTick;
 };
 
 struct PresentationInput
@@ -61,6 +70,7 @@ struct PresentationInput
     std::int32_t swingTicks = 0;
     std::uint32_t respawnAtTick = 0u;
     std::optional<InputIntent> intent;
+    std::optional<NewestInputActions> newestInputActions;
 };
 
 constexpr bool hasFlag(const PresentationInput& input, std::uint32_t flag)

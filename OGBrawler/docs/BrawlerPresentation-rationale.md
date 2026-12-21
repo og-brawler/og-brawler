@@ -3,10 +3,11 @@
 
 Source: `OGBrawler/Presentation/BrawlerPresentation.h`. Guards: `BrawlerPresentation-guards.md` (G-01 … G-03). Tests:
 og-brawler-tests' `PresentationDrawListTest.cpp` (the pass, against a copy of the pass's sequence and through the draw
-list; with `RadialDrawPinsTest.cpp` and `ProjectileDrawPinsTest.cpp`, each group's calls, §3), `PresentationConceptTest.cpp` (the concept the pass reads the session through, the facing rule, `poseFrameOf`) and
-`RadialPresentationRegistrationTest.cpp` (`registerVizVolumes`), `InteractionPresentationRegistrationTest.cpp` (the
-pose's active attack sequence) and `Presentation/PresentationInputTest.cpp` (`presentationInputOf` and the pose frame on
-real runs, §7).
+list; with `RadialDrawPinsTest.cpp` and `ProjectileDrawPinsTest.cpp`, each group's calls, §3),
+`PresentationConceptTest.cpp` (the concept the pass reads the session through, the facing rule, a remote's relayed aim,
+`poseFrameOf`) and `RadialPresentationRegistrationTest.cpp` (`registerVizVolumes`),
+`InteractionPresentationRegistrationTest.cpp` (the pose's active attack sequence) and
+`Presentation/PresentationInputTest.cpp` (`presentationInputOf` and the pose frame on real runs, §7).
 
 ## 1. What it is for
 
@@ -46,7 +47,7 @@ block, 110 are in `visualizeBrawler` verbatim after whitespace and the table's s
 of the other seven did not leave Unreal: the `ownKey` line and the two functor constructions are still in `TickComponent`,
 as the call's arguments. Of the 114 lines that left, 110 moved verbatim (96.5 %). The four that changed: the block's
 opening brace (the function body now), the two unread locals `moveStick` and `moveDirectionWorld` (deleted; the dead
-reads had no side effect, §3), and the `tmpAimInput` line, which now asks the facing rule (§6).
+reads had no side effect, §3), and the `tmpAimInput` line, which now asks the source rule (§6).
 
 ## 2. The session concept, and why it is a template
 
@@ -62,7 +63,7 @@ session through template parameters, and the dependent names compile without the
 * `session.runtime().getDisplaySnapshot()->clock` — `predictionTick` and `stepDeltaSeconds`, for the projectile pass.
   The pass reads only those two members, so a host's clock type needs only those (`DisplayClockReading` is
   og-sim-session's, and the pass spells it `auto`).
-* `session.runtime().getLastRelayedInput(ownKey)` — the remote source (§4).
+* `session.runtime().getLastRelayedInput(ownKey)` — the remote source (§4, §6).
 * `session.editVizQuery()` and `session.getVizReader()` — the viz world's query adapter and body reader, for the target
   and block-prediction passes.
 
@@ -84,11 +85,12 @@ value, as every visualization does. The logger needs `logVec3` and `logInt`.
    door asked (pinned).
 2. `buildAimDirection()` when there is an input collection. It is called even when its value is not used (a remote
    character's collection), because Unreal did, and Unreal's development builds check the aim's length in it.
-3. `tmpAimInput`: the live aim for a character with live input, else the remote facing (§6).
-4. The movement scheme, `dAttackMachineSimulation::g_movementScheme`, read once. Before og-brawler-feature-separation task
+3. The movement scheme, `dAttackMachineSimulation::g_movementScheme`, read once. Before og-brawler-feature-separation task
    A27 the radial pass read it here, before the visualization input, and Unreal's live input build reads the same global
    (`loadRoutingSettings` in `InputMapping/BrawlerInputCollection.h`), so the read stays before the input.
-5. The visualization input (§4).
+4. The visualization input (§4).
+5. `tmpAimInput`: the live aim for a character with live input, else the aim of the visualization input, which is then the
+   newest relayed one, else the facing rule's (§6).
 6. The viz context, `VizContext` (`VizContext-rationale.md`): the scheme, the options, the logger, the visualization
    input, the frame's length, `tmpAimInput` and the renderer, all read-only.
 7. **The radial's group** (`brawlerRadial`, `Attacks/Radial/RadialPresentation.h`):
@@ -139,7 +141,8 @@ calls bit for bit, and `TheGroupedListDrawsEveryA18CallOnce` requires the same c
 *Moved from Unreal's `OGBrawlerSimulatableComponent-rationale.md` §10, and re-checked.*
 
 **One input source, resolved once per frame.** `vizPlayerInput` is computed once and shared by the aim circle, the
-block-prediction pass and the aim arrow, so they can never draw two different samples of the same frame.
+block-prediction pass and the aim arrow, and for a character without live input by the swing and target passes' aim too
+(§6), so they can never draw two different samples of the same frame.
 
 **`hasInputComponent()` is the local-versus-remote discriminator** (guard G-01). In Unreal it is true for a locally
 controlled character: the bindings it reports are installed by `setupBindings`, which is reached only from
@@ -172,45 +175,63 @@ tick; the root (movement) body is not overlaid, so the movement pass's outline i
 tick (Unreal's `OGBrawlerSimulatableComponent-rationale.md` §23). The projectile pass takes the snapshot's `predictionTick` and `stepDeltaSeconds`, the clock the session filled from
 the simulation's own steps, so its residual-lifetime arithmetic lines up with the simulation's pruning.
 
-## 6. The facing rule (research R2, question Q-R1)
+## 6. Which input a brawler is presented from, and the facing rule
 
-A remote brawler has no live aim on this peer. Unreal has always drawn it as if it aimed at `simFrame::kForward`: its
-humanoid faces world forward (`UOGBrawlerDebugPresenterComponent::TurnToAim`), and the pass hands the radial and target
-passes the same `kForward` as `tmpAimInput`. Q-R1 calls this a known bug, and the user ruled that a visible fix ships
-behind a switch that stays off until he has looked.
+**Every brawler is presented from the newest input this client has for it.** For a brawler with live input that is the live
+sample. For any other brawler it is the newest relayed input (`BrawlerVisualizationInputSource-rationale.md` §1), so it
+turns when its player turns, a few ticks before its simulation takes the same input. `remoteAimOf` is the one place that
+answers the aim of a brawler without live input: the relayed `aimDirection`, or the facing rule's answer while nothing has
+been relayed. `visualizeBrawler` (`tmpAimInput`), `presentationInputOf` and `poseFrameOf` all ask it, so the overlays, the
+record's facing and the pose frame's agree. Until 2026-12-21 the relayed aim reached the aim circle, the arrow and the
+block prediction only, and a remote brawler's body faced `simFrame::kForward` whatever its player did.
 
-`FacingRule` is that switch, for the presentation layer:
+The simulation is not involved: the brawler's position, its state and its guard body stay the simulation's.
 
-* `FacingRule::LegacyForward`, the default (`kDefaultFacingRule`): `remoteFacingOf` answers `simFrame::kForward`, so the
-  pass is equivalent to Unreal's. Unreal passes the default.
+**The facing rule** (research R2, question Q-R1) decides the aim while nothing has been relayed: a brawler that just
+joined, or a peer that is never relayed anything. `FacingRule` has two values:
+
+* `FacingRule::LegacyForward`, the default (`kDefaultFacingRule`): `remoteFacingOf` answers `simFrame::kForward`, as
+  Unreal always drew a remote brawler. Unreal passes the default.
 * `FacingRule::GuardBody`: the guard body's forward, flattened to the ground plane (`horizontalFacingOf`; `kForward` when
   the flattened length is below `kMinFacingHorizontalLength`, Unreal's humanoid threshold). The guard is posed from the
   character's aim every tick, so this is the remote's last simulated aim.
 
-The rule decides the remote's `tmpAimInput` in the pass and the facing in `poseFrameOf`. A character with live input
-always uses its live aim. The target pass uses the aim to filter which defenders' arcs it draws, so the rule is visible
-there with the legacy arcs on (pinned).
+A relayed aim is used as it came. The game's neutral input aims straight up, so a brawler whose player has sent no aim yet
+faces `simFrame::kForward` (`horizontalFacingOf`'s fallback) and has an intent without an aim (`InputIntent-rationale.md`).
 
-Unreal's humanoid facing is `OGBrawlerDebugPresenterComponent.cpp`'s own code and does not read this rule; moving it
-onto `poseFrameOf` is a later task's change.
+The target pass uses the aim to filter which defenders' arcs it draws, so the aim is visible there with the legacy arcs on
+(pinned). The swing pass gets the same aim in the same context, but neither `dAttackRadialVisualization::visualize` nor
+`visualize2` reads it today: a swing is drawn from the simulation's own directions.
+
+Unreal's debug humanoid turns a brawler without live input to the record's `facing`; a brawler with live input keeps
+`OGBrawlerDebugPresenterComponent.cpp`'s own code, from the live aim.
 
 ## 7. `presentationInputOf`, `poseFrameOf` and `BrawlerPoseFrame`
 
 **`presentationInputOf`** fills a `PresentationInput`, the record of one character's simulation facts for a
 presentation (`BrawlerPresentationInput-rationale.md`). It has two overloads:
 
-* `presentationInputOf(state, clock, simId, presentedRoot, localInput, facingRule)` reads one character's
-  `simulatableBrawler::State` and a `PresentationClock`;
+* `presentationInputOf(state, clock, simId, presentedRoot, localInput, facingRule, relayedInput, newestInputActions)`
+  reads one character's `simulatableBrawler::State` and a `PresentationClock`. The last two arguments are optional and
+  empty by default: the newest relayed input, which only a character without live input uses, and the newest input's
+  actions, which go into the record as they are;
 * `presentationInputOf(runtime, simId, presentedRoot, localInput, facingRule)` reads the runtime's
   `findDisplayVizState` and `getDisplaySnapshot` (the clock is the snapshot's `clock.predictionTick` and
-  `clock.stepDeltaSeconds`) and answers `std::nullopt` for `SimCharacterId::None`, a character without a display state,
-  or a missing display snapshot.
+  `clock.stepDeltaSeconds`), its `getLastRelayedInput` for the relayed input, and its `findDisplayEntry` with the
+  snapshot for the actions (`newestInputActionsOf`, `NewestInputActions-rationale.md`). It answers `std::nullopt` for
+  `SimCharacterId::None`, a character without a display state, or a missing display snapshot.
 
-Both build the facts with `presentationFactsOf` and then add the intent: only for live local input
-(`hasInputComponent()` true) whose type also has `buildLatestVisualizationInput()`. The intent's aim is
-`buildAimDirection()` (read once; the facing uses the same value) and its move the visualization input's
-`moveDirectionWorld`, both mapped onto the authored ground plane by `authoredPlanarOf`. An input type with only the aim
-gives no intent. `ticksOf` turns the simulation's seconds into whole ticks.
+Both build the facts with `presentationFactsOf` and then add the intent, `aimWorld` and `moveWorld` mapped onto the
+authored ground plane by `authoredPlanarOf`:
+
+* with live local input (`hasInputComponent()` true) whose type also has `buildLatestVisualizationInput()`: the aim is
+  `buildAimDirection()` (read once; the facing uses the same value) and the move the visualization input's
+  `moveDirectionWorld`. An input type with only the aim gives no intent;
+* without live input: the relayed input's `aimDirection` and `moveDirectionWorld`, or no intent while nothing has been
+  relayed.
+
+`kPresentationFlagLocal` says that the character has live input here, not that it has an intent. `ticksOf` turns the
+simulation's seconds into whole ticks.
 
 **`poseFrameOf`**, one per brawler per frame, is the debug view of the same facts for a host that draws the body itself:
 the sim id, the tint index (`vizPalette::tintIndexFor`), flags (`kPoseFlagLocal`, `kPoseFlagSupported`,
@@ -218,10 +239,10 @@ the sim id, the tint index (`vizPalette::tintIndexFor`), flags (`kPoseFlagLocal`
 presenter placed, the facing, the guard body's up, the machine state and the machine's active attack sequence.
 `poseFrameOf(const PresentationInput&)` copies them from the record; the flags are masked to `kPoseFlagMask`, so the
 record's ring-out bit never reaches a frame, and the `kPoseFlag*` values are the record's `kPresentationFlag*` values
-(asserted). The runtime overload reads only `findDisplayVizState` and the local input's `hasInputComponent` and
-`buildAimDirection`, never the display snapshot or the visualization input, so a runtime and an input type with only
-those members still compile; it builds the facts with an empty clock and returns their frame. Without a display state,
-or for `SimCharacterId::None`, it answers `std::nullopt`.
+(asserted). The runtime overload reads only `findDisplayVizState`, `getLastRelayedInput` (without live input) and the
+local input's `hasInputComponent` and `buildAimDirection`, never the display snapshot or the visualization input, so a
+runtime and an input type with only those members still compile; it builds the facts with an empty clock and returns
+their frame. Without a display state, or for `SimCharacterId::None`, it answers `std::nullopt`.
 
 The facing is the rotation about `simFrame::kTurnAxis` that takes `simFrame::kForward` to the horizontal facing. It is
 built from a dot and a cross product (the half-angle quaternion, normalised), not from an angle: og-brawler is a sim-trig

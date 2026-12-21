@@ -19,6 +19,7 @@
 #include "OGBrawler/Presentation/AimArrowVisualization.h"
 #include "OGBrawler/Presentation/BrawlerModel.h"
 #include "OGBrawler/Presentation/BrawlerPresentationInput.h"
+#include "OGBrawler/Presentation/NewestInputActions.h"
 #include "OGBrawler/Presentation/VizPalette.h"
 #include "OGBrawler/Presentation/PresentationOptions.h"
 #include "OGBrawler/Presentation/VizContext.h"
@@ -91,6 +92,12 @@ inline glm::vec3 remoteFacingOf(FacingRule rule, const dAttackGuardSimulation::S
     return simFrame::kForward;
 }
 
+inline glm::vec3 remoteAimOf(const std::optional<simulatableBrawler::PlayerInput>& relayedInput, FacingRule rule,
+    const dAttackGuardSimulation::State& guard)
+{
+    return relayedInput.has_value() ? relayedInput->aimDirection : remoteFacingOf(rule, guard);
+}
+
 inline glm::quat facingRotationOf(const glm::vec3& horizontalFacing)
 {
     constexpr glm::vec3 forward = simFrame::kForward;
@@ -120,10 +127,6 @@ VisualizedFrame visualizeBrawler(SessionT& session, unsigned int ownKey, const L
     const simulatableBrawler::AllState& attackSimAllState = *displayVizState;
     const simulatableBrawler::State* attackSimState = &(attackSimAllState.getState());
 
-    glm::vec3 tmpAimInput = remoteFacingOf(options.facing, (*attackSimState).get<dAttackGuardSimulation::State>());
-    if (localInput != nullptr && localInput->hasInputComponent())
-        tmpAimInput = aimDirection;
-
     const dAttackMachineSimulation::MovementScheme movementScheme = dAttackMachineSimulation::g_movementScheme.load();
 
     // ⛔G-01  docs/BrawlerPresentation-guards.md
@@ -136,6 +139,10 @@ VisualizedFrame visualizeBrawler(SessionT& session, unsigned int ownKey, const L
             hasLiveLocalInput,
             [localInput]() { return localInput->buildLatestVisualizationInput(); },
             session.runtime().getLastRelayedInput(ownKey));
+
+    const glm::vec3 tmpAimInput = hasLiveLocalInput
+        ? aimDirection
+        : remoteAimOf(vizPlayerInput, options.facing, (*attackSimState).get<dAttackGuardSimulation::State>());
 
     const VizContext<RendererT, LoggerT> context{movementScheme, options, loggingFunctor, vizPlayerInput, deltaTime,
         tmpAimInput, rendererFunctorImpl};
@@ -282,17 +289,23 @@ inline PresentationInput presentationFactsOf(const simulatableBrawler::State& st
 template <typename LocalInputT>
 PresentationInput presentationInputOf(const simulatableBrawler::State& state, const PresentationClock& clock,
     SimCharacterId simId, const glm::vec3& presentedRoot, const LocalInputT* localInput,
-    FacingRule facingRule = kDefaultFacingRule)
+    FacingRule facingRule = kDefaultFacingRule,
+    const std::optional<simulatableBrawler::PlayerInput>& relayedInput = std::nullopt,
+    const std::optional<NewestInputActions>& newestInputActions = std::nullopt)
 {
     const bool hasLiveLocalInput = localInput != nullptr && localInput->hasInputComponent();
-    const glm::vec3 aim = hasLiveLocalInput ? localInput->buildAimDirection()
-                                            : remoteFacingOf(facingRule, state.get<dAttackGuardSimulation::State>());
+    const glm::vec3 aim = hasLiveLocalInput
+        ? localInput->buildAimDirection()
+        : remoteAimOf(relayedInput, facingRule, state.get<dAttackGuardSimulation::State>());
     PresentationInput input = presentationFactsOf(state, clock, simId, presentedRoot, hasLiveLocalInput, aim);
     if constexpr (requires(const LocalInputT& source) { source.buildLatestVisualizationInput(); })
     {
         if (hasLiveLocalInput)
             input.intent = InputIntent{authoredPlanarOf(aim), authoredPlanarOf(localInput->buildLatestVisualizationInput().moveDirectionWorld)};
     }
+    if (!hasLiveLocalInput && relayedInput.has_value())
+        input.intent = InputIntent{authoredPlanarOf(aim), authoredPlanarOf(relayedInput->moveDirectionWorld)};
+    input.newestInputActions = newestInputActions;
     return input;
 }
 
@@ -302,13 +315,17 @@ std::optional<PresentationInput> presentationInputOf(const RuntimeT& runtime, Si
 {
     if (simId == SimCharacterId::None)
         return std::nullopt;
-    const simulatableBrawler::AllState* const displayVizState = runtime.findDisplayVizState(toStorageKey(simId));
+    const unsigned int key = toStorageKey(simId);
+    const simulatableBrawler::AllState* const displayVizState = runtime.findDisplayVizState(key);
     const auto* const snapshot = runtime.getDisplaySnapshot();
     if (displayVizState == nullptr || snapshot == nullptr)
         return std::nullopt;
+    const std::optional<simulatableBrawler::PlayerInput> relayedInput = runtime.getLastRelayedInput(key);
+    const auto* const entry = runtime.findDisplayEntry(key);
     return presentationInputOf(displayVizState->getState(),
         PresentationClock{snapshot->clock.predictionTick, snapshot->clock.stepDeltaSeconds}, simId, presentedRoot, localInput,
-        facingRule);
+        facingRule, relayedInput,
+        entry != nullptr ? newestInputActionsOf(*snapshot, *entry, relayedInput, localInput) : std::nullopt);
 }
 
 inline BrawlerPoseFrame poseFrameOf(const PresentationInput& input)
@@ -331,13 +348,15 @@ std::optional<BrawlerPoseFrame> poseFrameOf(const RuntimeT& runtime, SimCharacte
 {
     if (simId == SimCharacterId::None)
         return std::nullopt;
-    const simulatableBrawler::AllState* const displayVizState = runtime.findDisplayVizState(toStorageKey(simId));
+    const unsigned int key = toStorageKey(simId);
+    const simulatableBrawler::AllState* const displayVizState = runtime.findDisplayVizState(key);
     if (displayVizState == nullptr)
         return std::nullopt;
     const simulatableBrawler::State& state = displayVizState->getState();
     const bool hasLiveLocalInput = localInput != nullptr && localInput->hasInputComponent();
-    const glm::vec3 aim = hasLiveLocalInput ? localInput->buildAimDirection()
-                                            : remoteFacingOf(facingRule, state.get<dAttackGuardSimulation::State>());
+    const glm::vec3 aim = hasLiveLocalInput
+        ? localInput->buildAimDirection()
+        : remoteAimOf(runtime.getLastRelayedInput(key), facingRule, state.get<dAttackGuardSimulation::State>());
     return poseFrameOf(presentationFactsOf(state, PresentationClock{}, simId, presentedRoot, hasLiveLocalInput, aim));
 }
 

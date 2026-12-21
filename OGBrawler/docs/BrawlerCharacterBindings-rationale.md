@@ -191,7 +191,7 @@ contains them**, which is exactly why the type belongs in the shared, composite-
 `simulatableBrawler` — where OGBrawlerHadouken T33 originally declared it
 (`SimulatableBrawlerTypes.h`, before T35 moved it out) and where the rest of the composite-level
 vocabulary lives: `SimulatableBrawlerTypes.h` (`simulatableBrawler::AllState`),
-`BrawlerInputPackaging.h:13`, `BrawlerMotionMatching.h:82`, `BrawlerVisualizationInputSource.h:65`.
+`BrawlerInputPackaging.h:13`, `BrawlerMotionMatching.h:82`, `BrawlerVisualizationInputSource.h:10`.
 
 ⚠ **A sentence in `BrawlerMovementSimulation.h` still carries the false form of this
 argument** (*"every real consumer sits in or under `simulatableBrawler`"*), as does

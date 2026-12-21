@@ -31,7 +31,7 @@ the input may drive is the caller's decision, passed as `inputMayDrive`; the wal
 |---|---|
 | `facingYawDeg` | `simFacingYawDeg` |
 | `moveBody` | `simPlanarVelocityWorld` turned into the simulation facing's body frame |
-| `previewSequence` | `swingSequenceFor(directionOfYaw(simFacingYawDeg), simPlanarVelocityWorld)`: the swing the simulation would pick on a press now. This is how a remote character, which has no intent, still shows its preview |
+| `previewSequence` | `swingSequenceFor(directionOfYaw(simFacingYawDeg), simPlanarVelocityWorld)`: the swing the simulation would pick on a press now. This is how a character without an intent (a remote one before its first relayed input) still shows its preview |
 | `fromInput` | false |
 
 * **With `inputMayDrive` false the intent changes nothing**: the result is bit-equal to the result without one

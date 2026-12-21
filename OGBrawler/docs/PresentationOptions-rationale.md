@@ -15,8 +15,8 @@ The host's switches for the per-frame visualization pass, `brawlerPresentation::
   `BrawlerPresentation-guards.md`).
 * `PresentationOptions::legacyEnemyRangeArcs` is read by the target pass, `brawlerRadial::visualizeTargets`, from the
   viz context (`VizContext-rationale.md`).
-* `PresentationOptions::facing` is the facing rule, a `FacingRule`. Its default is `kDefaultFacingRule`, which is
-  `FacingRule::LegacyForward`.
+* `PresentationOptions::facing` is the facing rule, a `FacingRule`: the aim of a brawler without live input while nothing
+  has been relayed for it. Its default is `kDefaultFacingRule`, which is `FacingRule::LegacyForward`.
 
 Until A17 these three declarations sat at the top of `BrawlerPresentation.h`. A17 moved them here verbatim.
 

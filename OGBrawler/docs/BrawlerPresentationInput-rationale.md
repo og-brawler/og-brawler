@@ -11,7 +11,8 @@ is) is a `static_assert`, and the record's ties to the simulation's enums and se
 only. It holds no animation, no clip and no skeleton; a presentation layer turns these facts into a pose.
 
 `presentationInputOf` (`BrawlerPresentation.h`, `BrawlerPresentation-rationale.md` §7) fills it from the character's
-display state, the display clock and, for the local character, the live input. The record lives in its own header so
+display state, the display clock and the newest input this client has for the character: the live input for a local one,
+the newest relayed input for any other. The record lives in its own header so
 that it includes only the standard library, glm, `OGBrawler/SimCharacterId.h` and `InputIntent.h`: a presentation
 library that does not compile the simulation can include it and read the record.
 
@@ -23,7 +24,7 @@ library that does not compile the simulation can include it and read the record.
 | `clock` | `{displayTick, stepSeconds}`, a `PresentationClock` | the display snapshot's `clock.predictionTick` and `clock.stepDeltaSeconds` |
 | `flags` | `kPresentationFlagLocal`, `…Supported`, `…Frozen`, `…RingedOut` (1, 2, 4, 8) | live local input; the movement state's support bits (not `SupportState::Unsupported`) and its frozen flag; `brawlerRingout::isDead` |
 | `root` | the root position the host's presenter placed | the caller |
-| `facing` | the presented facing, a rotation about `simFrame::kTurnAxis` | the live aim, else the facing rule (the same rule and code as the pose frame) |
+| `facing` | the presented facing, a rotation about `simFrame::kTurnAxis` | the live aim, else the newest relayed input's aim, else the facing rule (the same rule and code as the pose frame) |
 | `guardUp` | the guard body's up | `dAttackVisualizationUtils::guardBodyUp` |
 | `simFacingWorld` | the simulation's own facing, a unit vector in the authored ground plane | the guard body's forward, flattened (`horizontalFacingOf`) |
 | `planarVelocityWorld` | the ground velocity in cm/s, in the authored ground plane | the movement state's `velocity` |
@@ -34,7 +35,8 @@ library that does not compile the simulation can include it and read the record.
 | `ticksInState` | whole ticks since the machine entered its state | the machine's `m_timeInCurrentState` (§3) |
 | `swingTicks` | whole ticks the current swing has run | the radial state's `attackTimer` (§3) |
 | `respawnAtTick` | the tick a ringed-out character respawns | the ring-out state's `respawnAtTick` |
-| `intent` | the live aim and move, `InputIntent` | the local input only (`InputIntent-rationale.md`); empty for any other character |
+| `intent` | the newest input's aim and move, `InputIntent` | the live input, or for a character without one the newest relayed input (`InputIntent-rationale.md`); empty while nothing has been relayed |
+| `newestInputActions` | the newest input's attack buttons, its triggered action and the tick the simulation will take it, `NewestInputActions` | the live buttons, or for a character without live input the newest relayed input (`NewestInputActions-rationale.md`); empty while nothing has been relayed |
 
 **The machine state** mirrors `DAttackState` value for value; `BrawlerPresentation.h` asserts each value and that the
 machine has exactly four states, because `presentationInputOf` copies the state by value.
@@ -45,6 +47,13 @@ machine has exactly four states, because `presentationInputOf` copies the state 
 `InvalidAttackSequenceId` and `kHadoukenSequenceSentinel` (asserted). `isSwing` is true only in the Attacking state with
 a sequence that is neither sentinel: the throw is not a swing, and a sequence id read in another state is not one either.
 A `static_assert` pins those cases.
+
+**The newest input's actions.** `NewestInputActions` is `{attackLeft, attackRight, triggeredActionId, appliesAtTick}`.
+`triggeredActionId` is the input's own, and `kNoTriggeredAction` is the motion matcher's `inputSequence::kNoMatch`
+(asserted in `NewestInputActions.h`). `appliesAtTick` is on the same clock as `clock.displayTick`: while it is above the
+display tick, the simulation has not taken the input yet. It is empty when the tick is not known. The buttons are held
+states, not presses: a presentation that starts something on a press compares with the frame before. The record keeps no
+previous input.
 
 **The hit-target count** is one byte: the ledger holds `dAttackRadialSimulation::kMaxHitTargetsPerSwing` (3) entries,
 asserted to stay at most 255. The simulation clears the ledger when the swing ends (`dAttackRadialSimulation::deactivate`).
@@ -88,7 +97,8 @@ with an empty clock and does not read them). Measured on the radial golden scene
 
 ## 5. Rollback
 
-Every field is a function of the display state, the display clock and the live input; `presentationInputOf` remembers
-nothing between calls. After a correction and its resimulation the display state of a tick is the state the
-uncorrected run had, so the record is too. `PresentationInputTest.cpp`'s rollback case checks this field by field on
-every resimulated tick.
+Every field is a function of the display state, the display clock and the newest input (with the input delays that say
+when it applies); `presentationInputOf` remembers nothing between calls. After a correction and its resimulation the
+display state of a tick is the state the uncorrected run had, so the fields read from it are too. `facing`, `intent` and
+`newestInputActions` follow the newest input, which a correction does not touch. `PresentationInputTest.cpp`'s rollback
+case checks this field by field on every resimulated tick.

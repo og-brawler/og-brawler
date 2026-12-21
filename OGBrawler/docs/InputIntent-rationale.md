@@ -19,9 +19,10 @@ yaw of +90 turns forward to +X, so an aim along +X is a facing of +90 (`Presente
   A `static_assert` pins both sides.
 * `moveWorld` is the stick or the keys, with a length in [0, 1]. A longer vector is not refused: `clampedMoveOf`
   scales it to length 1, and the presented move uses the clamped vector.
-* `presentationInputOf` fills it for the local character from the live input: the aim from `buildAimDirection()` and
-  the move from the visualization input's `moveDirectionWorld`, both mapped onto the ground plane
-  (`BrawlerPresentation-rationale.md` §7).
+* `presentationInputOf` fills it from the newest input this client has for the character, mapped onto the ground plane
+  (`BrawlerPresentation-rationale.md` §7). For the local character that is the live input: the aim from
+  `buildAimDirection()` and the move from the visualization input's `moveDirectionWorld`. For any other character it is the
+  newest relayed input's `aimDirection` and `moveDirectionWorld`.
 
 ## 2. What it is not
 
@@ -29,5 +30,6 @@ yaw of +90 turns forward to +X, so an aim along +X is a facing of +90 (`Presente
   own path, and a rollback correction does not touch it (it is not simulation state).
 * It is not stored. Nothing keeps the previous intent; the record carries the latest one each frame, so a presentation
   built on it stays a function of (display state, latest intent, display tick).
-* Only the local character has one. A remote character has no intent, and its directions come from the simulation
-  (`PresentedDirections-rationale.md` §1).
+* It does not say who the character is. A remote character has one from its first relayed input on, so a local character
+  is told by `kPresentationFlagLocal`, not by an intent. A character nothing has been relayed for has none, and its
+  directions come from the simulation (`PresentedDirections-rationale.md` §1).

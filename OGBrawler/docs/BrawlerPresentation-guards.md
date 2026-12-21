@@ -39,8 +39,9 @@ are under **Correction**.
 `ROLE_AutonomousProxy` test in `resolveRegistrationKey`), or with any other "is this the owning client" test.
 
 **Consequence.** A role test is false for a character whose live input sits on an authority (a listen-server host's own
-pawn), so that character would draw the relayed input, which nobody relays on an authority, and its aim and
-block-prediction passes would be skipped every frame.
+pawn), so that character would draw the relayed input, which nobody relays on an authority, its aim and
+block-prediction passes would be skipped every frame, and its swing and target passes would draw toward the facing rule's
+aim.
 
 **Correction.** The shipped text calls the host's pawn the case this exists for. Since og-session-runtime task 14 no
 Unreal authority draws (a listen server starts no session, and a dedicated server has no game-thread viz world), so in
@@ -61,7 +62,9 @@ in `visualizeBrawler`.
 last-known relayed input. Do not swap in the scheduled read (the input a given tick runs on).
 
 **Consequence.** The visualization wants "what is this player doing"; the scheduled read answers "which input does tick
-N run on" and lags by the schedule (`BrawlerPresentation-rationale.md` §4).
+N run on" and lags by the schedule (`BrawlerPresentation-rationale.md` §4). The aim of a brawler without live input comes
+from the same value (`remoteAimOf`), so the swap would also delay its overlays' aim, and part it from the record's facing,
+which `presentationInputOf` takes from the relayed input itself.
 
 ---
 
