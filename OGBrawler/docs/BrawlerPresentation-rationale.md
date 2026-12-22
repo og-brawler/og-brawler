@@ -6,8 +6,9 @@ og-brawler-tests' `PresentationDrawListTest.cpp` (the pass, against a copy of th
 list; with `RadialDrawPinsTest.cpp` and `ProjectileDrawPinsTest.cpp`, each group's calls, §3),
 `PresentationConceptTest.cpp` (the concept the pass reads the session through, the facing rule, a remote's relayed aim,
 `poseFrameOf`) and `RadialPresentationRegistrationTest.cpp` (`registerVizVolumes`),
-`InteractionPresentationRegistrationTest.cpp` (the pose's active attack sequence) and
-`Presentation/PresentationInputTest.cpp` (`presentationInputOf` and the pose frame on real runs, §7).
+`InteractionPresentationRegistrationTest.cpp` (the pose's active attack sequence),
+`Presentation/PresentationInputTest.cpp` (`presentationInputOf` and the pose frame on real runs, §7) and
+`Presentation/MoveEdgeTest.cpp` (`moveEdgeOf` and its parts, §7).
 
 ## 1. What it is for
 
@@ -212,17 +213,17 @@ Unreal's debug humanoid turns a brawler without live input to the record's `faci
 presentation (`BrawlerPresentationInput-rationale.md`). It has two overloads:
 
 * `presentationInputOf(state, clock, simId, presentedRoot, localInput, facingRule, relayedInput, newestInputActions,
-  walkStart, predictedAttack, ground)` reads one character's `simulatableBrawler::State` and a `PresentationClock`. The last
-  five arguments are optional and empty by default: the newest relayed input, which only a character without live input
-  uses; the newest input's actions and the predicted attack, which go into the record as they are; and the movement
-  derived state's walk start, which becomes the record's `walk` (`walkProgressOf`); and the ground, `GroundFacts`;
+  walkStart, predictedAttack, ground, moveEdge)` reads one character's `simulatableBrawler::State` and a `PresentationClock`.
+  The last six arguments are optional and empty by default: the newest relayed input, which only a character without live
+  input uses; the newest input's actions, the predicted attack and the move edge, which go into the record as they are; the
+  movement derived state's walk start, which becomes the record's `walk` (`walkProgressOf`); and the ground, `GroundFacts`;
 * `presentationInputOf(runtime, simId, presentedRoot, localInput, facingRule)` reads the runtime's
   `findDisplayVizState` and `getDisplaySnapshot` (the clock is the snapshot's `clock.predictionTick` and
   `clock.stepDeltaSeconds`), its `getLastRelayedInput` for the relayed input, and its `findDisplayEntry` with the
-  snapshot for the actions (`newestInputActionsOf`, `NewestInputActions-rationale.md`) and the predicted attack
-  (`predictedAttackOf`, `PredictedAttack-rationale.md`). The walk start is the display state's movement
-  `DerivedState::walkStart`, and the ground is `groundFactsOf` of the display state's derived half. It answers `std::nullopt` for
-  `SimCharacterId::None`, a character without a display state, or a missing display snapshot.
+  snapshot for the actions (`newestInputActionsOf`, `NewestInputActions-rationale.md`), the predicted attack
+  (`predictedAttackOf`, `PredictedAttack-rationale.md`) and the move edge (`moveEdgeOf`, below). The walk
+  start is the display state's movement `DerivedState::walkStart`, and the ground is `groundFactsOf` of the display state's
+  derived half. It answers `std::nullopt` for `SimCharacterId::None`, a character without a display state, or a missing display snapshot.
 
 **The ground and the swing frame.** `groundFactsOf` takes the ground sample's normal and the movement's `lastProbePoint`
 from one derived state; a zero point is the simulation's "the probe found nothing", as `brawlerMovementVisualization`
@@ -232,6 +233,35 @@ normal and a point on the slope on every displayed tick. Without a point, `prese
 `kRootAboveLevelGround` below the root: 1.06 m, the movement's ride height plus the capsule's half height, a copy that
 `GroundFactsTest.cpp` compares with the static data. `swingFrameOf` builds the rotation with `simTrig::rotate`, the
 expression the radial simulation uses, so the drawn plane is the simulated one.
+
+**The move edge.** `moveEdgeOf(snapshot, entry, localInput)` answers the record's `moveEdge`
+(`BrawlerPresentationInput-rationale.md` §2). `newestMoveChangeOf` walks a window of captures from the newest to the oldest
+and stops at the first pair of neighbours of which one moves and one does not. A tick without a capture is stepped over.
+Each owner then turns that pair into a display tick:
+* **With live input** (`liveMoveEdgeOf`), the window is the entry's `localCaptures` with the live move in front of it. The live
+  input on display tick T is captured by the next step, on T + 1 (`nextCaptureTickOf`), or on T + 2 when the prediction clock
+  skips, as long as no step of an earlier frame is still running. While one is, the running steps capture older input, and
+  the live input is captured later (`BrawlerPresentationInput-rationale.md` §2 lists what that does to `atTick`). Otherwise a
+  capture was live on the display tick of the capture before it, and that older neighbour's tick is `atTick`. It is not the
+  newer capture's tick minus one: after a skip that tick was never displayed. While the live move itself is the change, its
+  older neighbour is the capture of the current display tick, so `atTick` is the current tick.
+* **Without live input** (`relayedMoveEdgeOf`), the window is the entry's `relayedCaptures`, and `atTick` comes from
+  `relayedInputArrivals`. The arrival ring stamps a capture with the newest tick this client had served a relayed read for,
+  when the capture first came in. That is on the display tick's own clock (both are ticks this client stepped), but one
+  behind: the session drains the network before each step, so a capture stamped S is first displayed after the step to
+  S + 1 (`firstTickSteppedAfter`). A stalled tick steps S again, so the answer is held at or below the display tick.
+* **The earliest arrival since the change counts**, not only that of the capture that made it. Relayed captures can arrive out
+  of order. When a newer capture with the new move comes first, the record already shows the move then, and the older
+  capture's later arrival must not restart it.
+* **A capture without a usable arrival** is dated by the tick the simulation takes it, its capture tick plus the newest
+  scheduled delay: the rule of `relayedInputAppliesAtTickOf`, for that capture, held at or below the display tick. A capture
+  has no arrival when it came in before the character's first read. Its stamp is not usable when it lies above the display
+  tick: the prediction clock has been set back since. If the clock was set back by fewer ticks than the window holds, such a
+  stamp becomes usable again when the clock passes it, and moves `atTick` to it. With no delay known either, there is no edge.
+
+An entry type without `relayedCaptures` gives a character without live input no edge. A runtime that names its `DisplayEntry`,
+as og-sim-session's does, must have it (a `static_assert` in `presentationInputOf`), so only a test's own runtime can leave
+it out.
 
 Both build the facts with `presentationFactsOf` and then add the intent, `aimWorld` and `moveWorld` mapped onto the
 authored ground plane by `authoredPlanarOf`:

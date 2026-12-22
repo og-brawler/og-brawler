@@ -50,7 +50,8 @@ A relayed input that arrives late has an `appliesAtTick` at or below the display
 
 **It is an estimate.** The next step may run on another tick than the display tick plus one when the prediction clock
 skips, stalls or resynchronises, and the client's delay may change before the capture is served. Both move the tick by
-the size of that correction.
+the size of that correction. While steps of an earlier frame are still running, they capture older input, and the live
+sample becomes the capture of a later tick (`BrawlerPresentationInput-rationale.md` §2).
 
 The live sample is always the newest input, so its tick is always ahead of the display tick, and a tap that has been
 released is gone from the record's actions before the simulation takes it. The record's `predictedAttack` still shows it:

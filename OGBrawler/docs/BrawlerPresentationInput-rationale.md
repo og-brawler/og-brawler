@@ -3,8 +3,8 @@
 
 Source: `OGBrawler/Presentation/BrawlerPresentationInput.h`. The file has no guards document: its one rule (what a swing
 is) is a `static_assert`, and the record's ties to the simulation's enums and sentinels are `static_assert`s in
-`BrawlerPresentation.h`, the header that fills it. Tests: og-brawler-tests' `Presentation/PresentationInputTest.cpp` and,
-for the swing frame and the ground, `Presentation/GroundFactsTest.cpp`.
+`BrawlerPresentation.h`, the header that fills it. Tests: og-brawler-tests' `Presentation/PresentationInputTest.cpp`,
+for the swing frame and the ground `Presentation/GroundFactsTest.cpp`, and for the move edge `Presentation/MoveEdgeTest.cpp`.
 
 ## 1. What it is
 
@@ -44,6 +44,7 @@ library that does not compile the simulation can include it and read the record.
 | `walk` | the simulated walk the character is in, `WalkProgress`; empty while it is not walking | the movement derived state's `walkStart` (`BrawlerMovementSimulation-rationale.md` §12) |
 | `predictedAttack` | the attack a waiting press starts and the tick it starts on, `PredictedAttack`; empty when no press waits | the waiting captures and the live input, or the newest relayed input (`PredictedAttack-rationale.md`) |
 | `newestInputActions` | the newest input's attack buttons, its triggered action and the tick the simulation will take it, `NewestInputActions` | the live buttons, or for a character without live input the newest relayed input (`NewestInputActions-rationale.md`); empty while nothing has been relayed |
+| `moveEdge` | when the newest input's move last started or stopped, and the newest move that was not zero, `MoveEdge`; empty when the inputs this client still has show no start or stop | the live input and the character's captures, or for a character without live input its relayed captures and the ticks they arrived on (`BrawlerPresentation-rationale.md` §7) |
 
 **The machine state** mirrors `DAttackState` value for value; `BrawlerPresentation.h` asserts each value and that the
 machine has exactly four states, because `presentationInputOf` copies the state by value.
@@ -68,6 +69,36 @@ never taken from the display tick. The walk starts on the tick after the capsule
 simulation's ground velocity is 0. A character that pushes against a wall does not walk: it keeps a small commanded
 velocity, but the capsule does not follow it. `startMoveWorld` (cm/s) and `startAimWorld` are the velocity and the aim
 at the start, in the authored ground plane; they stay as they were when the player turns during the walk.
+
+**The move edge.** `MoveEdge` is `{atTick, lastMoveWorld}`. An edge is a change of `intent->moveWorld` from exactly zero to
+anything else, or back. A change from one direction to another is not an edge.
+* **`atTick` is the display tick on which the record first carried the changed move**, on the clock of
+  `clock.displayTick` and never above it. So `clock.displayTick − moveEdge->atTick` is how long the player has been
+  moving, or has been still.
+* **`lastMoveWorld` is the newest move that was not zero**, in the frame and scale of `intent->moveWorld`. While the player
+  moves it is the current move, and it follows every change of direction. After a release it is the direction the player
+  last pressed.
+* **A stick inside its dead zone is exactly zero.** `dInput::stickRouting::moveDirectionWorld` answers (0, 0, 0) below the
+  dead zone and a unit direction above it, for keys and sticks alike. The relay carries the vector as raw floats, so a zero
+  stays a zero for every peer.
+* **It means the same for every brawler**; only the source of the inputs differs. The history is 64 ticks long, so an edge
+  is gone about a second after it happened, unless another replaces it. A press and release between two captures leaves no
+  edge once the key is up: no capture holds it.
+* **`atTick` can differ from the tick the change was first drawn on:**
+  * *A host that takes the input and steps before it draws the same frame*, as the Bevy host does, draws a local change only
+    after that frame's steps. The record names the display tick before them, so `atTick` is early by the number of ticks the
+    frame stepped. The Unreal host draws before it steps, so there a local change is first drawn on `atTick` itself.
+  * *A frame's steps are still running when the frame ends.* The Unreal host waits only for a frame with a single step. The
+    next frame then draws a local change on the old display tick, but the running steps captured the input from before it.
+    Once they are displayed, `atTick` is the tick of the last of those captures. That is late by up to the number of steps in
+    the frame: 2 ticks at 30 frames per second and 3 at 20.
+  * *A relayed change arrives before one of the earlier steps of a frame with several.* `atTick` names that step's tick, but
+    the frame draws only the last one. So it is early by up to one tick less than the frame stepped: 1 tick with two steps
+    and 2 with three. A press and its release that both arrive within one frame's steps are an edge that no frame showed.
+  * *The prediction clock skips a tick just as a relayed change arrives.* The skipped tick is named, although it was never
+    displayed: early.
+  * *A relayed change arrives on a stalled tick.* It is dated by that tick while the tick lasts, and by the next one
+    afterwards: late.
 
 **Two facings.** `facing` follows the newest input and `simFacing` is where the simulated character faces. They differ by
 the input delay. The record has both so that a presentation can turn at once while the character is free, and follow the
@@ -139,7 +170,7 @@ with an empty clock and does not read them). Measured on the radial golden scene
 Every field is a function of the display state, the display clock and the newest input (with the input delays that say
 when it applies); `presentationInputOf` remembers nothing between calls. After a correction and its resimulation the
 display state of a tick is the state the uncorrected run had, so the fields read from it are too. `facing`, `intent`,
-`newestInputActions` and `predictedAttack` follow the newest input, which a correction does not touch. `walk` comes from
+`newestInputActions`, `predictedAttack` and `moveEdge` follow the inputs, which a correction does not touch. `walk` comes from
 derived state, which a correction does not restore: the resimulated ticks work the start out again, and a start later
 than the tick being simulated is replaced (`walkStartAfter`), so a walk never counts from a tick that has not happened. A
 wrongly predicted stop is the known limit: the walk then counts from the first resimulated tick
@@ -150,5 +181,7 @@ What the tests check on every resimulated tick:
 * **`walk`:** `WalkStartTest.cpp`'s rollback case, on a scene where the character really walks.
 * **`groundNormal` and `groundPoint`:** no rollback case. They come from derived state too, but every tick measures them again
   from the body's position and the level, so a resimulated tick keeps nothing of what they were.
+* **`moveEdge`:** `MoveEdgeTest.cpp` takes the inputs of the last eleven ticks again, as a resimulation does, and compares the
+  field on the same display tick.
 * **`facing`, `intent`, `newestInputActions` and `predictedAttack`:** no rollback case. The first one passes no input and no
   predicted attack, so these fields are empty or fixed on both sides of its comparison.

@@ -31,7 +31,8 @@ steps the real machine from Idle over 800 inputs and compares the sequence it st
 
 `localPredictedAttackOf` looks at the captures the simulation has not taken yet, oldest first, then at the live sample.
 The client serves capture C on tick C + d (d is `clientEffectiveInputDelayTicks`), so on display tick T the waiting
-captures are T + 1 − d to T, and the live sample becomes capture T + 1.
+captures are T + 1 − d to T, and the live sample becomes capture T + 1, or a later one while steps of an earlier frame are
+still running (`BrawlerPresentationInput-rationale.md` §2).
 
 * **A short tap stays visible.** A tap that is released before the simulation takes it is gone from the live sample, but
   its capture is in the ring until its tick is simulated. The same goes for `triggeredActionId`, which the motion matcher

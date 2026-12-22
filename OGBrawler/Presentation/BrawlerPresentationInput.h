@@ -67,6 +67,14 @@ struct WalkProgress
     glm::vec2 startAimWorld{0.f, 1.f};
 };
 
+struct MoveEdge
+{
+    std::uint32_t atTick = 0u;
+    glm::vec2 lastMoveWorld{0.f, 0.f};
+
+    bool operator==(const MoveEdge&) const = default;
+};
+
 struct PresentationInput
 {
     SimCharacterId simId = SimCharacterId::None;
@@ -92,6 +100,7 @@ struct PresentationInput
     glm::quat swingFrame{1.f, 0.f, 0.f, 0.f};
     glm::vec3 groundNormal{0.f, 1.f, 0.f};
     glm::vec3 groundPoint{0.f, 0.f, 0.f};
+    std::optional<MoveEdge> moveEdge;
 };
 
 constexpr bool hasFlag(const PresentationInput& input, std::uint32_t flag)

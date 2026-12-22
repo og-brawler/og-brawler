@@ -39,9 +39,12 @@
 #include "glm/gtc/quaternion.hpp"
 #include "glm/mat3x3.hpp"
 #include "glm/mat4x4.hpp"
+#include "glm/vec2.hpp"
 #include "glm/vec3.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -267,6 +270,118 @@ inline std::optional<WalkProgress> walkProgressOf(const std::optional<brawlerMov
         authoredPlanarOf(horizontalFacingOf(start->aimDirection))};
 }
 
+constexpr bool isMoving(const glm::vec2& moveWorld)
+{
+    return moveWorld.x != 0.f || moveWorld.y != 0.f;
+}
+
+struct MoveChange
+{
+    std::uint32_t lastCaptureBefore = 0u;
+    std::uint32_t firstCaptureAfter = 0u;
+    glm::vec2 lastMoveWorld{0.f, 0.f};
+};
+
+template <typename CapturesT>
+std::optional<MoveChange> newestMoveChangeOf(const CapturesT& captures, std::uint32_t newestCapture,
+    const std::optional<glm::vec2>& liveMoveWorld = std::nullopt)
+{
+    std::optional<glm::vec2> newestMove = liveMoveWorld;
+    std::uint32_t firstCaptureAfter = newestCapture + 1u;
+    for (std::size_t back = 0u; back < CapturesT::kWindow && back <= newestCapture; ++back)
+    {
+        const std::uint32_t captureTick = newestCapture - static_cast<std::uint32_t>(back);
+        const simulatableBrawler::PlayerInput* const captured = captures.at(captureTick);
+        if (captured == nullptr)
+            continue;
+        const glm::vec2 move = authoredPlanarOf(captured->moveDirectionWorld);
+        if (!newestMove.has_value())
+            newestMove = move;
+        if (isMoving(move) != isMoving(*newestMove))
+            return MoveChange{captureTick, firstCaptureAfter, isMoving(move) ? move : *newestMove};
+        firstCaptureAfter = captureTick;
+    }
+    return std::nullopt;
+}
+
+template <typename CapturesT>
+std::optional<MoveEdge> liveMoveEdgeOf(const CapturesT& captures, const glm::vec2& liveMoveWorld, std::uint32_t displayTick)
+{
+    const std::optional<MoveChange> change = newestMoveChangeOf(captures, displayTick, liveMoveWorld);
+    if (!change.has_value())
+        return std::nullopt;
+    const std::uint32_t displayTickItWasLiveOn = change->lastCaptureBefore;
+    return MoveEdge{displayTickItWasLiveOn, change->lastMoveWorld};
+}
+
+constexpr std::uint32_t firstTickSteppedAfter(std::uint32_t arrivedAtSimTick)
+{
+    return arrivedAtSimTick + 1u;
+}
+
+template <typename ArrivalsT>
+std::optional<std::uint32_t> relayedCaptureShownFromTickOf(std::uint32_t captureTick, const ArrivalsT& arrivals,
+    std::optional<std::uint32_t> scheduledDelayTicks, std::uint32_t displayTick)
+{
+    const auto* const arrival = arrivals.findArrival(captureTick);
+    if (arrival != nullptr && arrival->arrivedAtSimTick <= displayTick)
+        return std::min(firstTickSteppedAfter(arrival->arrivedAtSimTick), displayTick);
+    if (scheduledDelayTicks.has_value())
+        return std::min(captureTick + *scheduledDelayTicks, displayTick);
+    return std::nullopt;
+}
+
+template <typename CapturesT, typename ArrivalsT, typename ReadsT>
+std::optional<MoveEdge> relayedMoveEdgeOf(const CapturesT& captures, const ArrivalsT& arrivals, const ReadsT& reads,
+    std::uint32_t displayTick)
+{
+    const std::optional<std::uint32_t> newestCapture = captures.newestPresentTick();
+    if (!newestCapture.has_value())
+        return std::nullopt;
+    const std::optional<MoveChange> change = newestMoveChangeOf(captures, *newestCapture);
+    if (!change.has_value())
+        return std::nullopt;
+
+    const std::optional<std::uint32_t> scheduledDelayTicks = newestScheduledDelayTicksOf(reads);
+    std::optional<std::uint32_t> atTick;
+    for (std::uint32_t captureTick = change->firstCaptureAfter; captureTick <= *newestCapture; ++captureTick)
+    {
+        if (captures.at(captureTick) == nullptr)
+            continue;
+        const std::optional<std::uint32_t> shownFrom
+            = relayedCaptureShownFromTickOf(captureTick, arrivals, scheduledDelayTicks, displayTick);
+        if (shownFrom.has_value() && (!atTick.has_value() || *shownFrom < *atTick))
+            atTick = shownFrom;
+    }
+    if (!atTick.has_value())
+        return std::nullopt;
+    return MoveEdge{*atTick, change->lastMoveWorld};
+}
+
+template <typename EntryT>
+concept CarriesRelayedCaptures = requires(const EntryT& entry, std::uint32_t tick) {
+    entry.relayedCaptures.at(tick);
+    entry.relayedCaptures.newestPresentTick();
+};
+
+template <typename SnapshotT, typename EntryT, typename LocalInputT>
+std::optional<MoveEdge> moveEdgeOf(const SnapshotT& snapshot, const EntryT& entry, const LocalInputT* localInput)
+{
+    const std::uint32_t displayTick = snapshot.clock.predictionTick;
+    if (localInput == nullptr || !localInput->hasInputComponent())
+    {
+        if constexpr (CarriesRelayedCaptures<EntryT>)
+            return relayedMoveEdgeOf(entry.relayedCaptures, entry.relayedInputArrivals, entry.relayedReadObservations, displayTick);
+        else
+            return std::nullopt;
+    }
+    if constexpr (requires(const LocalInputT& source) { source.buildLatestVisualizationInput(); })
+        return liveMoveEdgeOf(entry.localCaptures,
+            authoredPlanarOf(localInput->buildLatestVisualizationInput().moveDirectionWorld), displayTick);
+    else
+        return std::nullopt;
+}
+
 inline constexpr float kRootAboveLevelGround = 1.06f;
 
 struct GroundFacts
@@ -337,7 +452,8 @@ PresentationInput presentationInputOf(const simulatableBrawler::State& state, co
     const std::optional<NewestInputActions>& newestInputActions = std::nullopt,
     const std::optional<brawlerMovementSimulation::WalkStart>& walkStart = std::nullopt,
     const std::optional<PredictedAttack>& predictedAttack = std::nullopt,
-    const GroundFacts& ground = {})
+    const GroundFacts& ground = {},
+    const std::optional<MoveEdge>& moveEdge = std::nullopt)
 {
     const bool hasLiveLocalInput = localInput != nullptr && localInput->hasInputComponent();
     const glm::vec3 aim = hasLiveLocalInput
@@ -354,6 +470,7 @@ PresentationInput presentationInputOf(const simulatableBrawler::State& state, co
     input.newestInputActions = newestInputActions;
     input.walk = walkProgressOf(walkStart, clock.displayTick);
     input.predictedAttack = predictedAttack;
+    input.moveEdge = moveEdge;
     return input;
 }
 
@@ -361,6 +478,12 @@ template <typename RuntimeT, typename LocalInputT>
 std::optional<PresentationInput> presentationInputOf(const RuntimeT& runtime, SimCharacterId simId,
     const glm::vec3& presentedRoot, const LocalInputT* localInput, FacingRule facingRule = kDefaultFacingRule)
 {
+    if constexpr (requires { typename RuntimeT::DisplayEntry; })
+        static_assert(CarriesRelayedCaptures<typename RuntimeT::DisplayEntry>,
+            "brawlerPresentation::presentationInputOf: the runtime's DisplayEntry must carry relayedCaptures, the window of a "
+            "remote character's relayed inputs (at, newestPresentTick), as og-sim-session's SimulationDisplayEntry does. "
+            "Without it moveEdge would stay empty for every remote brawler, and only the local one would show its move's "
+            "changes on time.");
     if (simId == SimCharacterId::None)
         return std::nullopt;
     const unsigned int key = toStorageKey(simId);
@@ -377,7 +500,8 @@ std::optional<PresentationInput> presentationInputOf(const RuntimeT& runtime, Si
         facingRule, relayedInput, newestInputActions,
         displayVizState->getDerivedState().template get<brawlerMovementSimulation::DerivedState>().walkStart,
         entry != nullptr ? predictedAttackOf(*snapshot, *entry, relayedInput, localInput, newestInputActions) : std::nullopt,
-        groundFactsOf(displayVizState->getDerivedState()));
+        groundFactsOf(displayVizState->getDerivedState()),
+        entry != nullptr ? moveEdgeOf(*snapshot, *entry, localInput) : std::nullopt);
 }
 
 inline BrawlerPoseFrame poseFrameOf(const PresentationInput& input)
