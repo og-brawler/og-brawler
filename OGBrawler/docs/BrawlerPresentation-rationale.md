@@ -211,15 +211,27 @@ Unreal's debug humanoid turns a brawler without live input to the record's `faci
 **`presentationInputOf`** fills a `PresentationInput`, the record of one character's simulation facts for a
 presentation (`BrawlerPresentationInput-rationale.md`). It has two overloads:
 
-* `presentationInputOf(state, clock, simId, presentedRoot, localInput, facingRule, relayedInput, newestInputActions)`
-  reads one character's `simulatableBrawler::State` and a `PresentationClock`. The last two arguments are optional and
-  empty by default: the newest relayed input, which only a character without live input uses, and the newest input's
-  actions, which go into the record as they are;
+* `presentationInputOf(state, clock, simId, presentedRoot, localInput, facingRule, relayedInput, newestInputActions,
+  walkStart, predictedAttack, ground)` reads one character's `simulatableBrawler::State` and a `PresentationClock`. The last
+  five arguments are optional and empty by default: the newest relayed input, which only a character without live input
+  uses; the newest input's actions and the predicted attack, which go into the record as they are; and the movement
+  derived state's walk start, which becomes the record's `walk` (`walkProgressOf`); and the ground, `GroundFacts`;
 * `presentationInputOf(runtime, simId, presentedRoot, localInput, facingRule)` reads the runtime's
   `findDisplayVizState` and `getDisplaySnapshot` (the clock is the snapshot's `clock.predictionTick` and
   `clock.stepDeltaSeconds`), its `getLastRelayedInput` for the relayed input, and its `findDisplayEntry` with the
-  snapshot for the actions (`newestInputActionsOf`, `NewestInputActions-rationale.md`). It answers `std::nullopt` for
+  snapshot for the actions (`newestInputActionsOf`, `NewestInputActions-rationale.md`) and the predicted attack
+  (`predictedAttackOf`, `PredictedAttack-rationale.md`). The walk start is the display state's movement
+  `DerivedState::walkStart`, and the ground is `groundFactsOf` of the display state's derived half. It answers `std::nullopt` for
   `SimCharacterId::None`, a character without a display state, or a missing display snapshot.
+
+**The ground and the swing frame.** `groundFactsOf` takes the ground sample's normal and the movement's `lastProbePoint`
+from one derived state; a zero point is the simulation's "the probe found nothing", as `brawlerMovementVisualization`
+reads it. The display copy holds the State and the DerivedState of the same tick for every character (§5), measured on a
+session with a server and two clients on a 20° slope: on each client, the local and the remote character had the slope's
+normal and a point on the slope on every displayed tick. Without a point, `presentationFactsOf` puts one
+`kRootAboveLevelGround` below the root: 1.06 m, the movement's ride height plus the capsule's half height, a copy that
+`GroundFactsTest.cpp` compares with the static data. `swingFrameOf` builds the rotation with `simTrig::rotate`, the
+expression the radial simulation uses, so the drawn plane is the simulated one.
 
 Both build the facts with `presentationFactsOf` and then add the intent, `aimWorld` and `moveWorld` mapped onto the
 authored ground plane by `authoredPlanarOf`:

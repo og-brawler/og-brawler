@@ -52,6 +52,21 @@ struct NewestInputActions
     std::optional<std::uint32_t> appliesAtTick;
 };
 
+struct PredictedAttack
+{
+    std::uint32_t swingSequence = kNoSwingSequence;
+    std::uint32_t startsAtTick = 0u;
+
+    constexpr bool operator==(const PredictedAttack&) const = default;
+};
+
+struct WalkProgress
+{
+    std::uint32_t ticks = 1u;
+    glm::vec2 startMoveWorld{0.f, 0.f};
+    glm::vec2 startAimWorld{0.f, 1.f};
+};
+
 struct PresentationInput
 {
     SimCharacterId simId = SimCharacterId::None;
@@ -71,6 +86,12 @@ struct PresentationInput
     std::uint32_t respawnAtTick = 0u;
     std::optional<InputIntent> intent;
     std::optional<NewestInputActions> newestInputActions;
+    glm::quat simFacing{1.f, 0.f, 0.f, 0.f};
+    std::optional<WalkProgress> walk;
+    std::optional<PredictedAttack> predictedAttack;
+    glm::quat swingFrame{1.f, 0.f, 0.f, 0.f};
+    glm::vec3 groundNormal{0.f, 1.f, 0.f};
+    glm::vec3 groundPoint{0.f, 0.f, 0.f};
 };
 
 constexpr bool hasFlag(const PresentationInput& input, std::uint32_t flag)

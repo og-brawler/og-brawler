@@ -1128,6 +1128,40 @@ than riding a defect fix. Do not fold it in here; do not delete this paragraph e
 Since og-ground-aligned-attacks task 33 the slice also has `contactNormal`, the sweep's GJK normal when the probe is
 walkable, else `kWorldUp`; the movement visualization's probe-sphere reconstruction reads it (§33).
 
+**`walkStart` (2026-12-21) is the one exception to the quote above:** `integrate` reads the value of the step before to
+keep it (`walkStartAfter`). It is the start of the walk the character is in: the tick, the ground velocity and the aim on
+that tick. A walk animation counts its phase from it (`BrawlerPresentationInput-rationale.md` §2). It is here and not in
+`State` because nothing simulated depends on it: `State` is what is sent, corrected and compared, and a value only a
+presentation reads has no place there. It feeds no `State` field and no command, so the simulation's results are the same
+with and without it.
+
+* **When a character walks:** it is in the attack machine's Idle state, its new ground velocity is above
+  `kMinWalkingSpeed` (0.05 m/s), and in the step before the capsule moved along the velocity it was commanded, faster than
+  the same limit. The position the solver returned minus the commanded position is that movement. A push-out and a teleport
+  in this step do not count, and a teleport ends the walk.
+* **Why not the velocity alone:** against a wall the commanded velocity stays above 0.3 m/s while the capsule does not
+  advance. The capsule trembles there: about one tick in six or seven it moves 5.7 mm toward the wall and then slides back.
+  Along the commanded velocity only that one tick counts, so the walk never gets past its first tick.
+* **One tick late:** the first step gives the command, the second sees that the capsule followed. So a walk starts on the
+  tick after the capsule first moved.
+* **Rollback:** a correction restores `State` and not this value. `walkStartAfter` keeps the previous start only when it is
+  earlier than the tick being simulated, so a resimulation replaces a start from a later tick. A resimulation that begins
+  before the walk's true start finds that start again. One that begins after it depends on the start the client still
+  holds: when the client predicted the same walk, that is the true start.
+* **Known limit, a wrongly predicted stop:** the client's start is then gone, or replaced by a later walk's, and no
+  resimulated tick can find the true one. The walk restarts on the first resimulated tick it walks. The same happens when
+  the client predicted the walk's start too late and the correction restores a tick after the true start. Measured on
+  `WalkStartTest.cpp`'s scene with a temporary case (2026-12-21), a walk whose true start is tick 41:
+
+  | The client predicted | Restored tick | Start after the resimulation | Off by |
+  |---|---|---|---|
+  | the same walk | 90 | 41 | 0 |
+  | a stop that did not happen | 81 | 82 | 41 ticks |
+  | a stop and a new walk | 75 | 76 | 35 ticks |
+
+  What a player sees: a walk animation that counts from `walkStart` jumps back to its start once in mid-walk, and its steps
+  stay shifted until that walk ends. It is drawing only: nothing simulated reads the value.
+
 ---
 
 ## 13. `PlayerInput` — the input flags byte

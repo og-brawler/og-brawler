@@ -3,12 +3,13 @@
 
 Source: `OGBrawler/Presentation/BrawlerPresentationInput.h`. The file has no guards document: its one rule (what a swing
 is) is a `static_assert`, and the record's ties to the simulation's enums and sentinels are `static_assert`s in
-`BrawlerPresentation.h`, the header that fills it. Tests: og-brawler-tests' `Presentation/PresentationInputTest.cpp`.
+`BrawlerPresentation.h`, the header that fills it. Tests: og-brawler-tests' `Presentation/PresentationInputTest.cpp` and,
+for the swing frame and the ground, `Presentation/GroundFactsTest.cpp`.
 
 ## 1. What it is
 
 `PresentationInput` is what a presentation needs to know about one character on one displayed frame: simulation facts
-only. It holds no animation, no clip and no skeleton; a presentation layer turns these facts into a pose.
+and the newest input. It holds no animation, no clip and no skeleton; a presentation layer turns these facts into a pose.
 
 `presentationInputOf` (`BrawlerPresentation.h`, `BrawlerPresentation-rationale.md` §7) fills it from the character's
 display state, the display clock and the newest input this client has for the character: the live input for a local one,
@@ -36,6 +37,12 @@ library that does not compile the simulation can include it and read the record.
 | `swingTicks` | whole ticks the current swing has run | the radial state's `attackTimer` (§3) |
 | `respawnAtTick` | the tick a ringed-out character respawns | the ring-out state's `respawnAtTick` |
 | `intent` | the newest input's aim and move, `InputIntent` | the live input, or for a character without one the newest relayed input (`InputIntent-rationale.md`); empty while nothing has been relayed |
+| `simFacing` | the simulation's own facing, a rotation about `simFrame::kTurnAxis` like `facing` | the guard body's forward, flattened (`simFacingWorld`'s direction as a rotation) |
+| `swingFrame` | the frame the current swing turns in, a rotation in the simulation's frame; the identity while `isSwing` is false | the radial's `InitialConditions`: `initialAimAngle` about `initialAimRotationAxis` |
+| `groundNormal` | the up of the ground the character stands on, a unit vector; `simFrame::kUp` off walkable ground | the display state's ground sample, `brawlerGround::GroundSample::normal` (`BrawlerGroundFrame-rationale.md` §2) |
+| `groundPoint` | a point on that ground, in the same frame as `root` | the movement derived state's `lastProbePoint`; without one, the point 1.06 m below `root` |
+| `walk` | the simulated walk the character is in, `WalkProgress`; empty while it is not walking | the movement derived state's `walkStart` (`BrawlerMovementSimulation-rationale.md` §12) |
+| `predictedAttack` | the attack a waiting press starts and the tick it starts on, `PredictedAttack`; empty when no press waits | the waiting captures and the live input, or the newest relayed input (`PredictedAttack-rationale.md`) |
 | `newestInputActions` | the newest input's attack buttons, its triggered action and the tick the simulation will take it, `NewestInputActions` | the live buttons, or for a character without live input the newest relayed input (`NewestInputActions-rationale.md`); empty while nothing has been relayed |
 
 **The machine state** mirrors `DAttackState` value for value; `BrawlerPresentation.h` asserts each value and that the
@@ -55,6 +62,37 @@ display tick, the simulation has not taken the input yet. It is empty when the t
 states, not presses: a presentation that starts something on a press compares with the frame before. The record keeps no
 previous input.
 
+**The walk.** `WalkProgress` is `{ticks, startMoveWorld, startAimWorld}`. `ticks` is 1 on the first displayed tick of the
+walk and counts up by one per tick, so a walk animation that starts on its own first frame reads its phase from it. It is
+never taken from the display tick. The walk starts on the tick after the capsule first moved and ends on the tick the
+simulation's ground velocity is 0. A character that pushes against a wall does not walk: it keeps a small commanded
+velocity, but the capsule does not follow it. `startMoveWorld` (cm/s) and `startAimWorld` are the velocity and the aim
+at the start, in the authored ground plane; they stay as they were when the player turns during the walk.
+
+**Two facings.** `facing` follows the newest input and `simFacing` is where the simulated character faces. They differ by
+the input delay. The record has both so that a presentation can turn at once while the character is free, and follow the
+simulation in an attack or a reaction.
+
+**The swing frame** is the rotation the radial simulation turns the swing in: it takes `simFrame::kUp` to the swing plane's
+normal and `simFrame::kForward` to the swing's aim in that plane. On level ground it is only a turn about `simFrame::kUp`,
+and the identity for a swing aimed at `simFrame::kForward`. It is set when the swing starts and stays the same to its end,
+however the player turns and whatever ground the character moves onto. Outside a swing the initial conditions are not a
+swing's (before the first swing they have no axis at all), so the record has the identity there.
+
+**The ground** is one plane: `groundNormal` through `groundPoint`. The simulation takes both again on every tick.
+* **The point is on the ground, not below the character's centre.** It is where the movement's probe, a capsule swept straight
+  down, touched. On a slope of angle θ that is 0.41 m × sin θ uphill of the centre. The probe runs before the character moves,
+  so while it moves the point is also one tick of movement old. On a planar slope any point of the plane gives the same
+  plane, so neither matters to a reader that asks for the ground's height somewhere.
+* **`root` is higher above a slope than above level ground**, because the round end of the capsule rests on it. Straight down,
+  the ground is 1.06 m + 0.41 m × (1 / cos θ − 1) below `root`: measured, 106.0 cm on level ground, 106.6 cm at 10°,
+  108.6 cm at 20° and 112.3 cm at 30°. On some ticks of those runs the character was up to 0.27 cm lower on a slope.
+* **`root` is the caller's.** A host that smooths the root it draws does not move the ground point with it: the plane is where
+  the ground is.
+* **Off the ground.** When the probe finds nothing, the point is below `root` by the level-ground distance and the normal is up.
+  On a face too steep to walk on, the point is on the face and the normal is up.
+  `kPresentationFlagSupported` says whether the character stands on anything.
+
 **The hit-target count** is one byte: the ledger holds `dAttackRadialSimulation::kMaxHitTargetsPerSwing` (3) entries,
 asserted to stay at most 255. The simulation clears the ledger when the swing ends (`dAttackRadialSimulation::deactivate`).
 
@@ -62,7 +100,7 @@ asserted to stay at most 255. The simulation clears the ledger when the swing en
 `simFrame::kForward` (`brawlerModel::kAuthoredXToModel`, `kAuthoredYToModel`), so a simulation vector (x, y, z) is the
 plane vector (−x, −z). `authoredPlanarOf` makes that map with two dot products. Velocities are scaled by
 `brawlerModel::kAuthoredUnitsPerModelUnit` (100, `simFrame::kUeCentimetresPerUnit`) into cm/s. `root`, `facing` and
-`guardUp` stay in the simulation's frame, as in `BrawlerPoseFrame`.
+`guardUp` stay in the simulation's frame, as in `BrawlerPoseFrame`, and so do `swingFrame`, `groundNormal` and `groundPoint`.
 
 ## 3. The two tick counts
 
@@ -93,12 +131,24 @@ with an empty clock and does not read them). Measured on the radial golden scene
 * **The preview swing** (the swing a press would start now) is derived, not a fact: `presentedDirectionsOf` computes it
   from the record (`PresentedDirections-rationale.md`).
 * **The tint** is a presentation choice; the pose frame has it.
-* **No simulation state was added** for the record: every field is read from state the simulation already keeps.
+* **No simulation state was added** for the record: every field is read from state the simulation already keeps, or from
+  derived state (`walk` and `groundPoint` from the movement's, `groundNormal` from the ground sample), which is never sent, never compared and never read by the simulation's state.
 
 ## 5. Rollback
 
 Every field is a function of the display state, the display clock and the newest input (with the input delays that say
 when it applies); `presentationInputOf` remembers nothing between calls. After a correction and its resimulation the
-display state of a tick is the state the uncorrected run had, so the fields read from it are too. `facing`, `intent` and
-`newestInputActions` follow the newest input, which a correction does not touch. `PresentationInputTest.cpp`'s rollback
-case checks this field by field on every resimulated tick.
+display state of a tick is the state the uncorrected run had, so the fields read from it are too. `facing`, `intent`,
+`newestInputActions` and `predictedAttack` follow the newest input, which a correction does not touch. `walk` comes from
+derived state, which a correction does not restore: the resimulated ticks work the start out again, and a start later
+than the tick being simulated is replaced (`walkStartAfter`), so a walk never counts from a tick that has not happened. A
+wrongly predicted stop is the known limit: the walk then counts from the first resimulated tick
+(`BrawlerMovementSimulation-rationale.md` §12).
+
+What the tests check on every resimulated tick:
+* **The fields read from the state:** `PresentationInputTest.cpp`'s rollback case, field by field.
+* **`walk`:** `WalkStartTest.cpp`'s rollback case, on a scene where the character really walks.
+* **`groundNormal` and `groundPoint`:** no rollback case. They come from derived state too, but every tick measures them again
+  from the body's position and the level, so a resimulated tick keeps nothing of what they were.
+* **`facing`, `intent`, `newestInputActions` and `predictedAttack`:** no rollback case. The first one passes no input and no
+  predicted attack, so these fields are empty or fixed on both sides of its comparison.

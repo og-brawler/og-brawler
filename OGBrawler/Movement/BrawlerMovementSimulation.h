@@ -5,6 +5,7 @@
 #include "OGSimulation/OGTypes.h"
 #include <vector>
 #include <cstdint>
+#include <optional>
 #include <type_traits>
 #include "glm/vec2.hpp"
 #include "glm/vec3.hpp"
@@ -265,6 +266,25 @@ static_assert(kWorldUp == simFrame::kUp,
     "ACTUATES on WORLD up. Tasks 20 and 48 make the axis follow SupportState; that is one "
     "branch on step 2's local, not a new value here.");
 
+struct WalkStart
+{
+    uint32_t tick = 0u;
+    glm::vec3 velocityWorld{0.f};
+    glm::vec3 aimDirection{0.f};
+};
+
+inline constexpr float kMinWalkingSpeed = 0.05f;
+
+inline std::optional<WalkStart> walkStartAfter(const std::optional<WalkStart>& previous, bool walking, uint32_t tick,
+    const glm::vec3& velocityWorld, const glm::vec3& aimDirection)
+{
+    if (!walking)
+        return std::nullopt;
+    if (previous.has_value() && previous->tick < tick)
+        return previous;
+    return WalkStart{tick, velocityWorld, aimDirection};
+}
+
 class DerivedState
 {
 public:
@@ -273,16 +293,18 @@ public:
     glm::vec3 lastProbePoint{0.f};
     glm::vec3 lastPushOut{0.f};
     uint8_t   lastSupportState = 0;
+    std::optional<WalkStart> walkStart;
 };
 
 struct PlayerInputView
 {
     uint8_t flags = 0u;
     glm::vec3 moveDirectionWorld{};
+    glm::vec3 aimDirection{};
 
     static PlayerInputView from(const simulatableBrawler::SyncedPlayerInput& in)
     {
-        return PlayerInputView{ .flags = in.flags, .moveDirectionWorld = in.moveDirectionWorld };
+        return PlayerInputView{ .flags = in.flags, .moveDirectionWorld = in.moveDirectionWorld, .aimDirection = in.aimDirection };
     }
 };
 
@@ -747,6 +769,11 @@ void integrate(float deltaSeconds,
     State& state = deps.owned.edit<State>();
     InitialConditions& ic = deps.owned.edit<InitialConditions>();
 
+    const glm::vec3 commandedVelocity = simFrame::flatten(state.velocity);
+    const float commandedSpeed = glm::length(commandedVelocity);
+    bool bodyFollowed = (state.flags & kFlagHasCommand) != 0u && commandedSpeed > kMinWalkingSpeed
+        && glm::dot(state.bodyState.position - state.positionCmd, commandedVelocity) > kMinWalkingSpeed * dt * commandedSpeed;
+
     {
         glm::vec3 pushOut(0.f);
         if ((state.flags & kFlagHasCommand) != 0u)
@@ -770,6 +797,7 @@ void integrate(float deltaSeconds,
     {
         state.bodyState.position = ic.teleportPos;
         state.velocity           = glm::vec3(0.f);
+        bodyFollowed             = false;
         state.committedStepDir   = glm::vec2(0.f);
         state.stepStartTick      = tick;
         state.flags              = static_cast<uint8_t>(state.flags & ~kFlagHasCommand);
@@ -911,6 +939,12 @@ void integrate(float deltaSeconds,
     const float velocityUp = glm::max(vUp + accelUp * dt, -sd.terminalFallSpeed);
 
     state.velocity = u * velocityUV.x + v * velocityUV.y + up * velocityUp;
+
+    const glm::vec3 walkVelocity = simFrame::flatten(state.velocity);
+    const bool walking = bodyFollowed && glm::length(walkVelocity) > kMinWalkingSpeed
+        && deps.external.get<dAttackMachineSimulation::State>().m_currentState == DAttackState::Idle;
+    derivedState.walkStart
+        = walkStartAfter(derivedState.walkStart, walking, tick, walkVelocity, input.getPlayerInput().aimDirection);
 
     state.positionCmd = state.bodyState.position;
     state.flags = sd.drivesBody

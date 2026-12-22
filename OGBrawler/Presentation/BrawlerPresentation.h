@@ -20,6 +20,7 @@
 #include "OGBrawler/Presentation/BrawlerModel.h"
 #include "OGBrawler/Presentation/BrawlerPresentationInput.h"
 #include "OGBrawler/Presentation/NewestInputActions.h"
+#include "OGBrawler/Presentation/PredictedAttack.h"
 #include "OGBrawler/Presentation/VizPalette.h"
 #include "OGBrawler/Presentation/PresentationOptions.h"
 #include "OGBrawler/Presentation/VizContext.h"
@@ -27,13 +28,17 @@
 #include "OGBrawler/Attacks/Radial/RadialPresentation.h"
 #include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attack/HitReaction.h"
+#include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/SimCharacterId.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
+#include "OGSimulation/SimTrig.h"
 #include "OGSimulation/SimulationFrame.h"
 
 #include "glm/geometric.hpp"
 #include "glm/gtc/quaternion.hpp"
+#include "glm/mat3x3.hpp"
+#include "glm/mat4x4.hpp"
 #include "glm/vec3.hpp"
 
 #include <cmath>
@@ -253,8 +258,40 @@ inline std::int32_t ticksOf(float seconds, float stepSeconds)
     return stepSeconds > 0.f ? static_cast<std::int32_t>(std::lround(seconds / stepSeconds)) : 0;
 }
 
+inline std::optional<WalkProgress> walkProgressOf(const std::optional<brawlerMovementSimulation::WalkStart>& start,
+    std::uint32_t displayTick)
+{
+    if (!start.has_value())
+        return std::nullopt;
+    return WalkProgress{displayTick > start->tick ? displayTick - start->tick + 1u : 1u, authoredPlanarOf(start->velocityWorld),
+        authoredPlanarOf(horizontalFacingOf(start->aimDirection))};
+}
+
+inline constexpr float kRootAboveLevelGround = 1.06f;
+
+struct GroundFacts
+{
+    glm::vec3 normal = simFrame::kUp;
+    std::optional<glm::vec3> probePoint;
+};
+
+inline GroundFacts groundFactsOf(const simulatableBrawler::DerivedState& derived)
+{
+    const glm::vec3& probePoint = derived.get<brawlerMovementSimulation::DerivedState>().lastProbePoint;
+    const bool probeHit = glm::dot(probePoint, probePoint) > 0.f;
+    return GroundFacts{derived.get<brawlerGround::GroundSample>().normal,
+        probeHit ? std::optional<glm::vec3>(probePoint) : std::nullopt};
+}
+
+inline glm::quat swingFrameOf(const dAttackRadialSimulation::InitialConditions& initialConditions)
+{
+    return glm::quat_cast(glm::mat3(
+        simTrig::rotate(glm::mat4(1.f), initialConditions.initialAimAngle, initialConditions.initialAimRotationAxis)));
+}
+
 inline PresentationInput presentationFactsOf(const simulatableBrawler::State& state, const PresentationClock& clock,
-    SimCharacterId simId, const glm::vec3& presentedRoot, bool hasLiveLocalInput, const glm::vec3& aim)
+    SimCharacterId simId, const glm::vec3& presentedRoot, bool hasLiveLocalInput, const glm::vec3& aim,
+    const GroundFacts& ground = {})
 {
     const dAttackGuardSimulation::State& guard = state.get<dAttackGuardSimulation::State>();
     const brawlerMovementSimulation::State& movement = state.get<brawlerMovementSimulation::State>();
@@ -273,7 +310,9 @@ inline PresentationInput presentationFactsOf(const simulatableBrawler::State& st
     input.root = presentedRoot;
     input.facing = facingRotationOf(horizontalFacingOf(aim));
     input.guardUp = dAttackVisualizationUtils::guardBodyUp(guard);
-    input.simFacingWorld = authoredPlanarOf(horizontalFacingOf(guard.bodyState.rotation * simFrame::kForward));
+    const glm::vec3 simFacing = horizontalFacingOf(guard.bodyState.rotation * simFrame::kForward);
+    input.simFacingWorld = authoredPlanarOf(simFacing);
+    input.simFacing = facingRotationOf(simFacing);
     input.planarVelocityWorld = authoredPlanarOf(movement.velocity) * static_cast<float>(brawlerModel::kAuthoredUnitsPerModelUnit);
     input.machineState = static_cast<PresentedMachineState>(static_cast<std::uint8_t>(machine.m_currentState));
     input.hitReaction = static_cast<PresentedHitReaction>(static_cast<std::uint8_t>(machine.m_hitReaction));
@@ -283,6 +322,10 @@ inline PresentationInput presentationFactsOf(const simulatableBrawler::State& st
     input.ticksInState = ticksOf(machine.m_timeInCurrentState, clock.stepSeconds);
     input.swingTicks = ticksOf(radial.attackTimer, clock.stepSeconds);
     input.respawnAtTick = state.get<brawlerRingout::State>().respawnAtTick;
+    if (isSwing(input))
+        input.swingFrame = swingFrameOf(state.get<dAttackRadialSimulation::InitialConditions>());
+    input.groundNormal = ground.normal;
+    input.groundPoint = ground.probePoint.value_or(presentedRoot - simFrame::kUp * kRootAboveLevelGround);
     return input;
 }
 
@@ -291,13 +334,16 @@ PresentationInput presentationInputOf(const simulatableBrawler::State& state, co
     SimCharacterId simId, const glm::vec3& presentedRoot, const LocalInputT* localInput,
     FacingRule facingRule = kDefaultFacingRule,
     const std::optional<simulatableBrawler::PlayerInput>& relayedInput = std::nullopt,
-    const std::optional<NewestInputActions>& newestInputActions = std::nullopt)
+    const std::optional<NewestInputActions>& newestInputActions = std::nullopt,
+    const std::optional<brawlerMovementSimulation::WalkStart>& walkStart = std::nullopt,
+    const std::optional<PredictedAttack>& predictedAttack = std::nullopt,
+    const GroundFacts& ground = {})
 {
     const bool hasLiveLocalInput = localInput != nullptr && localInput->hasInputComponent();
     const glm::vec3 aim = hasLiveLocalInput
         ? localInput->buildAimDirection()
         : remoteAimOf(relayedInput, facingRule, state.get<dAttackGuardSimulation::State>());
-    PresentationInput input = presentationFactsOf(state, clock, simId, presentedRoot, hasLiveLocalInput, aim);
+    PresentationInput input = presentationFactsOf(state, clock, simId, presentedRoot, hasLiveLocalInput, aim, ground);
     if constexpr (requires(const LocalInputT& source) { source.buildLatestVisualizationInput(); })
     {
         if (hasLiveLocalInput)
@@ -306,6 +352,8 @@ PresentationInput presentationInputOf(const simulatableBrawler::State& state, co
     if (!hasLiveLocalInput && relayedInput.has_value())
         input.intent = InputIntent{authoredPlanarOf(aim), authoredPlanarOf(relayedInput->moveDirectionWorld)};
     input.newestInputActions = newestInputActions;
+    input.walk = walkProgressOf(walkStart, clock.displayTick);
+    input.predictedAttack = predictedAttack;
     return input;
 }
 
@@ -322,10 +370,14 @@ std::optional<PresentationInput> presentationInputOf(const RuntimeT& runtime, Si
         return std::nullopt;
     const std::optional<simulatableBrawler::PlayerInput> relayedInput = runtime.getLastRelayedInput(key);
     const auto* const entry = runtime.findDisplayEntry(key);
+    const std::optional<NewestInputActions> newestInputActions
+        = entry != nullptr ? newestInputActionsOf(*snapshot, *entry, relayedInput, localInput) : std::nullopt;
     return presentationInputOf(displayVizState->getState(),
         PresentationClock{snapshot->clock.predictionTick, snapshot->clock.stepDeltaSeconds}, simId, presentedRoot, localInput,
-        facingRule, relayedInput,
-        entry != nullptr ? newestInputActionsOf(*snapshot, *entry, relayedInput, localInput) : std::nullopt);
+        facingRule, relayedInput, newestInputActions,
+        displayVizState->getDerivedState().template get<brawlerMovementSimulation::DerivedState>().walkStart,
+        entry != nullptr ? predictedAttackOf(*snapshot, *entry, relayedInput, localInput, newestInputActions) : std::nullopt,
+        groundFactsOf(displayVizState->getDerivedState()));
 }
 
 inline BrawlerPoseFrame poseFrameOf(const PresentationInput& input)

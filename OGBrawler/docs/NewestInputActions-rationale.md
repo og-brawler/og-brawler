@@ -53,7 +53,8 @@ skips, stalls or resynchronises, and the client's delay may change before the ca
 the size of that correction.
 
 The live sample is always the newest input, so its tick is always ahead of the display tick, and a tap that has been
-released is gone from the record before the simulation takes it.
+released is gone from the record's actions before the simulation takes it. The record's `predictedAttack` still shows it:
+it reads the captures that are waiting (`PredictedAttack-rationale.md` §3).
 
 An input type without `getLeftAttack` and `getRightAttack` gives no actions, as one without
 `buildLatestVisualizationInput` gives no intent.
