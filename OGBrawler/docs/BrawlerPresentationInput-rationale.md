@@ -26,7 +26,7 @@ library that does not compile the simulation can include it and read the record.
 | `flags` | `kPresentationFlagLocal`, `…Supported`, `…Frozen`, `…RingedOut` (1, 2, 4, 8) | live local input; the movement state's support bits (not `SupportState::Unsupported`) and its frozen flag; `brawlerRingout::isDead` |
 | `root` | the root position the host's presenter placed | the caller |
 | `facing` | the presented facing, a rotation about `simFrame::kTurnAxis` | the live aim, else the newest relayed input's aim, else the facing rule (the same rule and code as the pose frame) |
-| `guardUp` | the guard body's up | `dAttackVisualizationUtils::guardBodyUp` |
+| `guardUp` | the up of the simulation's guard body, the weapon body it blocks with: the ground's normal while the character stands. It is a tilt and not a direction: the guard body's heading is `simFacingWorld`, and the aim is `facing`. An animation tilts the carried weapon by it | `dAttackVisualizationUtils::guardBodyUp` |
 | `simFacingWorld` | the simulation's own facing, a unit vector in the authored ground plane | the guard body's forward, flattened (`horizontalFacingOf`) |
 | `planarVelocityWorld` | the ground velocity in cm/s, in the authored ground plane | the movement state's `velocity` |
 | `machineState` | Attacking, Idle, GuardFlinch or HitFlinch | the attack machine's `m_currentState` |
