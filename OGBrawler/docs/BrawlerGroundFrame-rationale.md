@@ -37,16 +37,32 @@ Everything is in `namespace brawlerGround`.
 
 ## §2 `GroundSample`
 
-One field, `normal`, a unit world vector: the walkable ground's face normal under the brawler, or
+`normal`, a unit world vector: the walkable ground's face normal under the brawler, or
 `simFrame::kUp` when there is none (airborne, a miss, or a face steeper than the movement's walkable
 cap). Its default is `simFrame::kUp`, and a `static_assert` holds the default to `kUp`'s exact bits, `+0`
 zeros included: the default is what every consumer receives off walkable ground, and each consumer's flat
 path (behind `surfaceFrame::isFlat`) was written against exactly that up.
 
-The sample is **not state**. It is re-taken every tick from the wire-restored movement `State` (the body
-position) and static geometry, so a replayed tick sees the same sample as the authority's tick; the
-consumers that need it beyond one tick freeze it into wire fields they already have (the radial
-initial conditions, the projectile slot). It costs 0 wire bytes.
+`contactPoint` is where the same sweep touched the ground, in world space. It is empty when the sweep hit nothing, which
+is not the same as a point at the origin. Under a steep face or a lip the sweep did touch something, so the point is
+there and the normal is up. It is the point the movement's own probe records later in the tick
+(`DerivedState::lastProbePoint`), except on a teleport tick, when the sample is taken before the jump.
+
+Nothing in the simulation reads `contactPoint` or the two changes below. The machine, the guard and the attacks read
+`normal`.
+
+**`lastChange` and `changeBeforeLast`** are for the presentation: the last two ticks on which `normal` changed
+(`NormalChange`), so that a renderer can ease from the old ground to the new one without keeping a history of its own.
+Each has the tick, the normal before it, how far the root was above that old ground, straight down, at the end of the
+tick before, and the point where the sweep touched it then (`contactPointBefore`), so that a renderer knows where both
+faces of an edge lie. The height and the point are empty when the old ground had no contact point or the root is out
+of the probe's reach of it. They are kept from tick to tick, unlike the rest of the sample;
+`GroundSampleSubSimulation-rationale.md` §4 has the rule and what a rollback does to them.
+
+The normal and the contact point are **not state**. They are re-taken every tick from the wire-restored movement `State`
+(the body position) and static geometry, so a replayed tick sees the same normal and point as the authority's tick; the
+consumers that need it beyond one tick freeze it into wire fields they already have (the radial initial conditions, the
+projectile slot). The whole sample costs 0 wire bytes.
 
 ⚠ **Not the movement's `DerivedState::surfaceNormal`.** That field is the movement's own probe normal
 (the sweep's `normal`, `kWorldUp` on unwalkable ground), written at the end of the movement step and **not

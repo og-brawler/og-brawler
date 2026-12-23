@@ -41,6 +41,8 @@ library that does not compile the simulation can include it and read the record.
 | `swingFrame` | the frame the current swing turns in, a rotation in the simulation's frame; the identity while `isSwing` is false | the radial's `InitialConditions`: `initialAimAngle` about `initialAimRotationAxis` |
 | `groundNormal` | the up of the ground the character stands on, a unit vector; `simFrame::kUp` off walkable ground | the display state's ground sample, `brawlerGround::GroundSample::normal` (`BrawlerGroundFrame-rationale.md` §2) |
 | `groundPoint` | a point on that ground, in the same frame as `root` | the movement derived state's `lastProbePoint`; without one, the point 1.06 m below `root` |
+| `groundChange` | the last tick on which `groundNormal` changed, with the normal, the root's height and the ground point before it, `GroundChange`; empty while it has not changed since the character was created | the ground sample's `lastChange` (`GroundSampleSubSimulation-rationale.md` §4) |
+| `groundChangeBefore` | the change before that one | the ground sample's `changeBeforeLast` |
 | `walk` | the simulated walk the character is in, `WalkProgress`; empty while it is not walking | the movement derived state's `walkStart` (`BrawlerMovementSimulation-rationale.md` §12) |
 | `predictedAttack` | the attack a waiting press starts and the tick it starts on, `PredictedAttack`; empty when no press waits | the waiting captures and the live input, or the newest relayed input (`PredictedAttack-rationale.md`) |
 | `newestInputActions` | the newest input's attack buttons, its triggered action and the tick the simulation will take it, `NewestInputActions` | the live buttons, or for a character without live input the newest relayed input (`NewestInputActions-rationale.md`); empty while nothing has been relayed |
@@ -123,6 +125,15 @@ swing's (before the first swing they have no axis at all), so the record has the
 * **Off the ground.** When the probe finds nothing, the point is below `root` by the level-ground distance and the normal is up.
   On a face too steep to walk on, the point is on the face and the normal is up.
   `kPresentationFlagSupported` says whether the character stands on anything.
+* **The normal and the point jump at an edge.** Where two faces meet, both change on one tick: at the foot of a 30° ramp the
+  point moves about 19 cm onto the new face, and the ground straight below `root` moves by about 5 cm. `groundChange` has what
+  a presentation needs to ease over that: `clock.displayTick − groundChange->atTick` is how many ticks the new ground has been
+  shown, `normalBefore` is the old plane's normal, and `rootHeightBefore` is how far `root` was above the old plane, straight
+  down, on the tick before. That height is measured from the root the record carries: when the host's root is above the
+  simulated one, the height is larger by the same amount. Without a height in the sample it is the level-ground distance.
+  `pointBefore` is a point of the old plane in the world, so a foot can be put on the face it is really over; it is empty after
+  a fall or a teleport, when there is no edge between the two grounds. The two changes are the same for a character with live
+  input and for one without: both come from the character's own simulated state.
 
 **The hit-target count** is one byte: the ledger holds `dAttackRadialSimulation::kMaxHitTargetsPerSwing` (3) entries,
 asserted to stay at most 255. The simulation clears the ledger when the swing ends (`dAttackRadialSimulation::deactivate`).
@@ -163,7 +174,8 @@ with an empty clock and does not read them). Measured on the radial golden scene
   from the record (`PresentedDirections-rationale.md`).
 * **The tint** is a presentation choice; the pose frame has it.
 * **No simulation state was added** for the record: every field is read from state the simulation already keeps, or from
-  derived state (`walk` and `groundPoint` from the movement's, `groundNormal` from the ground sample), which is never sent, never compared and never read by the simulation's state.
+  derived state (`walk` and `groundPoint` from the movement's, `groundNormal` and the two ground changes from the ground
+  sample), which is never sent, never compared and never read by the simulation's state.
 
 ## 5. Rollback
 
@@ -174,13 +186,15 @@ display state of a tick is the state the uncorrected run had, so the fields read
 derived state, which a correction does not restore: the resimulated ticks work the start out again, and a start later
 than the tick being simulated is replaced (`walkStartAfter`), so a walk never counts from a tick that has not happened. A
 wrongly predicted stop is the known limit: the walk then counts from the first resimulated tick
-(`BrawlerMovementSimulation-rationale.md` §12).
+(`BrawlerMovementSimulation-rationale.md` §12). `groundChange` and `groundChangeBefore` come from derived state in the same way,
+and have the same kind of limit: `GroundSampleSubSimulation-rationale.md` §4 lists the cases.
 
 What the tests check on every resimulated tick:
 * **The fields read from the state:** `PresentationInputTest.cpp`'s rollback case, field by field.
 * **`walk`:** `WalkStartTest.cpp`'s rollback case, on a scene where the character really walks.
 * **`groundNormal` and `groundPoint`:** no rollback case. They come from derived state too, but every tick measures them again
   from the body's position and the level, so a resimulated tick keeps nothing of what they were.
+* **`groundChange` and `groundChangeBefore`:** `GroundChangeTest.cpp`'s three rollback cases, one for each row of that list.
 * **`moveEdge`:** `MoveEdgeTest.cpp` takes the inputs of the last eleven ticks again, as a resimulation does, and compares the
   field on the same display tick.
 * **`facing`, `intent`, `newestInputActions` and `predictedAttack`:** no rollback case. The first one passes no input and no

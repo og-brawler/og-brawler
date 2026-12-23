@@ -512,7 +512,8 @@ the zero it requires — and carries a control arm one tick further out that rea
 ## G-25 — The attack ground sample comes from its own sweep of the State it is given
 
 **Tag site:** `BrawlerMovementSimulation.h`, in `sampleAttackGround`'s body, immediately above
-`return brawlerGround::GroundSample{estimateSupport(state, sd, bindings, query).faceNormal};`. Until
+`const GroundSupport support = estimateSupport(state, sd, bindings, query);`. The `return` below it takes the sample's normal
+(`support.faceNormal`) and its contact point (the probe's impact point, or none) from that one value. Until
 og-ground-aligned-attacks task 32 the body called `probeGround` itself, under the same tag; since then its one
 sweep is the one `estimateSupport` makes, the movement's own support estimate. Since og-ground-aligned-attacks task 33
 (the support law v2, the only law since task 37) an edge contact makes `estimateSupport` sweep the centre probe too, from the
@@ -619,7 +620,7 @@ every hit tick, so it reads the write only through the velocity.
 
 **Tag site:** `BrawlerMovementSimulation.h`, in `integrate`'s step 2, immediately above
 `const GroundSupport ground = estimateSupport(state, sd, bindings, query);`. The attack sample's half of the rule
-is guard G-25's site, `sampleAttackGround`'s `return`, which makes the same call on the same `State`.
+is guard G-25's site, the first line of `sampleAttackGround`, which makes the same call on the same `State`.
 
 **Added by:** og-ground-aligned-attacks task 13b, 2026-10-28 (task 10's open point 2, confirmed by its review as
 L1). Not part of task 68's conversion census. **Moved and restated by** og-ground-aligned-attacks task 37,

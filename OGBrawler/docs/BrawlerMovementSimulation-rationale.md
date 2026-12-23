@@ -2790,9 +2790,11 @@ lines carried a `⛔G` or `∴D` tag (checked against the pre-task header), so n
 
 ## 29. The attack ground sample — `sampleAttackGround` (og-ground-aligned-attacks task 4)
 
-⭐ **[og-ground-aligned-attacks task 37]** Today the sample is `estimateSupport(...).faceNormal` (guard G-25), the
+⭐ **[og-ground-aligned-attacks task 37]** Today the sample's normal is `estimateSupport(...).faceNormal` (guard G-25), the
 support law v2's estimate (§33): the exact face on a face contact, and on an edge contact the centre probe's face,
-or world up on a `Lip` or `None`. On an edge contact that is two sweeps, the same two the movement makes. The face
+or world up on a `Lip` or `None`. On an edge contact that is two sweeps, the same two the movement makes.
+The sample's `contactPoint` is the same estimate's capsule probe hit, or
+empty when that probe hit nothing (`BrawlerGroundFrame-rationale.md` §2). The face
 rule of the first bullet below was the Legacy law's (`attackGroundNormal`, retired with it); the bullets keep
 task 4's and task 13b's record.
 

@@ -231,7 +231,10 @@ reads it. The display copy holds the State and the DerivedState of the same tick
 session with a server and two clients on a 20° slope: on each client, the local and the remote character had the slope's
 normal and a point on the slope on every displayed tick. Without a point, `presentationFactsOf` puts one
 `kRootAboveLevelGround` below the root: 1.06 m, the movement's ride height plus the capsule's half height, a copy that
-`GroundFactsTest.cpp` compares with the static data. `swingFrameOf` builds the rotation with `simTrig::rotate`, the
+`GroundFactsTest.cpp` compares with the static data. The sample's last two changes go into the record as `GroundChange`s
+(`groundChangeOf`), with the height before moved by the difference between the presented and the simulated root, and the same
+1.06 m where the sample has no height. The point before is a place in the world like `groundPoint`, so the presented root
+does not move it, and it stays empty where the sample has none. `swingFrameOf` builds the rotation with `simTrig::rotate`, the
 expression the radial simulation uses, so the drawn plane is the simulated one.
 
 **The move edge.** `moveEdgeOf(snapshot, entry, localInput)` answers the record's `moveEdge`

@@ -2,7 +2,7 @@
 # `GroundSampleSubSimulation.h` — rationale
 
 Source: `OGBrawler/Movement/GroundSampleSubSimulation.h`. This file has no guards document: nothing in the header
-carries a `⛔` tag. What the header must keep is held by og-simulation's checks on its declarations (§4).
+carries a `⛔` tag. What the header must keep is held by og-simulation's checks on its declarations (§5).
 
 **Provenance.** og-brawler-feature-separation task P3 (2026-12-11). The design is in that initiative's workspace,
 outside this repository.
@@ -23,7 +23,7 @@ oracle are equal before and after P3.
 
 ## 2. The declarations
 
-Each list is the least the one call needs; removing any entry stops the build (§4).
+Each list is the least the one call needs; removing any entry stops the build (§5).
 
 | declaration | value | why |
 |---|---|---|
@@ -53,24 +53,56 @@ Each list is the least the one call needs; removing any entry stops the build (�
 
 ## 3. The call
 
-`integrate(ctx)` makes the pre-step's one call and assigns its result to the owned slice:
+`integrate(ctx)` makes the pre-step's one call, `brawlerMovement::attackGroundOf` on movement's `State`, and writes its result
+into the owned slice together with the last two changes of the normal (§4).
 
-```
-ctx.deps.ownedDerived.edit<GroundSample>() =
-    brawlerMovement::attackGroundOf(<movement's State from ctx.deps.external>, ctx.staticData(), ctx.bindings(), ctx.game.query);
-```
-
-`attackGroundOf` (`MovementQueries.h`) is `brawlerMovementSimulation::sampleAttackGround`, which returns
-`estimateSupport(state, sd, bindings, query).faceNormal`: the exact face normal on a face contact, and `simFrame::kUp`
-on a `Lip` or no support (`BrawlerMovementSimulation-rationale.md` §29). Off walkable ground the sample is therefore
-`kUp`, which is also `GroundSample`'s default. Until og-ground-aligned-attacks task 14 a compile-time knob could make
-the sample the default with no query; task 14 retired it (`BrawlerGroundFrame-rationale.md` §3).
+`attackGroundOf` (`MovementQueries.h`) is `brawlerMovementSimulation::sampleAttackGround`, which returns the normal and the
+contact point of one `estimateSupport` call. The normal is its `faceNormal`: the exact face normal on a face contact, and
+`simFrame::kUp` on a `Lip` or no support (`BrawlerMovementSimulation-rationale.md` §29). Off walkable ground the sample is
+therefore `kUp`, which is also `GroundSample`'s default. Until og-ground-aligned-attacks task 14 a compile-time knob could
+make the sample the default with no query; task 14 retired it (`BrawlerGroundFrame-rationale.md` §3).
 
 The call issues one or two sweeps, the same ones movement makes in its own step 2 (`BrawlerMovementSimulation-guards.md`
 G-25 and G-28). Its place in the call journal is unchanged by P3: first in the character's integrate, before the
 machine's reads.
 
-## 4. Held by the compiler
+## 4. When the ground changed
+
+`withChangesSince(previous, now, root, sd, tick)` carries the last two changes of the normal over from the previous tick's
+sample. It is the only place that writes them, and only the presentation reads them (`BrawlerPresentationInput-rationale.md`
+§2), so no gameplay value depends on it.
+
+* **What counts as a change.** A new normal more than `kLeastNormalChange` away from the previous tick's: a chord of 0.001745,
+  0.1° of turn. On planar ground the normal is exact, so walking on one face gives a difference of 0 and any edge gives far
+  more. Leaving a slope and landing on one count too, because the normal is up in the air. Ground that bends by less than 0.1°
+  a tick never records a change.
+* **The tick** is the first with the new normal. **The normal before** is the previous sample's.
+* **The height before** is the root's distance straight down to the old plane. It is taken from the root at the start of the
+  change tick, which is where the previous tick ended, so it is the height the presentation showed on that tick. It is empty
+  when the previous sample had no contact point, or when the root is below that plane or further above it than the probe
+  reaches: after a teleport the old plane is not the ground the character stood on. The reach grows with the slope, because a
+  round capsule bottom touches a slope beside its lowest point: at 40° the root can be 13 cm higher than on level ground.
+* **The point before** is the previous sample's contact point, in world space, and it is empty whenever the height is. With
+  the normal before it gives the whole old plane, so a renderer can put a foot on either face of an edge.
+* **Two changes, not one.** A second change can come before a renderer has finished easing the first, on a kerb or a narrow
+  ridge. With both, it can go on from the ground it was showing.
+* **A tick simulated again takes its own changes back first.** The derived state is not restored by a correction, so on the
+  first resimulated tick the previous sample is the newest one the client had. Changes on that tick or later are removed, and
+  the normal, the height and the point they started from are used instead.
+
+**What a rollback can still get wrong.** A change from before the resimulated ticks is kept, right or wrong, and the sample
+has no record of a normal it never saw. With inputs predicted 6 ticks wrong (`GroundChangeTest.cpp`):
+
+| The client | After the resimulation |
+|---|---|
+| restored before the true change, with none predicted before the restored tick | the true tick, normal, height and old plane; the point before can lie elsewhere on that plane when the change comes on the first resimulated tick, because it is the point of the client's newest tick |
+| missed the change, restored after it | the change is dated to the first resimulated tick, so it is late by the ticks between |
+| predicted the change too early, restored two ticks or more before the true one | an extra pair: back at the first resimulated tick, then the true change at its true tick |
+| predicted the change too early, restored one tick before the true one or later | the change keeps its early tick, with no extra pair: the first resimulated tick has the normal the client already had |
+
+The normal itself is right in all four. Only an ease is off, for as long as it lasts.
+
+## 5. Held by the compiler
 
 * **The order.** The machine and the guard declare `ExternalDerived<const brawlerGround::GroundSample&>`, so the sample
   must integrate before both. A list with the sample after the machine is refused with `EXECUTION ORDER VIOLATION`
@@ -89,10 +121,11 @@ machine's reads.
   (og-simulation's `SystemDependencies.h`, task P2b). No brawler system declares hooks yet, so the check covers the
   list alone.
 
-## 5. Tests
+## 6. Tests
 
 og-brawler-tests: `Character.SubSimulationIntegrate.GroundEqualsTheDirectCall` (`SubSimulationIntegrateTest.cpp`) runs
 the sub-simulation through `integrateSubSimulation` and the pre-step's direct call on two lanes whose queries report the
 same tilted floor, and requires the same journal, State bytes and DerivedState; `SubSimulationOrderTest.cpp` pins the
-list, the sample's `IntegratesBefore` and the distinct body count; `SimulatableBrawlerTest.cpp` pins the slice in the
+list, the sample's `IntegratesBefore` and the distinct body count; `GroundChangeTest.cpp` pins §4;
+`SimulatableBrawlerTest.cpp` pins the slice in the
 `DerivedState` composite and off the wire.

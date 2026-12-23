@@ -75,6 +75,16 @@ struct MoveEdge
     bool operator==(const MoveEdge&) const = default;
 };
 
+struct GroundChange
+{
+    std::uint32_t atTick = 0u;
+    glm::vec3 normalBefore{0.f, 1.f, 0.f};
+    float rootHeightBefore = 0.f;
+    std::optional<glm::vec3> pointBefore{};
+
+    bool operator==(const GroundChange&) const = default;
+};
+
 struct PresentationInput
 {
     SimCharacterId simId = SimCharacterId::None;
@@ -101,6 +111,8 @@ struct PresentationInput
     glm::vec3 groundNormal{0.f, 1.f, 0.f};
     glm::vec3 groundPoint{0.f, 0.f, 0.f};
     std::optional<MoveEdge> moveEdge;
+    std::optional<GroundChange> groundChange;
+    std::optional<GroundChange> groundChangeBefore;
 };
 
 constexpr bool hasFlag(const PresentationInput& input, std::uint32_t flag)

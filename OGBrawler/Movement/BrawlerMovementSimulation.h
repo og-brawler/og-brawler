@@ -747,7 +747,9 @@ template <typename Q>
 brawlerGround::GroundSample sampleAttackGround(const State& state, const StaticData& sd, const RuntimeBindings& bindings, Q& query)
 {
     // ⛔G-25  docs/BrawlerMovementSimulation-guards.md
-    return brawlerGround::GroundSample{estimateSupport(state, sd, bindings, query).faceNormal};
+    const GroundSupport support = estimateSupport(state, sd, bindings, query);
+    return brawlerGround::GroundSample{support.faceNormal,
+        support.probe.hit.blocked ? std::optional<glm::vec3>(support.probe.hit.impactPoint) : std::nullopt};
 }
 
 template <typename PhysicsBodyAdapterType, typename SpatialQueryAdapterType>

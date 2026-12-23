@@ -388,14 +388,26 @@ struct GroundFacts
 {
     glm::vec3 normal = simFrame::kUp;
     std::optional<glm::vec3> probePoint;
+    std::optional<brawlerGround::NormalChange> lastChange;
+    std::optional<brawlerGround::NormalChange> changeBeforeLast;
 };
+
+inline std::optional<GroundChange> groundChangeOf(const std::optional<brawlerGround::NormalChange>& change, float presentedRootAboveSimulated)
+{
+    if (!change)
+        return std::nullopt;
+    return GroundChange{change->tick, change->normalBefore,
+        change->rootHeightBefore ? *change->rootHeightBefore + presentedRootAboveSimulated : kRootAboveLevelGround,
+        change->contactPointBefore};
+}
 
 inline GroundFacts groundFactsOf(const simulatableBrawler::DerivedState& derived)
 {
     const glm::vec3& probePoint = derived.get<brawlerMovementSimulation::DerivedState>().lastProbePoint;
     const bool probeHit = glm::dot(probePoint, probePoint) > 0.f;
-    return GroundFacts{derived.get<brawlerGround::GroundSample>().normal,
-        probeHit ? std::optional<glm::vec3>(probePoint) : std::nullopt};
+    const brawlerGround::GroundSample& sample = derived.get<brawlerGround::GroundSample>();
+    return GroundFacts{sample.normal, probeHit ? std::optional<glm::vec3>(probePoint) : std::nullopt,
+        sample.lastChange, sample.changeBeforeLast};
 }
 
 inline glm::quat swingFrameOf(const dAttackRadialSimulation::InitialConditions& initialConditions)
@@ -440,6 +452,9 @@ inline PresentationInput presentationFactsOf(const simulatableBrawler::State& st
     if (isSwing(input))
         input.swingFrame = swingFrameOf(state.get<dAttackRadialSimulation::InitialConditions>());
     input.groundNormal = ground.normal;
+    const float presentedRootAboveSimulated = presentedRoot.y - movement.bodyState.position.y;
+    input.groundChange = groundChangeOf(ground.lastChange, presentedRootAboveSimulated);
+    input.groundChangeBefore = groundChangeOf(ground.changeBeforeLast, presentedRootAboveSimulated);
     input.groundPoint = ground.probePoint.value_or(presentedRoot - simFrame::kUp * kRootAboveLevelGround);
     return input;
 }
